@@ -1,0 +1,32 @@
+[package]
+name = "scanner-probes"
+description = "Системная часть сканера: сети ПК, ping, ARP, имена, порты, баннеры."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+scanner-core = { workspace = true }
+tokio = { workspace = true }
+netdev = "0.47"
+serde_json = { workspace = true }
+# HTTPS к API (Proxmox): свой минимальный клиент, сертификат — по корням или по отпечатку.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
+ring = "0.17"
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+surge-ping = "0.9"

@@ -1,0 +1,188 @@
+// Обновления: состояние живёт в глобальном Upd, его заполняет Rust
+// (controller/update.rs). Раздел окна настроек и пометка в боковой колонке.
+
+import { Theme } from "../theme.slint";
+import { Button, Checkbox, KeyFocus } from "../components/controls.slint";
+
+export global Upd {
+    // Установленная версия без «v».
+    in property <string> current;
+    // Новая версия без «v»; пусто — новее нет или ещё не проверяли.
+    in property <string> latest;
+    // Что нового в ней — раздел CHANGELOG.
+    in property <string> notes;
+    // Для этой системы в выпуске есть готовый файл: можно поставить кнопкой.
+    in property <bool> can-install;
+    // Идёт проверка / скачивание.
+    in property <bool> checking;
+    in property <bool> installing;
+    // Строка о проверке: "" — нет, "ago" — N часов назад (arg), "fresh" — только
+    // что, новее нет; "error" — текст ошибки в arg.
+    in property <string> status-key;
+    in property <string> status-arg;
+    in property <bool> failed;
+    // Проверять при запуске.
+    in property <bool> auto;
+    callback check();
+    callback install();
+    callback open-page();
+    callback set-auto(bool);
+}
+
+component Heading inherits Text {
+    color: Theme.ink;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+component Label inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-label;
+    font-weight: 500;
+}
+
+component Hint inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
+export component UpdatesSection inherits VerticalLayout {
+    spacing: 14px;
+    alignment: start;
+    Heading { text: @tr("Обновления"); }
+    VerticalLayout {
+        spacing: 4px;
+        Label { text: @tr("Установлена"); }
+        Text {
+            text: "v" + Upd.current;
+            color: Theme.ink;
+            font-family: "Geist Mono";
+            font-size: 13px;
+        }
+    }
+
+    if Upd.latest != "" : Rectangle {
+        border-radius: Theme.r-lg;
+        border-width: 1px;
+        border-color: Theme.primary;
+        background: Theme.primary-subtle;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            Text {
+                text: @tr("Доступна v{}", Upd.latest);
+                color: Theme.ink;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            if Upd.notes != "" : Text {
+                text: Upd.notes;
+                color: Theme.ink-2;
+                font-size: Theme.t-label;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                if Upd.can-install : Button {
+                    text: Upd.installing ? @tr("Скачиваю и проверяю…") : @tr("Обновить и перезапустить");
+                    variant: "primary";
+                    small: true;
+                    has-icon: true;
+                    icon: @image-url("../icons/download.svg");
+                    enabled: !Upd.installing;
+                    clicked => { Upd.install(); }
+                }
+                Button {
+                    text: @tr("Страница выпуска");
+                    small: true;
+                    has-icon: true;
+                    icon: @image-url("../icons/external-link.svg");
+                    clicked => { Upd.open-page(); }
+                }
+            }
+            if !Upd.can-install : Hint {
+                text: @tr("Для этой системы готовой сборки окна в выпуске нет — загляните на страницу выпуска.");
+            }
+        }
+    }
+
+    VerticalLayout {
+        spacing: 8px;
+        if Upd.status-key != "" : Text {
+            text: Upd.status-key == "fresh" ? @tr("Только что проверили: это последняя версия.")
+                : Upd.status-key == "ago" ? (Upd.status-arg == "0" ? @tr("Последняя проверка меньше часа назад.") : @tr("Последняя проверка {} ч назад.", Upd.status-arg))
+                : @tr("Не получилось проверить: {}", Upd.status-arg);
+            color: Upd.failed ? Theme.danger : Theme.ink-2;
+            font-size: Theme.t-label;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: Upd.checking ? @tr("Проверяю…") : @tr("Проверить сейчас");
+                small: true;
+                has-icon: true;
+                icon: @image-url("../icons/refresh-cw.svg");
+                enabled: !Upd.checking && !Upd.installing;
+                clicked => { Upd.check(); }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Checkbox {
+                checked: Upd.auto;
+                label: @tr("Проверять при запуске");
+                toggled => { Upd.set-auto(!Upd.auto); }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: @tr("Проверять при запуске");
+                color: Theme.ink;
+                font-size: 13px;
+                TouchArea { mouse-cursor: pointer; clicked => { Upd.set-auto(!Upd.auto); } }
+            }
+            Hint { text: @tr("Не чаще раза в сутки. Ставится новая версия только по кнопке."); }
+        }
+    }
+
+    Hint {
+        text: @tr("Проверка — один запрос к GitHub, где лежат выпуски. Про сеть и устройства туда ничего не уходит. Скачанный файл сверяется с подписью проекта, чужой не встанет.");
+    }
+}
+
+// Пометка внизу боковой колонки вместо номера версии, когда есть новая.
+export component UpdateBadge inherits Rectangle {
+    callback clicked();
+    height: 22px;
+    width: row.preferred-width + 16px;
+    border-radius: 11px;
+    background: ta.has-hover ? Theme.primary : Theme.primary-subtle;
+    accessible-role: button;
+    accessible-label: @tr("Доступна v{}", Upd.latest);
+    accessible-action-default => { clicked(); }
+    border-width: kf.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    kf := KeyFocus { activate => { root.clicked(); } }
+    row := HorizontalLayout {
+        padding-left: 8px;
+        Text {
+            text: @tr("Доступна v{}", Upd.latest);
+            color: ta.has-hover ? Theme.primary-fg : Theme.primary;
+            font-size: Theme.t-caption;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}

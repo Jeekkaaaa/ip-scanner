@@ -1,0 +1,141 @@
+// Данные, которые Rust передаёт в интерфейс.
+
+export struct NetRow {
+    id: string,
+    name: string,
+    cidr: string,
+    address: string,
+    gateway: string,
+    enabled: bool,
+    truncated: bool,
+    found: int,
+    // Диапазон, добавленный вручную (за роутером): его можно убрать.
+    routed: bool,
+}
+
+export struct HostRow {
+    ip: string,
+    name: string,
+    vendor: string,
+    mac: string,
+    kind: string,
+    ports: string,
+    rtt: string,
+    is-self: bool,
+    is-gateway: bool,
+    private-mac: bool,
+    complete: bool,
+    // По истории: был, но сейчас не ответил; появился впервые.
+    offline: bool,
+    is-new: bool,
+    // По SNMP: порт коммутатора и VLAN (пусто — неизвестно).
+    port: string,
+    vlan: string,
+    vlan-id: int,
+}
+
+export struct PortChip {
+    port: int,
+    name: string,
+}
+
+export struct InfoLine {
+    label: string,
+    value: string,
+}
+
+// Порт на панели коммутатора. Координаты (колонка, ряд) считает Rust.
+export struct PanelPort {
+    num: int,
+    name: string,
+    col: int,
+    row: int,
+    // 0 — выключен, 1 — включён, 2 — неизвестно.
+    state: int,
+    vlan-id: int,
+    vlan: string,
+    trunk: bool,
+    poe: bool,
+    uplink: bool,
+    // Много MAC на обычном порту: за ним неуправляемый коммутатор или точка.
+    crowded: bool,
+    // Строка для подсказки: имя, описание, VLAN, скорость, устройства.
+    info: string,
+    // Первое найденное устройство на порту — щелчок открывает его.
+    first-ip: string,
+}
+
+export struct HostDetail {
+    ip: string,
+    title: string,
+    kind: string,
+    mac: string,
+    vendor: string,
+    private-mac: bool,
+    network: string,
+    rtt: string,
+    ttl: string,
+    is-self: bool,
+    is-gateway: bool,
+    is-dns: bool,
+    complete: bool,
+    ports: [PortChip],
+    facts: [InfoLine],
+    has-ssh: bool,
+    ssh-port: int,
+    web-url: string,
+    has-rdp: bool,
+    has-smb: bool,
+    can-wol: bool,
+    // Своё название (пусто — нет) и тип вручную: 0 — как угадано.
+    alias: string,
+    kind-index: int,
+    offline: bool,
+    is-new: bool,
+    panel: [PanelPort],
+    panel-summary: string,
+}
+
+export struct MapNode {
+    id: string,
+    ip: string,
+    role: string,
+    kind: string,
+    label: string,
+    sub: string,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    // Платформа, если это ВМ: Proxmox, VMware…
+    virt: string,
+    // «+1», если у устройства есть ещё адреса с тем же MAC.
+    extra: string,
+    // VLAN устройства (по SNMP) или группы «по VLAN»; 0 — неизвестно.
+    vlan-id: int,
+    // Не подходит под поиск — приглушить.
+    dim: bool,
+    // Ветка: 0 — листа нет, 1 — раскрыта, 2 — свёрнута (`hidden` скрыто).
+    fold: int,
+    hidden: int,
+}
+
+// Рамка группы (вид «Группами») с подписью «на sw-core Gi0/24».
+export struct MapFrame {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    label: string,
+}
+
+// Отрезок связи: горизонтальный или вертикальный прямоугольник толщиной в 1–2 px.
+export struct MapEdge {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    // 0 — видно из скана, 1 — указано вручную, 2 — ВМ.
+    tone: int,
+    dim: bool,
+}

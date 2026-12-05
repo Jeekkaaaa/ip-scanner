@@ -1,0 +1,109 @@
+// Zabbix через API: предпросмотр перед отправкой (карточка — в connections.slint).
+// Состояние — в глобальном Zbx, чтобы не тянуть его через главное окно.
+
+import { Theme } from "../theme.slint";
+import { Button } from "../components/controls.slint";
+
+export global Zbx {
+    in-out property <string> url;
+    in property <bool> on;
+    // Токен пойдёт открытым текстом: адрес http:// в своей сети.
+    in property <bool> plain;
+    in property <string> fp;
+    in-out property <bool> dialog;
+    in property <string> version;
+    in property <int> add;
+    in property <int> update;
+    in property <int> keep;
+    in property <string> kept;
+    in property <string> missing;
+    callback set-url(string);
+    callback set-token(string);
+    callback trust();
+    callback preview();
+    callback send();
+}
+
+component Hint inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
+component Warn inherits Text {
+    color: Theme.warning;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
+component Count inherits VerticalLayout {
+    in property <int> value;
+    in property <string> text;
+    in property <color> tint: Theme.ink;
+    spacing: 2px;
+    Text { text: root.value; color: root.tint; font-size: 22px; font-weight: 600; }
+    Text { text: root.text; color: Theme.ink-3; font-size: Theme.t-caption; }
+}
+
+export component ZabbixDialog inherits Rectangle {
+    background: #00000080;
+    // Esc закрывает окно, где бы ни был фокус внутри: необработанные клавиши всплывают сюда.
+    // При открытии фокус ставится в окно, дальше Tab ходит по его элементам.
+    esc := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Zbx.dialog = false;
+                return accept;
+            }
+            return reject;
+        }
+    TouchArea { clicked => { Zbx.dialog = false; } }
+    Rectangle {
+        width: min(520px, root.width - 48px);
+        height: box.preferred-height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: Theme.r-xl;
+        background: Theme.page;
+        border-width: 1px;
+        border-color: Theme.border-hover;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 16px;
+        drop-shadow-color: #00000080;
+        TouchArea { }
+        box := VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            Text {
+                text: @tr("Отправить в Zabbix {}", Zbx.version);
+                color: Theme.ink;
+                font-size: 15px;
+                font-weight: 600;
+            }
+            HorizontalLayout {
+                spacing: 24px;
+                alignment: start;
+                Count { value: Zbx.add; text: @tr("добавлю"); tint: Theme.success; }
+                Count { value: Zbx.update; text: @tr("обновлю свои"); }
+                Count { value: Zbx.keep; text: @tr("не трону"); tint: Theme.ink-3; }
+            }
+            if Zbx.kept != "" : Hint { text: @tr("Уже есть в Zabbix, заведены не сканером: {}. На карте — под своими именами.", Zbx.kept); }
+            if Zbx.missing != "" : Hint { text: @tr("Шаблонов нет в этом Zabbix, узлы будут без них: {}", Zbx.missing); }
+            if Zbx.plain : Warn { text: @tr("Токен уйдёт по HTTP открытым текстом."); }
+            Hint { text: @tr("Будут группы «Сканер/…», узлы с тегом source: ip-scanner, карта «Сеть — ip-scanner» и дашборд с ней."); }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button { text: @tr("Отмена"); clicked => { Zbx.dialog = false; } }
+                Button {
+                    text: @tr("Отправить");
+                    variant: "primary";
+                    enabled: Zbx.add + Zbx.update > 0;
+                    clicked => { Zbx.send(); }
+                }
+            }
+        }
+    }
+    }
+}

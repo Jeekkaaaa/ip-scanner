@@ -1,0 +1,2083 @@
+<title>IP Scanner: офисная сеть</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Окно программы: слева сети и найденное по типам (скрывается), сверху вкладки и поиск, в центре таблица / карта / камеры / схема, справа карточка. */
+:root {
+  --canvas: #0a101c; --page: #0d1424; --card: #121b2e; --widget: #172238; --overlay: #1c2942;
+  --ink: #e2e9f6; --ink-2: #b4bfd3; --ink-3: #8390a8; --border: #9fb4e01f; --border-h: #9fb4e03d;
+  --primary: #5b93ff; --primary-fg: #07101f; --primary-sub: #5b93ff2e; --hover: #dfe8fa10;
+  --success: #3ed39a; --warning: #f2b84b; --danger: #ff6b6b;
+  --k-router: #64a8ee; --k-hv: #a993ff; --k-server: #3fb6a8; --k-nas: #e2b04a; --k-pc: #93a7bd;
+  --k-phone: #e58cc6; --k-printer: #d0a877; --k-camera: #ef6b5b; --k-media: #7fcbe9; --k-iot: #8fcf5a; --k-unknown: #9aa3ab; --k-lte: #f29e4c;
+  --term-bg: #05080f; --scroll: #9fb4e033; --scroll-h: #9fb4e066;
+  --f-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-title: "Literata", Georgia, serif;
+  --f-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --canvas: #f1f4f9; --page: #e8edf5; --card: #fbfcfe; --widget: #e2e8f2; --overlay: #fbfcfe;
+  --ink: #0f1830; --ink-2: #3c4760; --ink-3: #6a7489; --border: #0f183017; --border-h: #0f18302e;
+  --primary: #2456d6; --primary-fg: #ffffff; --primary-sub: #2456d61f; --hover: #0b18300b;
+  --success: #13804f; --warning: #8f6300; --danger: #c0322f;
+  --k-router: #2a64a8; --k-hv: #5b45c4; --k-server: #0f766c; --k-nas: #8a6100; --k-pc: #4a5d72;
+  --k-phone: #a3367f; --k-printer: #7d5a2c; --k-camera: #b3382b; --k-media: #1f6f93; --k-iot: #4b7a1c; --k-unknown: #6b747c; --k-lte: #b25e0b;
+  --term-bg: #0b1220; --scroll: #0f183026; --scroll-h: #0f18304d; color-scheme: light;
+} }
+:root[data-theme="light"] {
+  --canvas: #f1f4f9; --page: #e8edf5; --card: #fbfcfe; --widget: #e2e8f2; --overlay: #fbfcfe;
+  --ink: #0f1830; --ink-2: #3c4760; --ink-3: #6a7489; --border: #0f183017; --border-h: #0f18302e;
+  --primary: #2456d6; --primary-fg: #ffffff; --primary-sub: #2456d61f; --hover: #0b18300b;
+  --success: #13804f; --warning: #8f6300; --danger: #c0322f;
+  --k-router: #2a64a8; --k-hv: #5b45c4; --k-server: #0f766c; --k-nas: #8a6100; --k-pc: #4a5d72;
+  --k-phone: #a3367f; --k-printer: #7d5a2c; --k-camera: #b3382b; --k-media: #1f6f93; --k-iot: #4b7a1c; --k-unknown: #6b747c; --k-lte: #b25e0b;
+  --term-bg: #0b1220; --scroll: #0f183026; --scroll-h: #0f18304d; color-scheme: light;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--canvas); color: var(--ink); font: 14px/1.45 var(--f-ui); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* прокрутка: тонкая, в цвет темы, ярче при наведении */
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+*:hover { scrollbar-color: var(--scroll-h) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-h); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+.app { display: grid; grid-template-columns: 330px minmax(0, 1fr) auto; height: 100%; min-height: 560px; }
+.app.side-off { grid-template-columns: minmax(0, 1fr) auto; }
+.app.side-off .side { display: none; }
+
+/* ---- боковая колонка ---- */
+.side { background: var(--page); display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+  padding-block: 20px 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 14px; }
+.brand h1 { font: 600 22px/1.2 var(--f-title); letter-spacing: -0.3px; margin: 0; }
+.brand p { margin: 2px 0 0; color: var(--ink-3); font-size: 12px; }
+.label { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+.sec-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); letter-spacing: .02em; text-transform: uppercase; }
+.tree { display: flex; flex-direction: column; gap: 2px; }
+.tn { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 6px; border-radius: 8px; font-size: 13px; }
+.tn:hover { background: var(--hover); }
+.tn .chev { width: 18px; height: 18px; border: 0; background: transparent; padding: 0; color: var(--ink-3); display: grid; place-items: center; border-radius: 4px; flex: none; }
+.tn .chev svg { width: 14px; height: 14px; transition: transform .15s; }
+.tn .chev[aria-expanded="true"] svg { transform: rotate(90deg); }
+.tn .chev.none { visibility: hidden; }
+.tn .nm2 { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.tn .nm2 b { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.tn .nm2 small { font-size: 11px; color: var(--ink-3); overflow-wrap: anywhere; }
+.tn .cnt { font: 500 11px var(--f-mono); color: var(--ink-2); background: var(--widget); border-radius: 9px; padding: 1px 7px; }
+.tn.ghost { color: var(--ink-3); }
+.tn.sel { background: var(--primary-sub); }
+.tn input[type=checkbox] { accent-color: var(--primary); margin: 0; }
+.kids { margin-left: 14px; padding-left: 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px; }
+.dev { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 0; background: transparent; text-align: left; width: 100%; }
+.dev:hover { background: var(--hover); }
+.dev .ip { font-family: var(--f-mono); color: var(--ink-3); font-size: 11.5px; flex: none; }
+.dev .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.grp { animation: grp-in .35s ease-out; }
+@keyframes grp-in { from { transform: translateY(-4px); background: var(--primary-sub); } to { transform: none; } }
+.dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.mini-btn { height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-h); background: transparent; font-size: 11px; color: var(--ink-2); }
+.badge { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 500; white-space: nowrap; background: var(--widget); color: var(--ink-2); }
+.badge.primary { background: var(--primary-sub); color: var(--primary); }
+.badge.success { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+.badge.info { background: color-mix(in srgb, var(--k-router) 18%, transparent); color: var(--k-router); }
+.badge.vm { background: color-mix(in srgb, var(--k-hv) 18%, transparent); color: var(--k-hv); border-radius: 4px; height: 17px; padding: 0 5px; font-weight: 600; font-size: 10.5px; }
+.badge.lte { background: color-mix(in srgb, var(--k-lte) 18%, transparent); color: var(--k-lte); border-radius: 4px; height: 17px; padding: 0 5px; font-weight: 600; font-size: 10.5px; }
+.field { height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); padding: 0 10px; width: 100%; font-size: 12px; }
+.field::placeholder { color: var(--ink-3); }
+.seg { display: flex; padding: 3px; gap: 2px; background: var(--widget); border-radius: 8px; }
+.seg button { flex: 1; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px #0003; }
+.hint { font-size: 11px; color: var(--ink-3); }
+.btn { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; font-weight: 500; font-size: 13px; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
+.btn.small { height: 30px; padding: 0 10px; font-size: 12px; }
+.btn.ghost { border-color: transparent; }
+.bar { height: 4px; border-radius: 2px; background: var(--widget); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .15s linear; }
+.status { font-size: 12px; color: var(--ink-3); }
+.status b { color: var(--success); font-weight: 500; }
+.foot { margin-top: auto; display: flex; align-items: center; gap: 4px; padding-top: 6px; }
+.icon-btn { width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: var(--ink-3); display: inline-grid; place-items: center; flex: none; }
+.icon-btn:hover, .icon-btn[aria-pressed="true"] { background: var(--widget); color: var(--ink); }
+.icon-btn svg { width: 16px; height: 16px; }
+.ver { margin-left: auto; font-size: 11px; color: var(--ink-3); }
+details.opts summary { cursor: pointer; font-size: 12px; color: var(--ink-3); list-style: none; display: flex; align-items: center; gap: 6px; }
+details.opts summary::-webkit-details-marker { display: none; }
+details.opts[open] summary svg { transform: rotate(90deg); }
+details.opts summary svg { width: 14px; height: 14px; transition: transform .15s; }
+details.opts > div { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+/* ---- центр ---- */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-block: 14px;
+  padding-left: 16px; padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--widget); flex-wrap: wrap; }
+.tabs button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-weight: 500; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px #0003; }
+.tabs .cnt { font: 500 11px var(--f-mono); color: var(--ink-3); }
+.search { margin-left: auto; position: relative; flex: 0 1 300px; min-width: 180px; }
+.search input { height: 34px; border-radius: 10px; padding-left: 32px; font-size: 13px; }
+.search svg { position: absolute; left: 10px; top: 9px; width: 16px; height: 16px; color: var(--ink-3); }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 13px; background: var(--primary-sub); color: var(--primary); font-size: 12px; font-weight: 500; }
+.chip button { border: 0; background: transparent; color: inherit; width: 20px; height: 20px; border-radius: 10px; padding: 0; }
+.view { flex: 1; min-height: 0; position: relative; }
+.view > section { position: absolute; inset: 0; overflow: auto; }
+
+/* таблица */
+.tbl-wrap { padding: 0 14px 20px 14px; container-type: inline-size; }
+@container (max-width: 1080px) { .wide { display: none; } }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 640px; }
+thead th { position: sticky; top: 0; background: var(--canvas); text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-3); padding: 8px 8px; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; z-index: 1; }
+thead th[aria-sort] { color: var(--ink); }
+thead th.r { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody td { padding: 0 8px; height: 44px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); white-space: nowrap; }
+tbody tr:hover td { background: var(--hover); }
+tbody tr.sel td { background: var(--primary-sub); }
+tbody tr.off td { opacity: .55; }
+.app.card-open .wide { display: none; }
+td.ic { width: 44px; }
+.kicon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; position: relative; flex: none; }
+.kicon svg { width: 16px; height: 16px; }
+.kicon .dot2 { position: absolute; right: -3px; bottom: -2px; width: 10px; height: 10px; border-radius: 5px; border: 2px solid var(--canvas); background: var(--success); }
+.kicon .dot2.off { background: var(--ink-3); }
+.nm { display: flex; gap: 6px; align-items: center; font-weight: 500; }
+.nm .empty { color: var(--ink-3); font-weight: 400; }
+td.ip, td.pcol { font-family: var(--f-mono); font-size: 12.5px; }
+td.pcol { color: var(--ink-2); font-size: 12px; }
+td.vendor, td.kind { color: var(--ink-2); }
+td.vendor { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+td.rtt { text-align: right; color: var(--ink-3); font-family: var(--f-mono); font-size: 12px; }
+.muted { color: var(--ink-3); }
+.vlan { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; font: 600 11px var(--f-mono); }
+
+/* карта */
+.map-sec { background: var(--canvas); cursor: grab; user-select: none; }
+.map-world { position: relative; transform-origin: 0 0; }
+.map-world svg.edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.node { position: absolute; width: 196px; height: 52px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px; padding: 0 10px; cursor: default; transition: opacity .12s, border-color .12s, box-shadow .12s; }
+.node.group { background: var(--widget); }
+.node.click { cursor: pointer; }
+.node.click:hover { border-color: var(--border-h); }
+.node.sel { border-color: var(--primary); box-shadow: 0 2px 12px #0005; }
+.node.path { border-color: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent); }
+.node.manual { border-style: dashed; border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
+.node.dim { opacity: .3; }
+.node .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.node .a { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node.group .a { font-weight: 600; }
+.node .b { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node .fold { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; border: 1px solid var(--border-h); background: var(--overlay); font-size: 11px; font-weight: 600; color: var(--ink-2); line-height: 16px; }
+.node .stripe { position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; }
+.mapbar { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 16px; display: flex; gap: 2px; align-items: center; padding: 4px; border-radius: 10px; background: var(--overlay); border: 1px solid var(--border); box-shadow: 0 4px 14px #0004; z-index: 3; }
+.mapbar .pct { width: 44px; text-align: center; font: 12px var(--f-mono); color: var(--ink-2); }
+.mapbar .txtbtn { height: 30px; padding: 0 10px; border-radius: 6px; border: 0; background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 500; }
+.mapbar .txtbtn[aria-pressed="true"] { background: var(--widget); color: var(--ink); }
+.mapbar .sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+.frame { position: absolute; border: 1px solid var(--border-h); border-radius: 16px; background: color-mix(in srgb, var(--widget) 45%, transparent); }
+.frame span { position: absolute; left: 4px; top: -18px; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.legend { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 68px; z-index: 3; display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--overlay); border: 1px solid var(--border); font-size: 11px; color: var(--ink-2); max-width: calc(100% - 32px); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 26px; border-top: 2px solid var(--ink-3); }
+.legend i.m { border-top: 2px dashed var(--primary); }
+.legend i.v { border-top: 2px dotted var(--k-hv); }
+.legend i.p { border-top: 3px solid var(--success); }
+
+/* камеры */
+.cam-sec { padding: 0 16px 20px; }
+.cam-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.cam-head .field { width: 160px; }
+.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.cam { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; display: flex; flex-direction: column; }
+.cam:hover { border-color: var(--border-h); }
+.cam canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.cam .meta { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.cam .meta b { font-size: 13px; }
+.cam .meta span { color: var(--ink-3); }
+.cam.locked canvas { filter: blur(6px) brightness(.5); }
+.snap { border-radius: 12px; overflow: hidden; position: relative; }
+
+/* схема в терминале */
+.term-sec { padding: 0 14px 20px; }
+.term { background: var(--term-bg); border-radius: 12px; border: 1px solid var(--border); padding: 14px 16px; overflow-x: auto; }
+.term pre { margin: 0; font: 12.5px/1.15 var(--f-mono); color: #a3adc0; }
+.term .tb { display: flex; gap: 14px; font: 12.5px var(--f-mono); color: #8390a8; margin-bottom: 10px; flex-wrap: wrap; }
+.term .tb b { color: #5b93ff; font-weight: 500; }
+.term .tb em { font-style: normal; color: #07101f; background: #5b93ff; padding: 0 4px; }
+
+/* ---- карточка ---- */
+.detail { width: 344px; background: var(--page); overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
+  padding-block: 20px; padding-left: 20px; padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+[hidden] { display: none !important; }
+.dh { display: flex; gap: 12px; align-items: flex-start; }
+.dh .kicon { width: 44px; height: 44px; border-radius: 12px; }
+.dh .kicon svg { width: 22px; height: 22px; }
+.dh h2 { font: 600 20px/1.25 var(--f-title); margin: 0; overflow-wrap: anywhere; }
+.dh p { margin: 2px 0 0; font-size: 12px; color: var(--ink-2); }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.facts { background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.facts dt { font-size: 12px; color: var(--ink-3); }
+.facts dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+select.field { height: 32px; }
+.ports-list { background: var(--card); border-radius: 16px; padding: 6px 8px; }
+.ports-list div { display: flex; height: 28px; align-items: center; gap: 16px; padding: 0 8px; font-size: 13px; }
+.ports-list b { font: 500 12.5px var(--f-mono); width: 48px; }
+.panel { background: var(--card); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.portgrid { display: grid; grid-template-columns: repeat(12, 20px); grid-auto-rows: 20px; gap: 5px 2px; }
+.port { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border-h); background: transparent; position: relative; padding: 0; font: 600 10px var(--f-ui); color: var(--ink); }
+.port.up { border-color: var(--vc); background: color-mix(in srgb, var(--vc) 30%, transparent); }
+.port.act { outline: 2px solid var(--ink); outline-offset: 0; }
+.port .poe { position: absolute; right: 1px; top: 1px; width: 5px; height: 5px; border-radius: 3px; background: var(--warning); }
+.port .many { position: absolute; left: 1px; bottom: 1px; width: 5px; height: 5px; border-radius: 3px; background: var(--danger); }
+.pinfo { font-size: 12px; min-height: 34px; }
+.plegend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--ink-3); align-items: center; }
+.plegend i { display: inline-block; width: 6px; height: 6px; border-radius: 3px; margin-right: 4px; }
+.sigbar { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; vertical-align: -2px; margin-right: 6px; }
+.sigbar i { width: 4px; border-radius: 1px; background: var(--border-h); }
+.sigbar i.on { background: var(--success); }
+.path { background: var(--card); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); }
+.steps { display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 18px 1fr; gap: 8px; font-size: 12.5px; }
+.step .rail { display: flex; flex-direction: column; align-items: center; }
+.step .rail i { width: 10px; height: 10px; border-radius: 5px; background: var(--success); margin-top: 4px; flex: none; }
+.step .rail s { flex: 1; width: 2px; background: color-mix(in srgb, var(--success) 45%, transparent); text-decoration: none; min-height: 12px; }
+.step:last-child .rail s { display: none; }
+.step .t { padding-bottom: 8px; }
+.step .t small { display: block; color: var(--ink-3); font-size: 11px; }
+.cmd { display: flex; gap: 6px; align-items: center; background: var(--term-bg); border-radius: 8px; padding: 6px 6px 6px 10px; }
+.cmd code { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.5 var(--f-mono); color: #cfe0ff; }
+.cmd .icon-btn { color: #8390a8; }
+.cmd .icon-btn:hover { background: #ffffff14; color: #cfe0ff; }
+.cmd button { flex: none; color: #cfe0ff; }
+.warnbox { font-size: 12px; color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, transparent); border-radius: 8px; padding: 8px 10px; }
+
+/* ---- всплывающее ---- */
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--border-h); color: var(--ink); padding: 10px 16px; border-radius: 10px; font-size: 13px; box-shadow: 0 6px 20px #0006; z-index: 40; max-width: calc(100% - 32px); }
+.modal { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 30; padding: 16px; }
+.win { background: var(--page); border-radius: 12px; border: 1px solid var(--border-h); width: min(860px, 100%); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px #000a; }
+.win-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; background: var(--widget); font-size: 12px; color: var(--ink-2); }
+.win-bar .dots { display: flex; gap: 6px; }
+.win-bar .dots i { width: 11px; height: 11px; border-radius: 6px; background: var(--border-h); }
+.win-bar .dots i:first-child { background: #ff5f57; }
+.win-bar .dots i:nth-child(2) { background: #febc2e; }
+.win-bar .dots i:nth-child(3) { background: #28c840; }
+.win-bar .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-body { overflow: auto; min-height: 0; }
+.win .note { font-size: 11px; color: var(--ink-3); padding: 8px 14px; border-top: 1px solid var(--border); }
+.tty { background: #05080f; color: #c9d3e6; font: 13px/1.5 var(--f-mono); padding: 14px 16px; min-height: 340px; white-space: pre-wrap; word-break: break-all; }
+.tty .p { color: #3ed39a; } .tty .d { color: #8390a8; }
+.tty .cur { display: inline-block; width: 8px; height: 15px; background: #c9d3e6; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.url { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; border-radius: 8px; background: var(--card); padding: 0 10px; font: 12px var(--f-mono); color: var(--ink-2); overflow: hidden; white-space: nowrap; }
+.url .lock { color: var(--warning); }
+.site { min-height: 380px; display: grid; place-items: center; padding: 30px 16px; }
+.login { width: min(340px, 100%); border-radius: 10px; padding: 22px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 24px #0003; }
+.login h3 { margin: 0 0 6px; font-size: 18px; }
+.login input { height: 34px; border-radius: 6px; padding: 0 10px; border: 1px solid #0002; background: #fff; color: #111; }
+.login button { height: 36px; border: 0; border-radius: 6px; color: #fff; font-weight: 600; }
+.demo-note { font-size: 11px; color: var(--ink-3); }
+.zbx-btn { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-h); background: transparent; font-weight: 600; font-size: 12px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.zbx-btn b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: #d40000; color: #fff; font-size: 11px; }
+.zbx-btn:hover { background: var(--hover); color: var(--ink); }
+.win.wide { width: min(1180px, 100%); }
+.win.mid { width: min(900px, 100%); }
+.set { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; height: min(72vh, 640px); }
+.set-nav { border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.set-nav button { text-align: left; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.set-nav button svg { width: 16px; height: 16px; flex: none; }
+.set-nav button:hover { background: var(--hover); color: var(--ink); }
+.set-nav button[aria-current="true"] { background: var(--primary-sub); color: var(--ink); }
+.set-nav .on { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+.set-body { overflow: auto; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.set-body h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.set-row { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
+.set-row .field { height: 34px; font-size: 13px; }
+.set-row .row { gap: 8px; flex-wrap: wrap; }
+.conn { border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-width: 620px; }
+.conn-h { display: flex; align-items: center; gap: 10px; }
+.conn-h b { font-size: 14px; }
+.conn-h .st { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+.conn-h .st.ok { color: var(--success); }
+.conn-logo { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font: 700 12px var(--f-mono); color: #fff; flex: none; }
+.envs { display: flex; flex-direction: column; gap: 6px; }
+.env { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px; border-radius: 8px; background: var(--card); font-size: 12.5px; }
+.env small { color: var(--ink-3); font-size: 11.5px; grid-column: 1 / -1; }
+.check { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.check input { margin-top: 2px; }
+.found-hint { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--primary-sub); font-size: 12px; color: var(--ink-2); }
+.found-hint b { color: var(--ink); }
+.found-hint button { margin-left: auto; }
+@media (max-width: 640px) {
+  .set { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: 80vh; }
+  .set-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
+  .set-nav button { flex: none; }
+  .set-body { padding: 14px 16px; }
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.map-dk { position: absolute; left: 16px; top: 12px; z-index: 3; display: flex; gap: 10px; align-items: center; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--overlay); border: 1px solid var(--border); box-shadow: 0 4px 14px #0004; font-size: 12px; color: var(--ink-2); max-width: calc(100% - 32px); }
+.map-dk b { color: var(--ink); font-weight: 600; }
+.map-dk:empty { display: none; }
+.map-dk .icon-btn { width: 28px; height: 28px; }
+.map-dk .icon-btn svg { width: 14px; height: 14px; }
+.badge.dk { color: var(--k-hv); background: color-mix(in srgb, var(--k-hv) 16%, transparent); }
+.zbx { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; height: min(72vh, 700px); }
+.zbx-side { border-right: 1px solid var(--border); padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.zbx-side label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.zbx-side label .cnt { margin-left: auto; font: 500 11px var(--f-mono); color: var(--ink-3); }
+.zbx-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.zbx-tabs { display: flex; gap: 2px; padding: 10px 14px 0; border-bottom: 1px solid var(--border); }
+.zbx-tabs button { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--ink-3); font-weight: 500; font-size: 13px; border-bottom: 2px solid transparent; }
+.zbx-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); }
+.zbx-body { overflow: auto; min-height: 0; flex: 1; padding: 12px 14px; }
+.zbx-sum { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); padding: 0 0 10px; }
+.zbx-sum b { color: var(--ink); font-weight: 600; }
+.zt { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 760px; }
+.zt th { text-align: left; color: var(--ink-3); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--page); }
+.zt td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); vertical-align: top; }
+.zt .tpl { display: inline-block; margin: 0 4px 3px 0; padding: 1px 6px; border-radius: 4px; background: var(--widget); font-size: 11px; white-space: nowrap; }
+.zt .tpl.need { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+.zt .tag { font: 11px var(--f-mono); color: var(--ink-3); }
+.yaml { margin: 0; font: 12px/1.5 var(--f-mono); white-space: pre; color: var(--ink-2); }
+.zbx-api { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.zbx-api .field { height: 34px; font-size: 13px; }
+.okline { font-size: 13px; color: var(--success); }
+@media (max-width: 760px) { .zbx { grid-template-columns: minmax(0, 1fr); height: auto; } .zbx-side { border-right: 0; border-bottom: 1px solid var(--border); } }
+.camview canvas { width: 100%; display: block; aspect-ratio: 16 / 9; background: #000; }
+
+@media (max-width: 1100px) {
+  .detail { position: fixed; inset: 0 0 0 auto; width: min(370px, 100%); z-index: 15; box-shadow: -10px 0 30px #0006; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(520px, 1fr); height: auto; }
+  .app.side-off { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(520px, 1fr); }
+  .side { padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); max-height: 70vh; }
+  .main { min-height: 640px; }
+  .top { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .search { margin-left: 0; flex: 1 1 100%; }
+  .legend { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="app" id="app">
+  <aside class="side" aria-label="Сети и найденные устройства">
+    <div class="brand">
+      <h1>Обзор сети</h1>
+      <p>Устройства и связи вокруг этого компьютера</p>
+    </div>
+
+    <div class="stack" style="gap:10px">
+      <button id="scan" class="btn primary">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
+        <span>Сканировать</span>
+      </button>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="status" id="status"></div>
+      <div class="status" id="hist"></div>
+    </div>
+
+    <div id="pt-hint"></div>
+
+    <div class="stack">
+      <div class="sec-h">Сети</div>
+      <div class="tree" id="nettree"></div>
+      <input id="range" class="field mono" placeholder="+ диапазон: 10.10.0.0/24, Enter" aria-label="Добавить диапазон">
+    </div>
+
+    <div class="stack">
+      <div class="sec-h">Найдено <span class="cnt mono" id="found-cnt" style="font-weight:500;text-transform:none"></span></div>
+      <div class="tree" id="groups"></div>
+    </div>
+
+
+    <div class="foot">
+      <button class="btn small ghost" id="settings2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Настройки</button>
+      <span class="ver mono">v0.1.0 · демо</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <button class="icon-btn" id="side-toggle" aria-label="Скрыть боковую колонку" title="Скрыть или показать боковую колонку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-table" aria-selected="true">Устройства</button>
+        <button role="tab" id="tab-map" aria-selected="false">Карта</button>
+        <button role="tab" id="tab-cams" aria-selected="false">Камеры <span class="cnt" id="cam-cnt"></span></button>
+        <button role="tab" id="tab-term" aria-selected="false">Схема в терминале</button>
+      </div>
+      <span id="grp-chip"></span>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="q" class="field" placeholder="Имя, IP, порт, «vlan 20», «lte»" aria-label="Поиск">
+      </div>
+      <button class="zbx-btn" id="zbx" title="Выгрузить в Zabbix"><b>Z</b>В Zabbix</button>
+      <button class="icon-btn" id="settings" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="icon-btn" id="csv" title="Сохранить таблицу в CSV" aria-label="Сохранить таблицу в CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
+    </div>
+    <div class="view">
+      <section id="v-table" class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th data-k="kind" style="width:44px"></th>
+            <th data-k="name">Имя</th><th data-k="ip">IP-адрес</th><th data-k="vendor" class="wide">Производитель</th>
+            <th data-k="kind">Тип</th><th data-k="ports" class="wide">Порты</th><th data-k="port">Порт</th><th data-k="vlan">VLAN</th><th data-k="rtt" class="r">Отклик</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+      <section id="v-map" class="map-sec" hidden>
+        <div class="map-world" id="world"></div>
+      </section>
+      <div id="map-ui" hidden>
+        <div class="map-dk" id="map-dk"></div>
+        <div class="legend" id="legend" hidden>
+          <span><i></i>скан или SNMP</span>
+          <span><i class="m"></i>вручную</span>
+          <span><i class="v"></i>ВМ</span>
+          <span><i class="p"></i>путь доступа</span>
+          <span>полоска слева — VLAN</span>
+        </div>
+        <div class="mapbar">
+          <button class="icon-btn" id="z-out" title="Мельче" aria-label="Мельче"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+          <span class="pct" id="z-pct">100%</span>
+          <button class="icon-btn" id="z-in" title="Крупнее" aria-label="Крупнее"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button class="icon-btn" id="z-fit" title="Вписать в окно" aria-label="Вписать в окно" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+          <span class="sep"></span>
+          <button class="txtbtn" data-style="tree" aria-pressed="true">Дерево</button>
+          <button class="txtbtn" data-style="left-right" aria-pressed="false">Вбок</button>
+          <button class="txtbtn" data-style="groups" aria-pressed="false">Группы</button>
+          <button class="txtbtn" data-style="sun" aria-pressed="false">Солнце</button>
+          <span class="sep"></span>
+          <button class="txtbtn" id="z-vlan" aria-pressed="false">по VLAN</button>
+          <button class="icon-btn" id="z-legend" title="Что значат линии" aria-label="Что значат линии" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg></button>
+          <button class="icon-btn" id="z-save" title="Сохранить схему: SVG и PNG" aria-label="Сохранить схему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
+        </div>
+      </div>
+      <section id="v-cams" class="cam-sec" hidden>
+        <div class="cam-head">
+          <span class="label">Кадры обновляются раз в секунду</span>
+          <span class="hint" id="cam-hint"></span>
+          <button class="btn small" data-open-set="access">Логин и пароль камер</button>
+        </div>
+        <div class="cams" id="cams"></div>
+        <p class="demo-note">Кадры нарисованы для примера. В программе это снимки с самих камер: ONVIF, Hikvision ISAPI, Dahua snapshot.cgi.</p>
+      </section>
+      <section id="v-term" class="term-sec" hidden>
+        <div class="term">
+          <div class="tb"><b>IP Scanner</b><span>192.168.10.0/24 eth0</span><span>1 таблица</span><span>2 карта</span><em>3 схема</em><span id="tb-q"></span></div>
+          <pre id="scheme"></pre>
+        </div>
+        <p class="demo-note">То же самое печатает <span class="mono">ipscan --scheme</span>: рамки собираются из символов, линии сливаются в стыки и углы сами.</p>
+      </section>
+    </div>
+  </main>
+
+  <aside class="detail" id="detail" hidden aria-label="Карточка устройства"></aside>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="modal" id="modal" hidden></div>
+
+<script>
+"use strict";
+// ---------- данные: выдуманная офисная сеть ----------
+const KINDS = {
+  "this-pc": ["Этот компьютер", "этот компьютер", "--primary", "monitor"],
+  router: ["Маршрутизатор", "маршрутизаторы", "--k-router", "router"],
+  switch: ["Коммутатор", "коммутаторы", "--k-router", "switch"],
+  ap: ["Точка доступа", "точки доступа", "--k-router", "wifi"],
+  hypervisor: ["Гипервизор", "гипервизоры", "--k-hv", "layers"],
+  server: ["Сервер", "серверы", "--k-server", "server"],
+  nas: ["Хранилище", "хранилища", "--k-nas", "disk"],
+  pc: ["Компьютер", "компьютеры", "--k-pc", "monitor"],
+  phone: ["Телефон", "телефоны", "--k-phone", "phone"],
+  printer: ["Принтер", "принтеры", "--k-printer", "printer"],
+  camera: ["Камера", "камеры", "--k-camera", "cctv"],
+  nvr: ["Регистратор", "регистраторы", "--k-camera", "disk"],
+  "lte-core": ["Ядро LTE", "ядро LTE", "--k-lte", "tower"],
+  enb: ["Базовая станция LTE", "базовые станции", "--k-lte", "tower"],
+  lte: ["LTE-абонент", "LTE-абоненты", "--k-lte", "signal"],
+  media: ["ТВ и медиа", "ТВ и медиа", "--k-media", "tv"],
+  iot: ["Умный дом", "умный дом", "--k-iot", "cpu"],
+  container: ["Контейнер", "контейнеры", "--k-hv", "box"],
+  unknown: ["Неизвестно", "неизвестные", "--k-unknown", "help"],
+};
+const ICONS = {
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  router: '<rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6.01 18H6M10.01 18H10M15 10v4M17.84 7.17a4 4 0 0 0-5.66 0M20.66 4.34a8 8 0 0 0-11.31 0"/>',
+  switch: '<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2"/>',
+  wifi: '<path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  disk: '<path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/><path d="M6 16h.01M10 16h.01"/>',
+  phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+  printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  cctv: '<path d="M16.75 12h3.63a1 1 0 0 1 .68 1.73L19 15.5"/><path d="M2 19h3.76a2 2 0 0 0 1.8-1.1L9 15"/><path d="M2 21v-4M7 9h.01"/><path d="M16.48 15.15 3.43 9.42a2 2 0 0 1-1.07-2.59l.85-2a2 2 0 0 1 2.6-1.08l13 5.72a2 2 0 0 1 1.07 2.6l-.84 2a2 2 0 0 1-2.56 1.08Z"/>',
+  tower: '<path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47M19.1 1.9a9.96 9.96 0 0 1 0 14.1M9.5 18h5M8 22l4-11 4 11"/>',
+  signal: '<path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 4v16"/>',
+  tv: '<rect x="2" y="7" width="20" height="15" rx="2"/><path d="m17 2-5 5-5-5"/>',
+  cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  net: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+  chev: '<path d="m9 18 6-6-6-6"/>',
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+};
+const PORTNAMES = {21:"FTP",22:"SSH",23:"Telnet",53:"DNS",80:"HTTP",88:"Kerberos",135:"RPC",139:"NetBIOS",161:"SNMP",389:"LDAP",443:"HTTPS",445:"SMB",515:"LPD",554:"RTSP",631:"IPP",3000:"веб-панель",3389:"RDP",5000:"HTTP",5001:"HTTPS",8000:"Hikvision SDK",8006:"Proxmox",8080:"HTTP",8291:"Winbox",8443:"HTTPS",9090:"свой порт",9100:"JetDirect",37777:"Dahua",62078:"iPhone sync"};
+const NETS = [
+  { id: "eth0", name: "Ethernet", cidr: "192.168.10.0/24", addr: "192.168.10.57", gw: "192.168.10.1", on: true, routed: false },
+  { id: "dc", name: "Серверная за pfSense", cidr: "10.20.0.0/24", via: "192.168.10.1", on: true, routed: true },
+  { id: "lte", name: "LTE-абоненты", cidr: "10.45.0.0/24", via: "192.168.10.70", on: true, routed: true, lte: true },
+  // Сети Docker: снаружи не видны, приходят из Portainer после подключения.
+  { id: "dk-bridge", name: "bridge", cidr: "172.17.0.0/16", docker: "192.168.10.26", env: "docker-01", on: true, routed: true },
+  { id: "dk-proxy", name: "traefik_proxy", cidr: "172.18.0.0/16", docker: "192.168.10.26", env: "docker-01", on: true, routed: true },
+  { id: "dk-nc", name: "nextcloud_internal", cidr: "172.19.0.0/16", docker: "192.168.10.26", env: "docker-01", on: true, routed: true, internal: true },
+  { id: "dk-immich", name: "immich_default", cidr: "172.20.0.0/16", docker: "192.168.10.26", env: "docker-01", on: true, routed: true },
+  { id: "dk-mon", name: "monitoring_default", cidr: "172.21.0.0/16", docker: "192.168.10.24", env: "monitoring", on: true, routed: true },
+];
+// Окружения Portainer: локальный Docker на docker-01 и агент на monitoring.
+const PT_ENVS = [
+  { name: "docker-01", host: "192.168.10.26", how: "локальный Docker", ver: "Docker 27.3" },
+  { name: "monitoring", host: "192.168.10.24", how: "агент 192.168.10.24:9001", ver: "Docker 26.1" },
+];
+// Подсеть, которую назвал роутер по SNMP, но её ещё не сканировали.
+const FOUND_NETS = [{ cidr: "172.16.5.0/24", why: "в таблице маршрутов gw-office, через ipsec к офису 2" }];
+const P = "BC:24:11";
+const JUMP_LTE = { jump: "192.168.10.70", why: "сеть абонентов маршрутизируется только через ядро epc-01" };
+// ip, тип, имя, производитель, MAC, порты, отклик, доп.
+const RAW = [
+  ["192.168.10.1","router","gw-office","MikroTik","48:8F:5A:31:0C:01",[22,53,80,8291],0.6,{gw:1}],
+  ["192.168.10.2","switch","sw-core","Cisco Systems","00:1B:54:A2:11:02",[22,443],0.9,{}],
+  ["192.168.10.3","switch","sw-floor2","Eltex","E0:D9:E3:41:7A:03",[22,80],1.2,{up:["192.168.10.2","Gi0/24"]}],
+  ["192.168.10.5","ap","ap-hall","Ubiquiti","24:5A:4C:0E:44:05",[22,443],1.4,{up:["192.168.10.2","Gi0/10"]}],
+  ["192.168.10.6","ap","ap-office","Ubiquiti","24:5A:4C:0E:44:06",[22,443],1.6,{up:["192.168.10.3","ge-0/0/3"]}],
+  ["192.168.10.20","hypervisor","pve-01","Supermicro","3C:EC:EF:12:90:20",[22,8006],0.4,{up:["192.168.10.2","Gi0/1"],web:"proxmox"}],
+  ["192.168.10.21","server","dc-01","Proxmox Server Solutions",P+":7A:10:21",[53,88,135,389,445,3389],0.5,{vm:1}],
+  ["192.168.10.22","server","files-01","Proxmox Server Solutions",P+":7A:10:22",[22,445],0.5,{vm:1}],
+  ["192.168.10.23","server","gitea","Proxmox Server Solutions",P+":7A:10:23",[22,80,443,3000],0.6,{vm:1,title:"Gitea: Git with a cup of tea",web:"gitea"}],
+  ["192.168.10.24","server","monitoring","Proxmox Server Solutions",P+":7A:10:24",[22,80,9001,9090],0.6,{vm:1,also:["192.168.10.29"],legs:["10.20.0.5"],web:"grafana"}],
+  ["192.168.10.26","server","docker-01","Proxmox Server Solutions",P+":7A:10:26",[22,80,443,9443],0.6,{vm:1,title:"Portainer",web:"generic"}],
+  ["192.168.10.27","container","pihole","","02:42:C0:A8:0A:1B",[53,80],0.7,{ctr:{env:"docker-01",image:"pihole/pihole:2024.07.0",nets:[["lan_macvlan · macvlan","192.168.10.27"]],pub:[],stack:"dns"}}],
+  ["192.168.10.25","server","backup","Proxmox Server Solutions",P+":7A:10:25",[22,8443],0.7,{vm:1}],
+  ["192.168.10.30","nas","nas-backup","Synology","00:11:32:9C:5D:30",[22,80,445,5000,5001],0.8,{up:["192.168.10.2","Gi0/12"],title:"Synology DiskStation",web:"synology"}],
+  ["192.168.10.40","printer","","HP Inc.","3C:52:82:71:2B:40",[80,443,631,9100],2.1,{up:["192.168.10.3","ge-0/0/7"],title:"HP LaserJet Pro M404",web:"printer"}],
+  ["192.168.10.41","printer","kyocera-2f","Kyocera","00:17:C8:5E:08:41",[80,515,631,9100],2.4,{up:["192.168.10.3","ge-0/0/8"],web:"printer"}],
+  ["192.168.10.45","printer","canon-old","Canon","00:1E:8F:60:A1:45",[],null,{off:"3 дн назад"}],
+  ["192.168.10.50","camera","cam-entrance","Hikvision","BC:AD:28:14:66:50",[80,554,8000],3.1,{manual:"m1",cam:{model:"DS-2CD2143G2-I",fw:"V5.7.15",rtsp:"/Streaming/Channels/101",scene:"door"}}],
+  ["192.168.10.51","camera","cam-hall","Hikvision","BC:AD:28:14:66:51",[80,554,8000],3.3,{manual:"m1",cam:{model:"DS-2CD2347G2-LU",fw:"V5.7.15",rtsp:"/Streaming/Channels/101",scene:"hall"}}],
+  ["192.168.10.52","camera","cam-parking","Dahua","3C:EF:8C:22:10:52",[80,554,37777],3.8,{up:["192.168.10.2","Gi0/16"],cam:{model:"IPC-HFW2441S-S",fw:"2.840.0000",rtsp:"/cam/realmonitor?channel=1&subtype=0",scene:"parking"}}],
+  ["192.168.10.53","camera","","Uniview","48:EA:63:91:00:53",[80,554],4.4,{up:["192.168.10.2","Gi0/17"],cam:{model:"IPC2124LB-SF28KM",fw:"—",rtsp:"/unicast/c1/s0/live",scene:"yard",locked:1}}],
+  ["192.168.10.55","nvr","nvr-01","Hikvision","BC:AD:28:14:66:55",[80,554,8000],1.9,{up:["192.168.10.2","Gi0/15"],cam:{model:"DS-7608NI-K2/8P",fw:"V4.62.010",nvr:1},web:"camera"}],
+  ["192.168.10.57","this-pc","it-ws-07","Dell","D8:9E:F3:22:40:57",[135,445],0,{self:1,up:["192.168.10.3","ge-0/0/12"]}],
+  ["192.168.10.60","pc","buh-01","Lenovo","8C:16:45:A0:11:60",[135,445,3389],1.8,{up:["192.168.10.3","ge-0/0/14"]}],
+  ["192.168.10.61","pc","buh-02","Lenovo","8C:16:45:A0:11:61",[135,445,3389],1.9,{up:["192.168.10.3","ge-0/0/15"]}],
+  ["192.168.10.62","pc","sales-01","Dell","D8:9E:F3:22:40:62",[135,445],2.0,{up:["192.168.10.3","ge-0/0/16"]}],
+  ["192.168.10.63","pc","sales-02","Dell","D8:9E:F3:22:40:63",[135,445],1.7,{up:["192.168.10.3","ge-0/0/17"]}],
+  ["192.168.10.64","pc","director","Apple","F0:18:98:3A:7C:64",[22],4.2,{up:["192.168.10.6",null]}],
+  ["192.168.10.65","pc","reception","HP Inc.","3C:52:82:71:2B:65",[135,445,3389],2.2,{up:["192.168.10.2","Gi0/5"]}],
+  ["192.168.10.70","lte-core","epc-01","Supermicro","3C:EC:EF:12:90:70",[22,3000,9090],0.7,{up:["192.168.10.2","Gi0/20"],legs:["10.45.0.1"],title:"Open5GS WebUI",web:"open5gs",lte:{subs:3,apn:"private.lte",plmn:"001-01"}}],
+  ["192.168.10.71","enb","enb-01","Baicells","00:0E:8E:5B:21:71",[22,80,443],1.1,{up:["192.168.10.2","Gi0/21"],web:"enb",lte:{band:"B38 · TDD 2600 · 20 МГц",ues:3,pci:12}}],
+  ["192.168.10.101","phone","","","DA:4F:21:90:3B:01",[],12,{up:["192.168.10.6",null],priv:1}],
+  ["192.168.10.102","phone","Galaxy-S24","Samsung","A8:7C:01:55:21:02",[],18,{up:["192.168.10.6",null]}],
+  ["192.168.10.103","phone","","","7E:11:0C:4A:90:03",[],9,{up:["192.168.10.5",null],priv:1}],
+  ["192.168.10.104","phone","iPhone-Anna","Apple","F0:18:98:3A:7C:04",[62078],15,{up:["192.168.10.5",null]}],
+  ["192.168.10.120","iot","shellyplus1-b8","Espressif","B8:D6:1A:7F:20:20",[80],22,{up:["192.168.10.5",null]}],
+  ["192.168.10.121","media","LG-webOS-TV","LG Electronics","A8:23:FE:11:90:21",[3000],25,{up:["192.168.10.5",null]}],
+  ["192.168.10.133","unknown","","Tp-Link","50:C7:BF:2E:13:33",[80],6.5,{isnew:1,up:["192.168.10.2","Gi0/18"]}],
+  ["10.20.0.1","router","pfSense","","",[53,80,443],11,{net:"dc",title:"pfSense - Login",web:"generic"}],
+  ["10.20.0.10","server","web-01","","",[22,80,443],11,{net:"dc"}],
+  ["10.20.0.11","server","web-02","","",[22,80,443],12,{net:"dc"}],
+  ["10.20.0.12","server","db-01","","",[],12,{net:"dc",via:{jump:"192.168.10.24",why:"из вашей сети порты db-01 закрыты фаерволом pfSense; monitoring стоит в обеих сетях (10.20.0.5) и до db-01 достаёт",ports:[22,5432]}}],
+  ["10.20.0.20","hypervisor","hv-02","","",[22,8006],11,{net:"dc",web:"proxmox"}],
+  ["10.20.0.30","server","","","",[22],13,{net:"dc"}],
+  ["10.45.0.2","lte","rut955-sklad","Teltonika","00:1E:42:2B:7A:02",[22,80,443],38,{net:"lte",via:JUMP_LTE,web:"teltonika",ue:{imsi:"001010000012345",rsrp:-88,sinr:17,cell:"enb-01 · PCI 12"}}],
+  ["10.45.0.3","lte","kassa-1","Quectel","4A:2F:91:00:10:03",[],52,{net:"lte",via:JUMP_LTE,ue:{imsi:"001010000012346",rsrp:-101,sinr:9,cell:"enb-01 · PCI 12"}}],
+  ["10.45.0.4","lte","cpe-vorota","Huawei","E8:68:19:44:21:04",[80,443],61,{net:"lte",via:JUMP_LTE,web:"generic",ue:{imsi:"001010000012347",rsrp:-112,sinr:3,cell:"enb-01 · PCI 12"}}],
+  ...[
+    // net, ip, имя, образ, стек, опубликованные порты, порты внутри, ещё сети, остановлен
+    ["dk-bridge", "172.17.0.2", "portainer", "portainer/portainer-ce:2.21.4", "", ["9443→9443"], [9443, 8000]],
+    ["dk-bridge", "172.17.0.3", "watchtower", "containrrr/watchtower:1.7.1", "", [], [], [], "3 дн назад"],
+    ["dk-proxy", "172.18.0.2", "traefik", "traefik:v3.1", "proxy", ["80→80", "443→443"], [80, 443, 8080]],
+    ["dk-proxy", "172.18.0.3", "nextcloud", "nextcloud:29-apache", "nextcloud", [], [80], [["nextcloud_internal", "172.19.0.2"]]],
+    ["dk-proxy", "172.18.0.4", "vaultwarden", "vaultwarden/server:1.32.0", "vault", [], [80]],
+    ["dk-nc", "172.19.0.3", "nextcloud-db", "postgres:16-alpine", "nextcloud", [], [5432]],
+    ["dk-nc", "172.19.0.4", "nextcloud-redis", "redis:7-alpine", "nextcloud", [], [6379]],
+    ["dk-immich", "172.20.0.2", "immich-server", "ghcr.io/immich-app/immich-server:v1.118.2", "immich", ["2283→2283"], [2283]],
+    ["dk-immich", "172.20.0.3", "immich-ml", "ghcr.io/immich-app/immich-machine-learning:v1.118.2", "immich", [], [3003]],
+    ["dk-immich", "172.20.0.4", "immich-db", "tensorchord/pgvecto-rs:pg14-v0.2.0", "immich", [], [5432]],
+    ["dk-immich", "172.20.0.5", "immich-redis", "redis:6.2-alpine", "immich", [], [6379]],
+    ["dk-mon", "172.21.0.2", "prometheus", "prom/prometheus:v2.54.1", "monitoring", ["9090→9090"], [9090]],
+    ["dk-mon", "172.21.0.3", "grafana", "grafana/grafana:11.2.0", "monitoring", ["3000→3000"], [3000]],
+    ["dk-mon", "172.21.0.4", "node-exporter", "prom/node-exporter:v1.8.2", "monitoring", [], [9100]],
+    ["dk-mon", "172.21.0.5", "cadvisor", "gcr.io/cadvisor/cadvisor:v0.49.1", "monitoring", [], [8080]],
+  ].map(([net, ip, name, image, stack, pub, ports, more, off]) => {
+    const n = NETS.find(x => x.id === net), last = ip.split(".").map(Number);
+    const mac = "02:42:" + last.map(b => b.toString(16).padStart(2, "0").toUpperCase()).join(":");
+    return [ip, "container", name, "", mac, ports, null, { net, off, ctr: { env: n.env, image, stack, pub, nets: [[n.name, ip], ...(more || [])] },
+      via: { jump: n.docker, why: `сеть Docker ${n.name} внутри ${n.env}: снаружи видны только опубликованные порты` } }];
+  }),
+];
+const MANUAL = { m1: { name: "Коммутатор у входа", kind: "switch" } };
+const VLANS = { 10: "Серверы", 20: "Офис", 30: "Wi-Fi", 40: "Видео", 50: "Печать", 99: "Управление" };
+const VLAN_COLORS = { 10: "#3fb6a8", 20: "#5b93ff", 30: "#e58cc6", 40: "#ef8b5b", 50: "#e2b04a", 99: "#a993ff" };
+let hosts = [];
+const notes = {}, links = {};
+hosts = RAW.map(([ip, kind, name, vendor, mac, ports, rtt, x]) => ({
+  ip, kind, name, vendor, mac, ports, rtt, net: x.net || "eth0",
+  gw: !!x.gw, self: !!x.self, vm: !!x.vm, up: x.up || null, manual: x.manual || null,
+  off: x.off || null, isNew: !!x.isnew, priv: !!x.priv, title: x.title || "", also: x.also || [],
+  web: x.web || null, cam: x.cam || null, ctr: x.ctr || null, lte: x.lte || null, ue: x.ue || null, via: x.via || null, legs: x.legs || [],
+}));
+const byIp = ip => hosts.find(h => h.ip === ip);
+const kindOf = h => (notes[h.ip] && notes[h.ip].kind) || h.kind;
+// Имена из Proxmox важнее DNS: так их назвал сам администратор.
+const nameOf = h => (notes[h.ip] && notes[h.ip].name) || (PVE.connected && PVE_GUESTS[h.ip] && PVE_GUESTS[h.ip][1]) || h.name || h.title || "";
+const ipNum = ip => ip.split(".").reduce((a, b) => a * 256 + +b, 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+const kicon = (k, dot) => {
+  const [, , color, ic] = KINDS[k] || KINDS.unknown;
+  return `<span class="kicon" style="background:color-mix(in srgb, var(${color}) 15%, transparent);color:var(${color})">${icon(ic)}${dot || ""}</span>`;
+};
+function vlanOf(h) {
+  if (h.net !== "eth0" || h.gw || h.off) return 0;
+  const k = h.kind;
+  if (["switch", "ap", "hypervisor", "enb", "lte-core"].includes(k)) return 99;
+  if (["server", "nas", "container"].includes(k)) return 10;
+  if (["pc", "this-pc"].includes(k)) return 20;
+  if (["phone", "iot", "media"].includes(k)) return 30;
+  if (k === "camera" || k === "nvr") return 40;
+  if (k === "printer") return 50;
+  return 20;
+}
+const vlanChip = v => `<span class="vlan" style="color:${VLAN_COLORS[v]};background:color-mix(in srgb, ${VLAN_COLORS[v]} 18%, transparent)" title="${VLANS[v]}">${v}</span>`;
+
+// ---------- группы «Найдено» по типам: появляются, только когда есть кого показать ----------
+const viaAp = h => !!(h.up && !h.up[1] && byIp(h.up[0]) && byIp(h.up[0]).kind === "ap");
+const GROUPS = [
+  ["routers", "Маршрутизаторы", h => kindOf(h) === "router", "--k-router"],
+  ["switches", "Коммутаторы", h => kindOf(h) === "switch", "--k-router"],
+  ["aps", "Точки доступа", h => kindOf(h) === "ap", "--k-router"],
+  ["wifi", "Wi-Fi устройства", h => viaAp(h) || h.priv, "--k-phone"],
+  ["cams", "Камеры и регистраторы", h => ["camera", "nvr"].includes(kindOf(h)), "--k-camera"],
+  ["lte", "LTE", h => ["lte", "enb", "lte-core"].includes(kindOf(h)), "--k-lte"],
+  ["docker", "Контейнеры Docker", h => kindOf(h) === "container", "--k-hv"],
+  ["servers", "Серверы и ВМ", h => ["server", "hypervisor", "nas"].includes(kindOf(h)), "--k-server"],
+  ["pcs", "Компьютеры", h => ["pc", "this-pc"].includes(kindOf(h)), "--k-pc"],
+  ["printers", "Принтеры", h => kindOf(h) === "printer", "--k-printer"],
+  ["home", "Умный дом и ТВ", h => ["iot", "media"].includes(kindOf(h)), "--k-iot"],
+  ["unknown", "Неизвестные", h => kindOf(h) === "unknown", "--k-unknown"],
+  ["new", "Новые", h => h.isNew, "--success"],
+  ["off", "Не в сети", h => !!h.off, "--ink-3"],
+];
+
+// ---------- состояние ----------
+const S = { tab: "table", q: "", sort: "ip", asc: true, sel: null, zoom: 1, fit: true, collapsed: new Set(), portMode: "quiet", scanning: false,
+  found: new Set(hosts.map(h => h.ip)), group: null, open: new Set(["eth0", "cams", "lte"]), seenGroups: new Set(GROUPS.map(g => g[0])), byVlan: false, path: null, camPass: false };
+// Подключения и настройки; пароли и ключи в демо нигде не хранятся.
+const PT = { url: "https://192.168.10.26:9443", connected: false, checked: false, trust: false };
+// Proxmox: ВМ и контейнеры узлов — vmid, имя, тип, узел; сопоставляются с найденными по MAC.
+const PVE = { url: "https://192.168.10.20:8006", tokenId: "scanner@pve!ipscan", connected: false, checked: false, trust: false };
+const PVE_NODES = [["pve-01", "192.168.10.20", "8.3.2"], ["hv-02", "10.20.0.20", "8.3.2"]];
+const PVE_GUESTS = {
+  "192.168.10.21": [101, "dc-01", "qemu", "pve-01", "работает"],
+  "192.168.10.22": [102, "files-01", "qemu", "pve-01", "работает"],
+  "192.168.10.23": [110, "gitea", "lxc", "pve-01", "работает"],
+  "192.168.10.24": [111, "monitoring", "lxc", "pve-01", "работает"],
+  "192.168.10.25": [103, "backup", "qemu", "pve-01", "работает"],
+  "192.168.10.26": [112, "docker-01", "lxc", "pve-01", "работает"],
+  "10.20.0.10": [201, "web-01", "qemu", "hv-02", "работает"],
+  "10.20.0.11": [202, "web-02", "qemu", "hv-02", "работает"],
+  "10.20.0.12": [203, "db-01", "qemu", "hv-02", "работает"],
+  "10.20.0.30": [210, "jump-01", "lxc", "hv-02", "работает"],
+};
+const SET = { sec: "scan", snmp: true, camUser: "admin", sshUser: "admin", theme: "system", lang: "ru", zbxUrl: "https://zabbix.office.local", zbxOk: false };
+const ptNet = n => !!n.docker;
+const netOn = h => { const n = NETS.find(x => x.id === h.net); return n.on && (!n.docker || PT.connected); };
+
+function visible() {
+  const q = S.q.trim().toLowerCase();
+  const g = S.group && GROUPS.find(x => x[0] === S.group);
+  return hosts.filter(h => S.found.has(h.ip) && netOn(h) && (!h.ctr || PT.connected || h.net === "eth0")).filter(h => {
+    if (g && !g[2](h)) return false;
+    if (!q) return true;
+    const v = vlanOf(h);
+    const hay = [h.ip, nameOf(h), h.vendor, h.mac, KINDS[kindOf(h)][0], h.ports.join(" "), h.title, h.up && h.up[1] || "",
+      v ? `vlan ${v} vlan${v} ${VLANS[v]}` : "", h.ctr ? `docker контейнер ${h.ctr.image} ${h.ctr.stack} ${h.ctr.nets.map(x => x[0]).join(" ")}` : "", h.ue || h.lte ? "lte" : "", h.cam ? "камера onvif " + h.cam.model : ""].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}
+function sorted(list) {
+  const key = {
+    ip: h => (h.net === "eth0" ? 0 : h.net === "dc" ? 1 : 2) * 2 ** 32 + ipNum(h.ip), name: h => nameOf(h).toLowerCase() || "\uffff", vendor: h => (h.vendor || "\uffff").toLowerCase(),
+    kind: h => kindOf(h), ports: h => -h.ports.length, rtt: h => h.rtt == null ? 1e9 : h.rtt,
+    port: h => h.up && h.up[1] ? h.up[0] + h.up[1].replace(/\d+/g, d => d.padStart(3, "0")) : "\uffff", vlan: h => vlanOf(h) || 9999,
+  }[S.sort];
+  return list.slice().sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * (S.asc ? 1 : -1); });
+}
+
+// ---------- таблица ----------
+function renderTable() {
+  const list = sorted(visible());
+  document.querySelectorAll("thead th").forEach(th => {
+    if (th.dataset.k === S.sort && th.textContent) th.setAttribute("aria-sort", S.asc ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  });
+  document.getElementById("rows").innerHTML = list.map(h => {
+    const k = kindOf(h), nm = nameOf(h);
+    const badges = [
+      h.self ? '<span class="badge primary">этот ПК</span>' : "",
+      h.gw ? '<span class="badge info">шлюз</span>' : "",
+      h.vm ? '<span class="badge vm">ВМ</span>' : "",
+      h.ctr ? '<span class="badge dk">Docker</span>' : "",
+      h.ue || h.lte ? '<span class="badge lte">LTE</span>' : "",
+      h.isNew ? '<span class="badge success">новое</span>' : "",
+      h.off ? `<span class="badge">${h.ctr ? "остановлен" : "не в сети"}</span>` : "",
+      h.via ? `<span class="badge" title="${esc(h.via.why)}">через ${esc(nameOf(byIp(h.via.jump)))}</span>` : "",
+    ].join("");
+    const vendor = h.ctr ? h.ctr.image : h.vendor || (h.priv ? "Случайный MAC" : h.mac ? "—" : "за маршрутизатором");
+    const v = vlanOf(h);
+    return `<tr data-ip="${h.ip}" class="${S.sel === h.ip ? "sel" : ""} ${h.off ? "off" : ""}">
+      <td class="ic">${kicon(k, `<span class="dot2 ${h.off ? "off" : ""}"></span>`)}</td>
+      <td><div class="nm">${nm ? esc(nm) : '<span class="empty">—</span>'}${badges}</div></td>
+      <td class="ip">${h.ip}</td>
+      <td class="vendor wide ${h.vendor || h.ctr ? "" : "muted"} ${h.ctr ? "mono" : ""}">${esc(vendor)}</td>
+      <td class="kind">${KINDS[k][0]}</td>
+      <td class="pcol wide">${h.off ? "—" : h.ports.join(" ") || "—"}</td>
+      <td class="pcol">${h.up && h.up[1] ? esc(h.up[1]) : h.up ? '<span class="muted">через ' + esc(nameOf(byIp(h.up[0]))) + "</span>" : '<span class="muted">—</span>'}</td>
+      <td>${v ? vlanChip(v) : '<span class="muted">—</span>'}</td>
+      <td class="rtt">${h.off ? (h.ctr ? "остановлен" : "не в сети") : h.rtt == null ? "—" : h.rtt < 1 ? "<1 мс" : `${h.rtt} мс`}</td>
+    </tr>`;
+  }).join("");
+}
+document.getElementById("rows").addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) select(tr.dataset.ip); });
+document.querySelector("thead").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th) return;
+  const k = th.dataset.k; if (S.sort === k) S.asc = !S.asc; else { S.sort = k; S.asc = true; }
+  renderTable();
+});
+
+// ---------- боковая колонка: сети деревом и найденное по типам ----------
+const chev = (id, open) => `<button class="chev" data-toggle="${id}" aria-expanded="${open}" aria-label="Раскрыть">${icon("chev")}</button>`;
+function renderSide() {
+  const inNet = n => hosts.filter(h => h.net === n.id && S.found.has(h.ip));
+  const eth = NETS[0];
+  const vlansHere = {};
+  for (const h of inNet(eth)) { const v = vlanOf(h); if (v) vlansHere[v] = (vlansHere[v] || 0) + 1; }
+  const netRow = n => `<div class="tn"><span class="chev none"></span><input type="checkbox" data-net="${n.id}" ${n.on ? "checked" : ""} aria-label="Сканировать ${esc(n.name)}">
+    <span class="nm2"><b>${esc(n.name)}</b><small>${n.cidr} · через ${n.lte ? "ядро epc-01" : "gw-office"}</small></span><span class="cnt">${inNet(n).length}</span></div>`;
+  const openEth = S.open.has("eth0"), openVlan = S.open.has("vlans");
+  const sub = `
+    <div class="tn">${chev("vlans", openVlan)}<span class="nm2"><b>VLAN</b><small>по таблицам MAC коммутаторов</small></span><span class="cnt">${Object.keys(vlansHere).length}</span></div>
+    ${openVlan ? `<div class="kids">${Object.entries(vlansHere).map(([v, c]) => `<div class="tn"><span class="dot" style="background:${VLAN_COLORS[v]}"></span><span class="nm2"><b>${v} · ${VLANS[v]}</b></span><span class="cnt">${c}</span></div>`).join("")}</div>` : ""}
+    <div class="tn"><span class="chev none"></span><span class="nm2"><b>шлюз gw-office</b><small>192.168.10.1 · за ним:</small></span></div>
+    <div class="kids">${NETS.slice(1).filter(n => !n.docker).map(netRow).join("")}
+      ${FOUND_NETS.map(f => `<div class="tn ghost" title="${esc(f.why)}"><span class="chev none"></span><span class="nm2"><b>${f.cidr}</b><small>найдена у роутера, не сканировали</small></span><button class="mini-btn" data-addnet="${f.cidr}">сканировать</button></div>`).join("")}</div>`;
+  // Docker из Portainer: окружение → его сети с числом контейнеров.
+  const openDk = S.open.has("docker");
+  const dkNets = env => NETS.filter(n => n.docker && n.env === env.name);
+  const docker = PT.connected ? `
+    <div class="tn">${chev("docker", openDk)}<span class="nm2"><b>Docker</b><small>из Portainer · ${PT_ENVS.length} окружения</small></span><span class="cnt">${NETS.filter(n => n.docker).length}</span></div>
+    ${openDk ? `<div class="kids">${PT_ENVS.map(env => `<div class="tn"><span class="chev none"></span><span class="nm2"><b>${esc(env.name)}</b><small>${env.host} · ${esc(env.how)}</small></span></div>
+      <div class="kids">${dkNets(env).map(n => `<div class="tn"><span class="dot" style="background:var(--k-hv)"></span><span class="nm2"><b>${esc(n.name)}</b><small>${n.cidr}${n.internal ? " · без выхода наружу" : ""}</small></span><span class="cnt">${inNet(n).length}</span></div>`).join("")}</div>`).join("")}</div>` : ""}` : "";
+  document.getElementById("nettree").innerHTML = `<div class="tn">${chev("eth0", openEth)}<input type="checkbox" data-net="eth0" ${eth.on ? "checked" : ""} aria-label="Сканировать Ethernet">
+    <span class="nm2"><b>Ethernet</b><small>${eth.cidr} · это ПК ${eth.addr}</small></span><span class="cnt">${inNet(eth).length}</span></div>
+    ${openEth ? `<div class="kids">${sub}${docker}</div>` : ""}`;
+  // Нашли веб-интерфейс Portainer — подсказываем подключить.
+  const pt = byIp("192.168.10.26");
+  document.getElementById("pt-hint").innerHTML = !PT.connected && pt && S.found.has(pt.ip) && !S.scanning
+    ? `<div class="found-hint"><span>На <b>docker-01</b> найден Portainer: внутри видны сети Docker</span><button class="mini-btn" data-open-set="conn">подключить</button></div>` : "";
+
+  const pool = hosts.filter(h => S.found.has(h.ip) && netOn(h) && (!h.ctr || PT.connected || h.net === "eth0"));
+  document.getElementById("found-cnt").textContent = pool.length;
+  document.getElementById("groups").innerHTML = GROUPS.map(([id, title, f, color]) => {
+    const list = pool.filter(f); if (!list.length) return "";
+    const fresh = !S.seenGroups.has(id); S.seenGroups.add(id);
+    const open = S.open.has(id);
+    return `<div class="${fresh ? "grp" : ""}"><div class="tn ${S.group === id ? "sel" : ""}">${chev(id, open)}
+      <span class="dot" style="background:var(${color})"></span>
+      <span class="nm2" data-group="${id}" style="cursor:pointer" title="Показать только их"><b>${title}</b></span><span class="cnt">${list.length}</span></div>
+      ${open ? `<div class="kids">${sorted(list).map(h => `<button class="dev" data-ip="${h.ip}"><span class="ip">${h.ip}</span><span class="n">${esc(nameOf(h) || KINDS[kindOf(h)][0])}</span></button>`).join("")}</div>` : ""}</div>`;
+  }).join("");
+  const cams = pool.filter(h => h.kind === "camera").length;
+  document.getElementById("cam-cnt").textContent = cams || "";
+  document.getElementById("tab-cams").hidden = !cams;
+  renderSideSel();
+}
+function renderSideSel() { document.querySelectorAll(".dev").forEach(d => d.style.background = d.dataset.ip === S.sel ? "var(--primary-sub)" : ""); }
+document.querySelector(".side").addEventListener("click", e => {
+  const t = e.target.closest("[data-toggle]");
+  if (t) { const id = t.dataset.toggle; S.open.has(id) ? S.open.delete(id) : S.open.add(id); renderSide(); return; }
+  const g = e.target.closest("[data-group]");
+  if (g) {
+    S.group = S.group === g.dataset.group ? null : g.dataset.group;
+    const gr = S.group && GROUPS.find(x => x[0] === S.group);
+    S.focus = gr ? { ips: hosts.filter(h => S.found.has(h.ip) && gr[2](h)).map(h => h.ip), fit: true } : null;
+    if (!gr) S.fit = true;
+    refreshAll(); return;
+  }
+  const d = e.target.closest(".dev");
+  if (d) { select(d.dataset.ip); return; }
+  const a = e.target.closest("[data-addnet]");
+  if (a) toast(`${a.dataset.addnet} добавлена в сети; в программе она отсканируется по кнопке «Сканировать»`);
+});
+document.querySelector(".side").addEventListener("change", e => {
+  const id = e.target.dataset.net; if (!id) return;
+  NETS.find(n => n.id === id).on = e.target.checked; refreshAll();
+});
+function renderChip() {
+  const g = S.group && GROUPS.find(x => x[0] === S.group);
+  const p = S.path && S.sel && byIp(S.sel);
+  document.getElementById("grp-chip").innerHTML =
+    (g ? `<span class="chip">${g[1]}<button id="chip-x" aria-label="Снять фильтр группы">×</button></span> ` : "") +
+    (p ? `<span class="chip" style="background:color-mix(in srgb, var(--success) 18%, transparent);color:var(--success)">Путь до ${esc(nameOf(p) || p.ip)}<button id="chip-p" aria-label="Скрыть путь">×</button></span>` : "");
+  const x = document.getElementById("chip-x"); if (x) x.onclick = () => { S.group = null; S.fit = true; refreshAll(); };
+  const y = document.getElementById("chip-p"); if (y) y.onclick = () => { S.path = null; S.fit = true; refreshAll(); };
+}
+
+// ---------- дерево карты: ручное → SNMP → ВМ под гипервизором ----------
+function topo() {
+  const nodes = [];
+  const add = (id, parent, role, data) => nodes.push({ id, parent, role, ...data });
+  add("internet", null, "internet", {});
+  add("host:192.168.10.1", "internet", "gateway", { ip: "192.168.10.1" });
+  const devs = hosts.filter(h => !h.gw && S.found.has(h.ip) && netOn(h));
+  for (const n of NETS.filter(n => n.on && !n.docker)) add("net:" + n.id, "host:192.168.10.1", "network", { netObj: n });
+  // Сеть Docker — под своим хостом, если он найден и Portainer подключён.
+  for (const n of NETS.filter(n => n.on && n.docker && PT.connected && devs.some(d => d.ip === n.docker))) add("net:" + n.id, "host:" + n.docker, "dnet", { netObj: n, link: "virt" });
+  const ids = new Set(devs.map(h => "host:" + h.ip));
+  const merged = new Set(hosts.flatMap(h => h.also));
+  for (const h of devs) {
+    if (merged.has(h.ip)) continue;
+    const net = "net:" + h.net;
+    let parent = net, link = h.vm ? "virt" : "auto";
+    const l = links[h.ip];
+    if (l && l !== "auto") { link = "manual"; parent = l === "direct" ? net : (l.startsWith("m") ? l : "host:" + l); }
+    else if (h.manual) { parent = h.manual; link = "manual"; }
+    else if (h.ctr && h.net === "eth0" && PT.connected && ids.has("host:" + PT_ENVS.find(e => e.name === h.ctr.env).host)) { parent = "host:" + PT_ENVS.find(e => e.name === h.ctr.env).host; link = "virt"; }
+    else if (h.up && ids.has("host:" + h.up[0])) { parent = "host:" + h.up[0]; link = h.vm ? "virt" : "auto"; }
+    else if (h.vm) { const hv = devs.filter(d => kindOf(d) === "hypervisor" && d.net === h.net); if (hv.length === 1) parent = "host:" + hv[0].ip; }
+    add("host:" + h.ip, parent, ["switch", "ap", "router"].includes(kindOf(h)) ? "infra" : "device", { ip: h.ip, link });
+  }
+  for (const [id, m] of Object.entries(MANUAL)) add(id, "net:eth0", "manual", { link: "manual", name: m.name, kind: m.kind });
+  if (S.byVlan) {
+    const used = new Set();
+    for (const n of nodes) {
+      const h = n.ip && byIp(n.ip), v = h && vlanOf(h);
+      if (v && (n.role === "device" || n.role === "infra")) { n.parent = "vlan:" + v; n.link = h.vm ? "virt" : "auto"; used.add(v); }
+    }
+    for (const v of [...used].sort((a, b) => a - b)) add("vlan:" + v, "net:eth0", "vlan", { vlan: v, link: "auto" });
+  }
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  for (const n of nodes) {
+    const seen = new Set([n.id]); let p = n.parent;
+    while (p && byId[p]) { if (seen.has(p)) { n.parent = "net:eth0"; n.link = "auto"; break; } seen.add(p); p = byId[p].parent; }
+  }
+  // Фильтр по группе или путь: оставляем их и цепочку до них.
+  const only = onlyIps();
+  if (only) {
+    const keep = new Set();
+    for (const n of nodes) if (n.ip && only.has(n.ip)) { let c = n; while (c && !keep.has(c.id)) { keep.add(c.id); c = byId[c.parent]; } }
+    return nodes.filter(n => keep.has(n.id));
+  }
+  return nodes;
+}
+
+function onlyIps() {
+  if (S.path) return new Set(S.path);
+  const gr = S.group && GROUPS.find(x => x[0] === S.group);
+  return gr ? new Set(hosts.filter(h => S.found.has(h.ip) && netOn(h) && gr[2](h)).map(h => h.ip)) : null;
+}
+
+// ---------- раскладка карты ----------
+const W = 196, H = 52, GX = 14, GY = 22, LEVEL = 56, TRUNK = 28, GAP = 56, PAD = 32, COLS = 4;
+function layout() {
+  const all = topo();
+  const kids = {};
+  for (const n of all) if (n.parent) (kids[n.parent] = kids[n.parent] || []).push(n);
+  const hidden = {}, isHidden = new Set();
+  const markHidden = id => { for (const k of kids[id] || []) { isHidden.add(k.id); markHidden(k.id); } };
+  for (const id of S.collapsed) if (kids[id]) markHidden(id);
+  const countBelow = id => (kids[id] || []).reduce((s, k) => s + 1 + countBelow(k.id), 0);
+  for (const id of S.collapsed) if (kids[id] && !isHidden.has(id)) hidden[id] = countBelow(id);
+  const childs = id => (kids[id] || []).filter(k => !isHidden.has(k.id))
+    .sort((a, b) => (a.role === "manual") - (b.role === "manual") || (a.ip && b.ip ? ipNum(a.ip) - ipNum(b.ip) : 0));
+  const hasKids = id => childs(id).length > 0;
+  const out = { nodes: [], segs: [], w: 0, h: 0 };
+  const seg = (x1, y1, x2, y2, link) => out.segs.push({ x1, y1, x2, y2, link: link || "auto" });
+  const common = ls => ls.every(l => l === ls[0]) ? ls[0] : "auto";
+  const place = (n, x, y) => out.nodes.push({ n, x, y, fold: kids[n.id] && ["network", "dnet", "infra", "device", "manual", "vlan"].includes(n.role) ? (S.collapsed.has(n.id) ? hidden[n.id] : -1) : 0 });
+  function below(id, x, top) {
+    const ks = childs(id);
+    if (!ks.length) return [W, top];
+    const branches = ks.filter(k => hasKids(k.id)), leaves = ks.filter(k => !hasKids(k.id));
+    const tr = common(ks.map(k => k.link)), tx = x + TRUNK / 2, x0 = x + TRUNK;
+    seg(x + W / 2, top, x + W / 2, top + 8, tr); seg(tx, top + 8, x + W / 2, top + 8, tr);
+    const cols = Math.max(1, Math.min(COLS, leaves.length));
+    let width = Math.max(W, TRUNK + cols * W + (cols - 1) * GX), rowTop = top + LEVEL * 0.75, lastBus = top + 8, bottom = top;
+    for (let r = 0; r < Math.ceil(leaves.length / cols); r++) {
+      const row = leaves.slice(r * cols, r * cols + cols), bus = rowTop - GY / 2;
+      seg(tx, bus, x0 + (row.length - 1) * (W + GX) + W / 2, bus, common(row.map(k => k.link)));
+      row.forEach((k, c) => { const nx = x0 + c * (W + GX); seg(nx + W / 2, bus, nx + W / 2, rowTop, k.link); place(k, nx, rowTop); });
+      lastBus = bus; bottom = rowTop + H; rowTop += H + GY;
+    }
+    for (const b of branches) {
+      const bus = rowTop - GY / 2, cx = x0 + W / 2;
+      seg(tx, bus, cx, bus, b.link); seg(cx, bus, cx, rowTop, b.link); place(b, x0, rowTop);
+      const [w, sb] = below(b.id, x0, rowTop + H);
+      width = Math.max(width, TRUNK + w); lastBus = bus; bottom = Math.max(sb, rowTop + H); rowTop = bottom + GY * 1.5;
+    }
+    seg(tx, top + 8, tx, lastBus, tr);
+    return [width, bottom];
+  }
+  const yNet = PAD + 2 * (H + LEVEL);
+  let x = PAD, bottom = yNet + H; const centers = [];
+  for (const net of all.filter(n => n.role === "network")) {
+    place(net, x, yNet); centers.push(x + W / 2);
+    const [w, b] = below(net.id, x, yNet + H); bottom = Math.max(bottom, b); x += w + GAP;
+  }
+  if (!centers.length) centers.push(PAD + W / 2);
+  const gx = (Math.min(...centers) + Math.max(...centers)) / 2;
+  place(all.find(n => n.role === "gateway"), gx - W / 2, PAD + H + LEVEL);
+  place(all.find(n => n.role === "internet"), gx - W / 2, PAD);
+  seg(gx, PAD + H, gx, PAD + H + LEVEL);
+  const mid = yNet - LEVEL / 2;
+  seg(gx, PAD + 2 * H + LEVEL, gx, mid); seg(Math.min(...centers), mid, Math.max(...centers), mid);
+  centers.forEach(c => seg(c, mid, c, yNet));
+  out.w = Math.max(...out.nodes.map(p => p.x + W)) + PAD; out.h = bottom + PAD;
+  return out;
+}
+function nodeHtml(p, vis) {
+  const n = p.n, h = n.ip ? byIp(n.ip) : null;
+  let a, b, cls = "node", ic, title = "";
+  if (n.role === "internet") { a = "Интернет"; b = ""; cls += " group"; ic = `<span class="kicon" style="background:var(--card);color:var(--ink-2)">${icon("globe")}</span>`; }
+  else if (n.role === "dnet") { a = n.netObj.name; b = n.netObj.cidr + (n.netObj.internal ? " · без выхода наружу" : " · Docker"); cls += " group"; ic = `<span class="kicon" style="background:color-mix(in srgb, var(--k-hv) 15%, transparent);color:var(--k-hv)">${icon("box")}</span>`; }
+  else if (n.role === "network") { a = n.netObj.lte ? "LTE-абоненты" : n.netObj.routed ? "За роутером" : n.netObj.name; b = n.netObj.cidr + (n.netObj.lte ? " · через epc-01" : ""); cls += " group"; ic = `<span class="kicon" style="background:var(--card);color:var(${n.netObj.lte ? "--k-lte" : "--ink-2"})">${icon(n.netObj.lte ? "tower" : "net")}</span>`; }
+  else if (n.role === "vlan") { a = `VLAN ${n.vlan} · ${VLANS[n.vlan]}`; b = "по таблицам MAC коммутаторов"; cls += " group"; ic = `<span class="kicon" style="background:color-mix(in srgb, ${VLAN_COLORS[n.vlan]} 20%, transparent);color:${VLAN_COLORS[n.vlan]}">${icon("net")}</span>`; }
+  else if (n.role === "manual") { a = n.name; b = "добавлен вручную"; cls += " manual"; ic = kicon(n.kind); }
+  else {
+    const kind = kindOf(h), nm = nameOf(h);
+    a = nm || h.ip; b = nm ? h.ip : KINDS[kind][0];
+    if (h.also.length) a += " +" + h.also.length;
+    if (h.off) b = h.ip + (h.ctr ? " · остановлен" : " · не в сети");
+    ic = kicon(kind); cls += " click"; title = h.up && h.up[1] ? ` title="порт ${h.up[1]}"` : "";
+  }
+  if (h && (((S.q.trim() || S.group) && !vis.has(h.ip)) || h.off)) cls += " dim";
+  if (h && S.sel === h.ip) cls += " sel";
+  if (h && S.path && S.path.includes(h.ip) && S.sel !== h.ip) cls += " path";
+  const mono = h && !nameOf(h) ? ' style="font-family:var(--f-mono)"' : "";
+  const vl = h && vlanOf(h);
+  const fold = p.fold ? `<button class="fold" data-fold="${n.id}" aria-label="${p.fold > 0 ? "Развернуть" : "Свернуть ветку"}">${p.fold > 0 ? "+" + p.fold : "−"}</button>` : "";
+  return `<div class="${cls}" style="left:${p.x}px;top:${p.y}px" ${h ? `data-ip="${h.ip}"` : ""}${title}>${vl ? `<span class="stripe" style="background:${VLAN_COLORS[vl]}"></span>` : ""}${ic}
+    <div class="txt"><span class="a"${mono}>${esc(a)}</span>${b ? `<span class="b">${esc(b)}</span>` : ""}</div>
+    ${h && h.vm ? '<span class="badge vm">ВМ</span>' : ""}${h && (h.ue || h.lte) ? '<span class="badge lte">LTE</span>' : ""}${fold}</div>`;
+}
+// ---------- другие виды: вбок, группы, солнце (как в программе) ----------
+function visibleTopo() {
+  const all = topo(), kids = {};
+  for (const n of all) if (n.parent) (kids[n.parent] = kids[n.parent] || []).push(n);
+  const hidden = new Set(), count = {};
+  const below = id => (kids[id] || []).reduce((s, k) => s + 1 + below(k.id), 0);
+  const mark = id => { for (const k of kids[id] || []) { hidden.add(k.id); mark(k.id); } };
+  for (const id of S.collapsed) if (kids[id]) { mark(id); count[id] = below(id); }
+  const nodes = all.filter(n => !hidden.has(n.id));
+  const vk = {};
+  for (const n of nodes) if (n.parent) (vk[n.parent] = vk[n.parent] || []).push(n);
+  for (const id in vk) vk[id].sort((a, b) => (a.ip && b.ip ? ipNum(a.ip) - ipNum(b.ip) : 0));
+  const fold = n => kids[n.id] && ["network", "dnet", "infra", "device", "manual", "vlan"].includes(n.role) ? (S.collapsed.has(n.id) ? count[n.id] : -1) : 0;
+  return { nodes, kids: vk, fold };
+}
+function finishL(out) {
+  out.w = Math.max(...out.nodes.map(p => p.x + W), ...out.frames.map(f => f.x + f.w), 0) + PAD;
+  out.h = Math.max(...out.nodes.map(p => p.y + H), ...out.frames.map(f => f.y + f.h), 0) + PAD;
+  return out;
+}
+function leftRight() {
+  const { nodes, kids, fold } = visibleTopo(), out = { nodes: [], segs: [], frames: [] }, COL = 72;
+  let cursor = PAD;
+  const place = (n, d) => {
+    const x = PAD + d * (W + COL), ks = kids[n.id] || [];
+    if (!ks.length) { const y = cursor; cursor += H + GY / 2; out.nodes.push({ n, x, y, fold: fold(n) }); return y + H / 2; }
+    const cs = ks.map(k => [place(k, d + 1), k.link]);
+    const cy = (cs[0][0] + cs[cs.length - 1][0]) / 2;
+    out.nodes.push({ n, x, y: cy - H / 2, fold: fold(n) });
+    const mx = x + W + COL / 2;
+    out.segs.push({ x1: x + W, y1: cy, x2: mx, y2: cy, link: "auto" }, { x1: mx, y1: cs[0][0], x2: mx, y2: cs[cs.length - 1][0], link: "auto" });
+    for (const [c, l] of cs) out.segs.push({ x1: mx, y1: c, x2: x + W + COL, y2: c, link: l || "auto" });
+    return cy;
+  };
+  for (const r of nodes.filter(n => !n.parent)) { place(r, 0); cursor += GY; }
+  return finishL(out);
+}
+function topRow(out, nodes, centers, yNet) {
+  const gx = (Math.min(...centers) + Math.max(...centers)) / 2, yGw = PAD + H + LEVEL;
+  const gw = nodes.find(n => n.role === "gateway"), inet = nodes.find(n => n.role === "internet");
+  out.nodes.push({ n: inet, x: gx - W / 2, y: PAD, fold: 0 }, { n: gw, x: gx - W / 2, y: yGw, fold: 0 });
+  return { gx, yGw };
+}
+function groupsL() {
+  const { nodes, kids, fold } = visibleTopo(), out = { nodes: [], segs: [], frames: [] }, FP = 14, MAXW = 1500;
+  const yNet = PAD + 2 * (H + LEVEL); let x = PAD; const centers = [];
+  for (const net of nodes.filter(n => n.role === "network")) {
+    out.nodes.push({ n: net, x, y: yNet, fold: fold(net) }); centers.push(x + W / 2);
+    const ks = kids[net.id] || [], clusters = [];
+    const direct = ks.filter(k => !kids[k.id]); if (direct.length) clusters.push([null, direct, ""]);
+    const q = ks.filter(k => kids[k.id]).map(k => [k, ""]);
+    while (q.length) {
+      const [b, label] = q.shift(), leaves = [];
+      for (const c of kids[b.id]) { if (kids[c.id]) q.push([c, "на " + ((b.ip && byIp(b.ip) && nameOf(byIp(b.ip))) || b.name || b.ip)]); else leaves.push(c); }
+      clusters.push([b, leaves, label]);
+    }
+    let cx = x, cy = yNet + H + LEVEL * 0.75, rowH = 0, secW = W;
+    for (const [head, leaves, label] of clusters) {
+      const cols = Math.max(1, Math.min(3, leaves.length)), rows = Math.ceil(leaves.length / cols);
+      const fw = Math.max(W, cols * W + (cols - 1) * GX) + 2 * FP, fh = 2 * FP + (head ? H + GY : 0) + rows * (H + GY) - (rows ? GY : 0);
+      if (cx > x && cx + fw > x + MAXW) { cx = x; cy += rowH + 24; rowH = 0; }
+      const lh = label ? 18 : 0;
+      out.frames.push({ x: cx, y: cy + lh, w: fw, h: fh, label });
+      let iy = cy + lh + FP;
+      if (head) { out.nodes.push({ n: head, x: cx + FP, y: iy, fold: fold(head) }); iy += H + GY; }
+      leaves.forEach((l, i) => out.nodes.push({ n: l, x: cx + FP + (i % cols) * (W + GX), y: iy + Math.floor(i / cols) * (H + GY), fold: fold(l) }));
+      secW = Math.max(secW, cx + fw - x); rowH = Math.max(rowH, fh + lh); cx += fw + 24;
+    }
+    x += secW + GAP;
+  }
+  const { gx, yGw } = topRow(out, nodes, centers, yNet), mid = yNet - LEVEL / 2;
+  out.segs.push({ x1: gx, y1: PAD + H, x2: gx, y2: yGw, link: "auto" }, { x1: gx, y1: yGw + H, x2: gx, y2: mid, link: "auto" },
+    { x1: Math.min(...centers, gx), y1: mid, x2: Math.max(...centers, gx), y2: mid, link: "auto" });
+  for (const c of centers) out.segs.push({ x1: c, y1: mid, x2: c, y2: yNet, link: "auto" });
+  return finishL(out);
+}
+// «Солнце» с подгонкой по месту: вокруг центра — кольцо устройств, радиус
+// растёт, пока карточки не перестанут задевать друг друга; вложенные центры
+// уходят во все стороны, кроме родителя, — каждый на ближайшее свободное место.
+const SUN = { ASP: 1.9, PADR: 12, GAP: 0.9, RING2: 12 };
+function sunL() {
+  const { nodes, kids, fold } = visibleTopo(), out = { nodes: [], segs: [], frames: [] };
+  const { ASP, PADR, GAP, RING2 } = SUN;
+  const box = (cx, cy) => ({ x: cx - W / 2, y: cy - H / 2, w: W, h: H });
+  const hit = (a, b) => a.x < b.x + b.w + PADR && b.x < a.x + a.w + PADR && a.y < b.y + b.h + PADR && b.y < a.y + a.h + PADR;
+  const hitAny = (rs, taken) => rs.some(r => taken.some(t => hit(r, t)));
+  // Линия задевает карточку (концы линии внутри своих карточек не считаются — их исключает вызывающий).
+  const segHit = (g, r) => {
+    const x0 = r.x - 4, y0 = r.y - 4, x1 = r.x + r.w + 4, y1 = r.y + r.h + 4;
+    let t0 = 0, t1 = 1; const dx = g.x2 - g.x1, dy = g.y2 - g.y1;
+    for (const [p, q] of [[-dx, g.x1 - x0], [dx, x1 - g.x1], [-dy, g.y1 - y0], [dy, y1 - g.y1]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const t = q / p;
+      if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+  };
+  // Две линии пересекаются (общий конец — не пересечение: так сходятся лучи к центру).
+  const near = (ax, ay, bx, by) => Math.abs(ax - bx) < 1 && Math.abs(ay - by) < 1;
+  const side = (ax, ay, bx, by, cx, cy) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+  const bb = (list, isSeg) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const o of list) {
+      if (isSeg) { x0 = Math.min(x0, o.x1, o.x2); y0 = Math.min(y0, o.y1, o.y2); x1 = Math.max(x1, o.x1, o.x2); y1 = Math.max(y1, o.y1, o.y2); }
+      else { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h); }
+    }
+    return { x0, y0, x1, y1 };
+  };
+  const segIn = (g, b) => Math.max(g.x1, g.x2) >= b.x0 - 8 && Math.min(g.x1, g.x2) <= b.x1 + 8 && Math.max(g.y1, g.y2) >= b.y0 - 8 && Math.min(g.y1, g.y2) <= b.y1 + 8;
+  const segCross = (g, h) => {
+    if (near(g.x1, g.y1, h.x1, h.y1) || near(g.x1, g.y1, h.x2, h.y2) || near(g.x2, g.y2, h.x1, h.y1) || near(g.x2, g.y2, h.x2, h.y2)) return false;
+    return side(g.x1, g.y1, g.x2, g.y2, h.x1, h.y1) * side(g.x1, g.y1, g.x2, g.y2, h.x2, h.y2) < 0
+      && side(h.x1, h.y1, h.x2, h.y2, g.x1, g.y1) * side(h.x1, h.y1, h.x2, h.y2, g.x2, g.y2) < 0;
+  };
+  const size = id => (kids[id] || []).reduce((s, k) => s + 1 + size(k.id), 0);
+  const move = (s, dx, dy) => ({
+    nodes: s.nodes.map(p => ({ ...p, x: p.x + dx, y: p.y + dy })),
+    segs: s.segs.map(g => ({ ...g, x1: g.x1 + dx, y1: g.y1 + dy, x2: g.x2 + dx, y2: g.y2 + dy })),
+    rects: s.rects.map(r => ({ ...r, x: r.x + dx, y: r.y + dy })),
+  });
+  // Солнце вокруг hub в точке (0, 0); родитель — в направлении up (радианы, y вниз).
+  function sun(hub, up, fixed) {
+    const res = { nodes: [{ n: hub, x: -W / 2, y: -H / 2, fold: fold(hub) }], segs: [], rects: [box(0, 0)] };
+    // Уже стоящее рядом (интернет над шлюзом): его карточку и линию обходят все.
+    if (fixed) { res.nodes.push(...fixed.nodes); res.segs.push(...fixed.segs); res.rects.push(...fixed.rects); }
+    const ks = kids[hub.id] || [];
+    const leaves = ks.filter(k => !kids[k.id]), subs = ks.filter(k => kids[k.id]);
+    if (!ks.length) return res;
+    // Вложенные центры — напротив родителя, устройства — по бокам от них.
+    const half = Math.ceil(leaves.length / 2);
+    const items = [...leaves.slice(0, half).map(n => ({ n, w: 1 })),
+      ...subs.map(n => ({ n, w: Math.min(3, 1.2 + size(n.id) * 0.08), sub: true })),
+      ...leaves.slice(half).map(n => ({ n, w: 1 }))];
+    const total = 2 * Math.PI - GAP, sumW = items.reduce((s, i) => s + i.w, 0);
+    let acc = 0;
+    for (const it of items) { it.a = up + GAP / 2 + total * (acc + it.w / 2) / sumW; acc += it.w; }
+    // Кольцо устройств: при многих — в два ряда через одно.
+    const ls = items.filter(i => !i.sub), two = ls.length > RING2;
+    // Лучи к родителю и к вложенным центрам должны пройти между карточками кольца.
+    const ray = a => ({ x1: 0, y1: 0, x2: 9000 * ASP * Math.cos(a), y2: 9000 * Math.sin(a) });
+    const rays = [ray(up), ...items.filter(i => i.sub).map(i => ray(i.a))];
+    // Охранный луч к родителю: не рисуется, но вложенные солнца обходят его как магистраль.
+    const guard = { ...ray(up), trunk: true };
+    let r = H, pos = [];
+    for (; r < 4000; r += 6) {
+      pos = ls.map((it, i) => { const rr = r + (two && i % 2 ? H + 28 : 0); return [rr * ASP * Math.cos(it.a), rr * Math.sin(it.a)]; });
+      const rs = pos.map(([x, y]) => box(x, y));
+      let ok = !rs.some(q => hit(q, box(0, 0)));
+      for (let i = 0; i < rs.length && ok; i++) for (let j = i + 1; j < rs.length && ok; j++) if (hit(rs[i], rs[j])) ok = false;
+      // Линия к устройству не идёт по соседним карточкам, лучи — ни по одной.
+      for (let i = 0; i < rs.length && ok; i++) {
+        if (rays.some(g => segHit(g, rs[i]))) ok = false;
+        const g = { x1: 0, y1: 0, x2: pos[i][0], y2: pos[i][1] };
+        for (let j = 0; j < rs.length && ok; j++) if (j !== i && segHit(g, rs[j])) ok = false;
+      }
+      if (ok) break;
+    }
+    ls.forEach((it, i) => {
+      const [x, y] = pos[i];
+      res.nodes.push({ n: it.n, x: x - W / 2, y: y - H / 2, fold: fold(it.n) });
+      res.segs.push({ x1: 0, y1: 0, x2: x, y2: y, link: it.n.link || "auto" });
+      res.rects.push(box(x, y));
+    });
+    // Вложенные центры: каждое солнце считается один раз и сдвигается наружу, пока не встанет свободно.
+    for (const it of items.filter(i => i.sub)) {
+      // Обязательно: карточки не наезжают. Дальше штрафы: магистраль через линию — почти запрет,
+      // линия через линию — сильно, линия по карточке — тоже почти запрет. Берём ближайшее чистое место,
+      // а если чистого нет — самое чистое из найденных.
+      let best = null, firstFree = null;
+      // Возвращает [штраф за пересечения линий, весь штраф].
+      const penalty = (m, trunk) => {
+        let p = 0, x = 0;
+        const segs = [trunk, ...m.segs];
+        // Сначала грубо: только линии и карточки, чьи рамки вообще сходятся.
+        const mb = bb([...m.rects, ...segs.map(g => ({ x: Math.min(g.x1, g.x2), y: Math.min(g.y1, g.y2), w: Math.abs(g.x2 - g.x1), h: Math.abs(g.y2 - g.y1) }))]);
+        const near1 = res.segs.filter(h => segIn(h, mb));
+        for (const g of segs) for (const h of near1) if (segCross(g, h)) x += g.trunk || h.trunk ? 5000 : 600;
+        for (const h of m.segs) if (segCross(trunk, h)) x += 5000;
+        for (const g of segs) if (segCross(g, guard)) x += 5000;
+        p += x;
+        for (const r of m.rects) if (segHit(guard, r)) p += 3000;
+        for (const g of near1) for (const r of m.rects) if (segHit(g, r)) p += g.trunk ? 3000 : 900;
+        for (const g of m.segs) for (const r of res.rects) if (segHit(g, r)) p += g.trunk ? 3000 : 900;
+        for (const r of res.rects.slice(1)) if (segHit(trunk, r)) p += 3000;
+        for (const r of m.rects.slice(1)) if (segHit(trunk, r)) p += 3000;
+        return [x, p];
+      };
+      const shapes = new Map();
+      const shape = da => { if (!shapes.has(da)) shapes.set(da, sun(it.n, it.a + da + Math.PI)); return shapes.get(da); };
+      // Сначала ищем с формой «как задумано», повёрнутые варианты пересчитываем только для победителя.
+      const scan = (angles, exact, reach = 800) => {
+        best = null; firstFree = null;
+        search: for (let d = H; d < 8000; d += 16) {
+        if (firstFree != null && d > firstFree + reach) break;
+        for (const da of angles) {
+          const s = exact ? shape(da) : shape(0);
+          const a = it.a + da, hx = d * ASP * Math.cos(a), hy = d * Math.sin(a);
+          const m = move(s, hx, hy);
+          if (hitAny(m.rects, res.rects)) continue;
+          if (firstFree == null) firstFree = d;
+          const [cross, pen] = penalty(m, { x1: 0, y1: 0, x2: hx, y2: hy, trunk: true });
+          const score = d + pen;
+          if (!best || score < best.score) best = { score, m, da, pen, cross, d };
+          if (pen === 0) break search;
+        }
+        }
+        return best;
+      };
+      // Ближний поиск, а если чисто не вышло — широкий: дальше и под большими углами.
+      const settle = (angles, reach) => {
+        const rough = scan(angles, false, reach);
+        if (!rough.da) return rough;
+        const straight = scan([0], true, reach), turned = scan([rough.da], true, reach);
+        return turned.score < straight.score ? turned : straight;
+      };
+      best = settle([0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8], 800);
+      // Широкий поиск — только чтобы убрать пересечение линий; проход по карточке не стоит длинной магистрали.
+      if (best.cross > 0) {
+        const near = best, wide = settle([0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4, 1.8, -1.8, 2.2, -2.2], 2400);
+        best = wide.cross < near.cross || (wide.cross === near.cross && wide.score < near.score) ? wide : near;
+      }
+      const placed = best.m;
+      const hx = placed.nodes[0].x + W / 2, hy = placed.nodes[0].y + H / 2;
+      res.segs.push({ x1: 0, y1: 0, x2: hx, y2: hy, link: it.n.link || "auto", trunk: true }, ...placed.segs);
+      res.nodes.push(...placed.nodes); res.rects.push(...placed.rects);
+    }
+    return res;
+  }
+  const gw = nodes.find(n => n.role === "gateway"), inet = nodes.find(n => n.role === "internet");
+  if (!gw) return finishL(out);
+  // Интернет повыше: линии от шлюза в стороны не задевают его карточку.
+  const iy = -(2 * H + LEVEL + 40);
+  const fixed = inet ? { nodes: [{ n: inet, x: -W / 2, y: iy - H / 2, fold: 0 }], segs: [{ x1: 0, y1: iy, x2: 0, y2: 0, link: "auto", trunk: true }], rects: [box(0, iy)] } : null;
+  const all = sun(gw, -Math.PI / 2, fixed);
+  const minX = Math.min(...all.nodes.map(p => p.x)), minY = Math.min(...all.nodes.map(p => p.y));
+  const m = move({ nodes: all.nodes, segs: all.segs, rects: [] }, PAD - minX, PAD - minY);
+  out.nodes = m.nodes; out.segs = m.segs;
+  return finishL(out);
+}
+// Раскладка пересчитывается, только когда меняются сами узлы, вид или свёрнутые ветки.
+let arrangeMemo = { key: "", L: null };
+function arrange() {
+  const s = S.style || "tree";
+  if (s === "sun") {
+    const key = s + "|" + [...S.collapsed].sort().join(",") + "|" + topo().map(n => n.id + ">" + n.parent).join(";");
+    if (arrangeMemo.key !== key) arrangeMemo = { key, L: sunL() };
+    return arrangeMemo.L;
+  }
+  if (s === "left-right") return leftRight();
+  if (s === "groups") return groupsL();
+  if (s === "sun") return sunL();
+  const L = layout(); L.frames = []; return L;
+}
+
+function renderMap() {
+  const L = arrange(), sec = document.getElementById("v-map"), world = document.getElementById("world");
+  if (S.fit) S.zoom = Math.max(0.75, Math.min(1, (sec.clientWidth - 48) / L.w));
+  // Группа или путь: масштаб так, чтобы они поместились, но не мельче 75%.
+  const want = S.focus && S.focus.ips ? L.nodes.filter(p => p.n.ip && S.focus.ips.includes(p.n.ip)) : [];
+  if (want.length && S.focus.fit) {
+    const x1 = Math.min(...want.map(p => p.x)), x2 = Math.max(...want.map(p => p.x + W)), y1 = Math.min(...want.map(p => p.y)), y2 = Math.max(...want.map(p => p.y + H));
+    S.zoom = Math.max(0.75, Math.min(1, (sec.clientWidth - 80) / (x2 - x1), (sec.clientHeight - 80) / (y2 - y1)));
+    S.fit = false;
+  }
+  const color = { auto: "var(--border-h)", manual: "var(--primary)", virt: "var(--k-hv)" };
+  const dash = { auto: "", manual: "6 4", virt: "2 4" };
+  const lines = L.segs.map(s => `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="${s.trunk ? "var(--k-router)" : color[s.link]}" stroke-width="${s.trunk ? 3.5 : S.style === "sun" ? 1.5 : 2}" ${dash[s.link] && !s.trunk ? `stroke-dasharray="${dash[s.link]}"` : ""} stroke-opacity="${S.q || S.group ? 0.4 : 1}"/>`).join("");
+  const frames = (L.frames || []).map(f => `<div class="frame" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px">${f.label ? `<span>${esc(f.label)}</span>` : ""}</div>`).join("");
+  const vis = new Set(visible().map(h => h.ip));
+  world.style.width = L.w + "px"; world.style.height = L.h + "px";
+  world.style.transform = `scale(${S.zoom})`;
+  world.style.marginLeft = Math.max(0, (sec.clientWidth - L.w * S.zoom) / 2) + "px";
+  world.innerHTML = frames + `<svg class="edges" width="${L.w}" height="${L.h}">${lines}</svg>` + L.nodes.map(p => nodeHtml(p, vis)).join("");
+  // Место под плашки: сверху — про Docker, снизу — панель масштаба; узлы прокручиваются из-под них.
+  renderDockerChip();
+  const chip = document.getElementById("map-dk");
+  const mt = chip.innerHTML ? (chip.offsetHeight || 42) + 22 : 0;
+  world.style.marginTop = mt + "px";
+  world.style.marginBottom = (L.h * S.zoom - L.h + 84) + "px";
+  world.style.marginRight = (L.w * S.zoom - L.w) + "px";
+  document.getElementById("z-pct").textContent = Math.round(S.zoom * 100) + "%";
+  document.getElementById("z-fit").setAttribute("aria-pressed", S.fit);
+  if (want.length) {
+    const ml = parseFloat(world.style.marginLeft) || 0;
+    const x1 = Math.min(...want.map(p => p.x)), x2 = Math.max(...want.map(p => p.x + W)), y1 = Math.min(...want.map(p => p.y)), y2 = Math.max(...want.map(p => p.y + H));
+    sec.scrollTo({ left: ml + (x1 + x2) / 2 * S.zoom - sec.clientWidth / 2, top: mt + Math.min((y1 + y2) / 2 * S.zoom - sec.clientHeight / 2, y1 * S.zoom - 24), behavior: S.focus.smooth ? "smooth" : "auto" });
+  }
+  S.focus = null;
+}
+document.getElementById("world").addEventListener("click", e => {
+  const f = e.target.closest("[data-fold]");
+  if (f) { const id = f.dataset.fold; S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id); renderMap(); return; }
+  const n = e.target.closest("[data-ip]"); if (n) select(n.dataset.ip, true);
+});
+// Масштаб к точке: то, что было под курсором (или в центре экрана), остаётся на месте.
+function setZoom(z, cx, cy) {
+  const sec = document.getElementById("v-map"), world = document.getElementById("world");
+  const r = sec.getBoundingClientRect();
+  const vx = cx == null ? r.width / 2 : cx - r.left, vy = cy == null ? r.height / 2 : cy - r.top;
+  const ml = parseFloat(world.style.marginLeft) || 0;
+  const mt = parseFloat(world.style.marginTop) || 0;
+  const wx = (sec.scrollLeft + vx - ml) / S.zoom, wy = (sec.scrollTop + vy - mt) / S.zoom;
+  S.fit = false; S.zoom = Math.max(0.3, Math.min(2, z)); renderMap();
+  const nml = parseFloat(world.style.marginLeft) || 0;
+  sec.scrollLeft = wx * S.zoom + nml - vx;
+  sec.scrollTop = wy * S.zoom + (parseFloat(world.style.marginTop) || 0) - vy;
+}
+document.getElementById("z-in").onclick = () => setZoom(S.zoom * 1.2);
+document.getElementById("z-out").onclick = () => setZoom(S.zoom / 1.2);
+document.getElementById("z-fit").onclick = () => { S.fit = true; renderMap(); };
+document.querySelectorAll("[data-style]").forEach(b => b.onclick = () => {
+  S.style = b.dataset.style; S.fit = true;
+  document.querySelectorAll("[data-style]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  try { localStorage.setItem("ipdemo-style", S.style); } catch (e) {}
+  renderMap();
+  // Новый вид начинаем сверху, шлюз по центру экрана.
+  const sec = document.getElementById("v-map"), gw = document.querySelector('#world .node[data-ip="192.168.10.1"]');
+  sec.scrollTop = 0; sec.scrollLeft = 0;
+  if (gw && S.style === "left-right") sec.scrollTop = Math.max(0, (gw.offsetTop + gw.offsetHeight / 2) * S.zoom + (parseFloat(document.getElementById("world").style.marginTop) || 0) - sec.clientHeight / 2);
+  else if (gw) sec.scrollLeft = Math.max(0, gw.offsetLeft * S.zoom + parseFloat(document.getElementById("world").style.marginLeft) + gw.offsetWidth * S.zoom / 2 - sec.clientWidth / 2);
+});
+try { const st = localStorage.getItem("ipdemo-style"); if (st) { S.style = st; document.querySelectorAll("[data-style]").forEach(x => x.setAttribute("aria-pressed", x.dataset.style === st)); } } catch (e) {}
+document.getElementById("z-vlan").onclick = e => { S.byVlan = !S.byVlan; S.collapsed.clear(); e.currentTarget.setAttribute("aria-pressed", S.byVlan); renderMap(); };
+document.getElementById("z-legend").onclick = e => { const l = document.getElementById("legend"); l.hidden = !l.hidden; e.currentTarget.setAttribute("aria-pressed", !l.hidden); };
+document.getElementById("z-save").onclick = () => toast("В программе схема сохраняется в «Изображения» как network-map.svg и .png");
+// Колесо (и щипок на тачпаде) — масштаб к курсору; карта двигается перетаскиванием.
+const mapSec = document.getElementById("v-map");
+mapSec.addEventListener("wheel", e => {
+  e.preventDefault();
+  setZoom(S.zoom * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) * 0.004), e.clientX, e.clientY);
+}, { passive: false });
+let drag = null;
+mapSec.addEventListener("pointerdown", e => {
+  if (e.button !== 0 || e.target.closest(".fold")) return;
+  drag = { x: e.clientX, y: e.clientY, l: mapSec.scrollLeft, t: mapSec.scrollTop, moved: false };
+});
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true; mapSec.style.cursor = "grabbing";
+  mapSec.scrollLeft = drag.l - dx; mapSec.scrollTop = drag.t - dy;
+});
+window.addEventListener("pointerup", () => {
+  if (drag && drag.moved) { mapSec.dataset.dragged = "1"; setTimeout(() => delete mapSec.dataset.dragged, 0); }
+  drag = null; mapSec.style.cursor = "";
+});
+// Щелчок после перетаскивания — не щелчок по плитке.
+mapSec.addEventListener("click", e => { if (mapSec.dataset.dragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+// ---------- кадры камер (нарисованы для примера) ----------
+const SCENES = { door: ["#2b3240", "#4a5568"], hall: ["#3a3226", "#6b5a3e"], parking: ["#1c2430", "#2f3d4f"], yard: ["#1f2a20", "#3c4f3a"] };
+function drawFrame(cv, h, t) {
+  const ctx = cv.getContext("2d"), w = cv.width, ht = cv.height, sc = (h.cam && h.cam.scene) || "door", [c1, c2] = SCENES[sc] || SCENES.door;
+  const k = w / 480;
+  const g = ctx.createLinearGradient(0, 0, 0, ht); g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, ht);
+  ctx.strokeStyle = "#ffffff22"; ctx.lineWidth = 2 * k;
+  if (sc === "parking") { for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo((40 + i * 70) * k, ht); ctx.lineTo((120 + i * 50) * k, ht * 0.45); ctx.stroke(); } }
+  else { ctx.strokeRect(w * 0.35, ht * 0.2, w * 0.3, ht * 0.75); ctx.beginPath(); ctx.moveTo(0, ht * 0.8); ctx.lineTo(w, ht * 0.7); ctx.stroke(); }
+  const x = ((t / 40 + ipNum(h.ip) * 37) % (480 + 80) - 40) * k;
+  ctx.fillStyle = sc === "parking" ? "#9fb4e0aa" : "#e2e9f699";
+  if (sc === "parking") ctx.fillRect(x, ht * 0.62, 70 * k, 26 * k); else { ctx.beginPath(); ctx.arc(x, ht * 0.55, 10 * k, 0, 7); ctx.fill(); ctx.fillRect(x - 8 * k, ht * 0.6, 16 * k, 38 * k); }
+  for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; ctx.fillRect(Math.random() * w, Math.random() * ht, 2 * k, 2 * k); }
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  ctx.font = `600 ${15 * k}px Geist Mono, monospace`; ctx.fillStyle = "#ffffffdd";
+  ctx.fillText(`2026-11-19 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, 12 * k, 24 * k);
+  ctx.textAlign = "right"; ctx.fillText((nameOf(h) || h.ip).toUpperCase(), w - 12 * k, ht - 12 * k); ctx.textAlign = "left";
+  ctx.font = `600 ${11 * k}px Inter, sans-serif`; ctx.fillStyle = "#f2b84b"; ctx.fillText("ПРИМЕР КАДРА", 12 * k, ht - 12 * k);
+}
+const camList = () => hosts.filter(h => h.kind === "camera" && S.found.has(h.ip));
+function renderCams() {
+  document.getElementById("cam-hint").textContent = S.camPass ? `Вход камер: ${SET.camUser}, пароль задан на время работы` : "Без пароля видны камеры, которые его не требуют";
+  document.getElementById("cams").innerHTML = camList().map(h => {
+    const locked = h.cam.locked && !S.camPass;
+    return `<button class="cam ${locked ? "locked" : ""}" data-cam="${h.ip}"><canvas width="480" height="270" data-frame="${h.ip}"></canvas>
+      <span class="meta"><b>${esc(nameOf(h) || h.ip)}</b><span>${h.ip} · ${esc(h.vendor)} ${esc(h.cam.model)}</span>
+      <span>${h.up && h.up[1] ? `${esc(nameOf(byIp(h.up[0])))} · ${h.up[1]} · ` : h.manual ? "Коммутатор у входа · " : ""}VLAN ${vlanOf(h)}${locked ? " · нужен пароль" : ""}</span></span></button>`;
+  }).join("");
+  tickFrames();
+}
+function tickFrames() { document.querySelectorAll("canvas[data-frame]").forEach(cv => { const h = byIp(cv.dataset.frame); if (h) drawFrame(cv, h, performance.now()); }); }
+setInterval(() => { if (document.querySelector("canvas[data-frame]")) tickFrames(); }, 1000);
+document.getElementById("cams").addEventListener("click", e => { const c = e.target.closest("[data-cam]"); if (c) camWindow(byIp(c.dataset.cam)); });
+
+function camWindow(h) {
+  const url = `rtsp://${SET.camUser || "admin"}@${h.ip}:554${h.cam.rtsp}`;
+  const locked = h.cam.locked && !S.camPass;
+  openWin(`${nameOf(h) || h.ip} · ${h.vendor} ${h.cam.model}`, `<div class="camview"><canvas width="1280" height="720" data-frame="${h.ip}" style="${locked ? "filter:blur(10px) brightness(.5)" : ""}"></canvas></div>
+    <div class="row" style="padding:10px 14px"><button class="btn small primary" id="vlc">Открыть видео в VLC</button><div class="cmd" style="flex:1;min-width:200px"><code>${esc(url)}</code></div></div>`,
+    "В программе здесь снимок с камеры раз в секунду; живое видео — в VLC по RTSP, адрес потока подставляется сам.");
+  tickFrames();
+  document.getElementById("vlc").onclick = () => toast("Запускаю VLC с потоком " + url + " (в демо ничего не запускается)");
+}
+
+// ---------- схема рамками (как ipscan --scheme) ----------
+function scheme(width) {
+  const rows = [];
+  const put = (x, y, ch) => { while (rows.length <= y) rows.push(Array(width).fill(" ")); if (x >= 0 && x < width) rows[y][x] = ch; };
+  const get = (x, y) => (rows[y] || [])[x] || " ";
+  const BITS = { "╵": 1, "╷": 2, "╴": 4, "╶": 8, "│": 3, "─": 12, "┬": 14, "┴": 13, "├": 11, "┤": 7, "┼": 15, "╭": 10, "╮": 6, "╰": 9, "╯": 5 };
+  const GL = Object.fromEntries(Object.entries(BITS).map(([k, v]) => [v, k]));
+  const line = (x, y, add) => put(x, y, GL[(BITS[get(x, y)] || 0) | add] || "┼");
+  const hl = (a, b, y) => { [a, b] = [Math.min(a, b), Math.max(a, b)]; for (let x = a; x <= b; x++) line(x, y, (x > a ? 4 : 0) | (x < b ? 8 : 0)); };
+  const vl = (x, a, b) => { [a, b] = [Math.min(a, b), Math.max(a, b)]; for (let y = a; y <= b; y++) line(x, y, (y > a ? 1 : 0) | (y < b ? 2 : 0)); };
+  const text = (x, y, s) => [...s].forEach((c, i) => put(x + i, y, c));
+  const frame = (x, y, w, h) => { put(x, y, "╭"); put(x + w - 1, y, "╮"); put(x, y + h - 1, "╰"); put(x + w - 1, y + h - 1, "╯");
+    for (let i = x + 1; i < x + w - 1; i++) { put(i, y, "─"); put(i, y + h - 1, "─"); } for (let j = y + 1; j < y + h - 1; j++) { put(x, j, "│"); put(x + w - 1, j, "│"); } };
+  const fit = (s, n) => s.length <= n ? s : s.slice(0, Math.max(0, n - 1)) + "…";
+  const c = Math.floor(width / 2); let y = 0;
+  const chain = t => { const w = t.length + 4, x = c - Math.floor(w / 2); if (y) vl(c, y - 1, y); frame(x, y, w, 3); text(x + 2, y + 1, t); if (y) line(c, y, 1); line(c, y + 2, 2); y += 4; };
+  chain("Интернет"); chain("шлюз 192.168.10.1 · gw-office");
+  const T = topo(); const kids = {}; for (const n of T) if (n.parent) (kids[n.parent] = kids[n.parent] || []).push(n);
+  const vis = new Set(visible().map(h => h.ip));
+  let first = true;
+  for (const net of T.filter(n => n.role === "network")) {
+    const nets = net.netObj, cnt = hosts.filter(h => h.net === nets.id && S.found.has(h.ip)).length;
+    const t = nets.routed ? `${nets.cidr} · ${nets.lte ? "LTE-абоненты · через ядро epc-01" : "за роутером · через 192.168.10.1"} · ${cnt} устройств` : `${nets.cidr} · eth0 · ${cnt} устройств`;
+    const w = t.length + 4, x = c - Math.floor(w / 2);
+    if (first) vl(c, y - 1, y);
+    frame(x, y, w, 3); text(x + 2, y + 1, t); if (first) line(c, y, 1);
+    const nb = y + 2; y += 4; first = false;
+    const blocks = [], groups = {};
+    const short = ip => "." + ip.split(".")[3];
+    const shown = h => vis.has(h.ip);
+    // Каждый коммутатор, точка или гипервизор — своя рамка; вложенные идут
+    // следом с пометкой, куда подключены. Внутри рамки — только его листья.
+    const queue = (kids[net.id] || []).filter(k => kids[k.id]).map(k => [k, ""]);
+    for (const k of (kids[net.id] || [])) {
+      if (kids[k.id]) continue;
+      const h = k.ip ? byIp(k.ip) : null, kind = h ? kindOf(h) : k.kind;
+      if (h && shown(h)) (groups[kind] = groups[kind] || []).push([short(h.ip), nameOf(h) || "—"]);
+    }
+    while (queue.length) {
+      const [k, on] = queue.shift();
+      const h = k.ip ? byIp(k.ip) : null, kind = h ? kindOf(h) : k.kind;
+      const items = [];
+      for (const c of (kids[k.id] || [])) {
+        const ch = c.ip && byIp(c.ip);
+        if (kids[c.id]) { queue.push([c, `${nameOf(h) || k.name}${ch && ch.up && ch.up[1] ? " " + ch.up[1] : ""}`]); if (ch && shown(ch)) items.push([short(ch.ip), "→ " + (nameOf(ch) || "—")]); }
+        else if (ch && shown(ch)) items.push([short(ch.ip), nameOf(ch) || "—"]);
+      }
+      if (!items.length) continue;
+      const title = h ? `${KINDS[kind][0].toLowerCase()} ${short(h.ip)} ${nameOf(h)}` : k.name;
+      blocks.push({ title: `${title} · ${items.length}${on ? " · на " + on : ""}`, items });
+    }
+    for (const [k, items] of Object.entries(groups)) blocks.push({ title: `${KINDS[k][1]} · ${items.length}`, items });
+    if (!blocks.length) { y += 1; continue; }
+    const IW = 22, L = 3;
+    const bw = b => { const cols = Math.min(3, Math.max(1, Math.ceil(b.items.length / 7))); b.cols = cols; return Math.max(cols * IW, b.title.length + 2) + 4; };
+    const rowsOf = []; let rx = L;
+    for (const b of blocks) { const w2 = Math.min(bw(b), width - L); if (rx + w2 > width && rowsOf.length && rowsOf[rowsOf.length - 1].length) { rx = L; rowsOf.push([]); } if (!rowsOf.length) rowsOf.push([]); rowsOf[rowsOf.length - 1].push([b, rx, w2]); rx += w2 + 3; }
+    const several = rowsOf.length > 1, firstBus = y; vl(c, nb, firstBus); let lastBus = y;
+    for (const row of rowsOf) {
+      const bus = y; let left = Math.min(...row.map(r => r[1] + 1)), right = Math.max(...row.map(r => r[1] + 1));
+      if (bus === firstBus) { left = Math.min(left, c); right = Math.max(right, c); }
+      if (several) left = 1; hl(left, right, bus); let rh = 0;
+      for (const [b, bx, w2] of row) {
+        const hh = Math.ceil(b.items.length / b.cols) + 2; frame(bx, bus + 1, w2, hh); text(bx + 2, bus + 1, " " + fit(b.title, w2 - 6) + " ");
+        const cw = Math.floor((w2 - 4) / b.cols);
+        b.items.forEach(([ip, nm], i) => { const r = Math.floor(i / b.cols), col = i % b.cols; const ix = bx + 2 + col * cw; text(ix, bus + 2 + r, ip); text(ix + Math.max(5, ip.length) + 1, bus + 2 + r, fit(nm, cw - Math.max(5, ip.length) - 2)); });
+        line(bx + 1, bus, 2); line(bx + 1, bus + 1, 1); rh = Math.max(rh, hh);
+      }
+      lastBus = bus; y = bus + 1 + rh + 1;
+    }
+    if (several) vl(1, firstBus, lastBus);
+    y += 1;
+  }
+  return rows.map(r => r.join("").replace(/\s+$/, "")).join("\n");
+}
+function renderTerm() {
+  const pre = document.getElementById("scheme");
+  const probe = document.createElement("span"); probe.textContent = "0".repeat(50); pre.appendChild(probe);
+  const cw = probe.getBoundingClientRect().width / 50 || 7.5; probe.remove();
+  pre.textContent = scheme(Math.max(60, Math.floor((pre.parentElement.clientWidth - 32) / cw)));
+  document.getElementById("tb-q").textContent = S.q ? "/ " + S.q : "";
+}
+
+// ---------- как попасть ----------
+// Цепочка от устройства вверх по портам коммутаторов (по SNMP).
+function chainUp(h) { const out = []; let cur = h; const seen = new Set(); while (cur && cur.up && !seen.has(cur.ip)) { seen.add(cur.ip); out.push(cur); cur = byIp(cur.up[0]); } if (cur && !seen.has(cur.ip)) out.push(cur); return out; }
+function access(h) {
+  const me = byIp("192.168.10.57");
+  const p = h.via && h.via.ports ? h.via.ports : h.ports;
+  const methods = [];
+  if (p.includes(22)) methods.push("ssh");
+  if (p.some(x => [80, 443, 8006, 5000, 5001, 3000, 8443, 9090].includes(x))) methods.push("web");
+  if (p.includes(3389)) methods.push("rdp");
+  if (h.via) {
+    const j = byIp(h.via.jump);
+    return { direct: false, jump: j, why: h.via.why, methods, ips: [me.ip, j.ip, h.ip], steps: [
+      { t: `Этот ПК ${me.name}`, s: me.ip },
+      { t: `${nameOf(j)} — промежуточный узел`, s: `${j.ip}${j.legs.length ? " · он же " + j.legs.join(", ") : ""} · SSH открыт` },
+      { t: nameOf(h) || h.ip, s: `${h.ip} · ${h.via.ports ? "порты " + h.via.ports.join(", ") + " видны с " + nameOf(j) : "доступен с " + nameOf(j)}` },
+    ] };
+  }
+  if (h.net !== "eth0") {
+    return { direct: true, methods, ips: [me.ip, "192.168.10.1", h.ip], steps: [
+      { t: `Этот ПК ${me.name}`, s: me.ip },
+      { t: "gw-office — маршрут в " + NETS.find(n => n.id === h.net).cidr, s: "192.168.10.1" },
+      { t: nameOf(h) || h.ip, s: h.ip },
+    ] };
+  }
+  // Вверх от меня до общего коммутатора, потом вниз до устройства.
+  const mine = chainUp(me), theirs = chainUp(h);
+  const common = theirs.find(x => mine.some(m => m.ip === x.ip));
+  const upPart = common ? mine.slice(0, mine.findIndex(m => m.ip === common.ip) + 1) : mine;
+  const downPart = common ? theirs.slice(0, theirs.findIndex(x => x.ip === common.ip)).reverse() : theirs.slice().reverse();
+  const line = x => `${x.ip}${x.up && x.up[1] ? " · " + x.up[1] + " на " + nameOf(byIp(x.up[0])) : x.up ? " · через " + nameOf(byIp(x.up[0])) : ""}`;
+  const chain = [...upPart, ...downPart];
+  return { direct: true, methods, ips: chain.map(x => x.ip), steps: chain.map((x, i) => ({ t: i === 0 ? `Этот ПК ${x.name}` : nameOf(x) || x.ip, s: line(x) })) };
+}
+function webUrl(h, viaLocal) {
+  if (viaLocal) return "https://localhost:8443/";
+  const p = (h.via && h.via.ports) || h.ports;
+  const port = [8006, 5001, 443, 8443, 3000, 5000, 80, 9090].find(x => p.includes(x)) || 80;
+  const https = [8006, 5001, 443, 8443].includes(port);
+  return `${https ? "https" : "http"}://${h.ip}${[80, 443].includes(port) ? "" : ":" + port}/`;
+}
+function accessHtml(h) {
+  const a = access(h), u = (document.getElementById("d-user") || {}).value || "root";
+  const j = a.jump, cmds = [];
+  if (a.methods.includes("ssh")) cmds.push(["SSH", a.direct ? `ssh ${u}@${h.ip}` : `ssh -J root@${j.ip} ${u}@${h.ip}`]);
+  if (a.methods.includes("web") || (!a.direct && h.web)) cmds.push(["Веб", a.direct ? webUrl(h) : `ssh -L 8443:${h.ip}:${h.ports.includes(443) ? 443 : 80} root@${j.ip}   затем https://localhost:8443/`]);
+  if (a.methods.includes("rdp")) cmds.push(["RDP", a.direct ? `mstsc /v:${h.ip}` : `ssh -L 13389:${h.ip}:3389 root@${j.ip}   затем mstsc /v:localhost:13389`]);
+  return `<div class="path">
+    <div class="row" style="justify-content:space-between"><b>${a.direct ? "Доступно напрямую" : "Только через " + esc(nameOf(j))}</b><button class="btn small ghost" id="path-close">Скрыть</button></div>
+    ${a.direct ? "" : `<div class="warnbox">${esc(a.why)}</div>`}
+    <div class="steps">${a.steps.map(s => `<div class="step"><span class="rail"><i></i><s></s></span><span class="t">${esc(s.t)}<small>${esc(s.s)}</small></span></div>`).join("")}</div>
+    ${cmds.length ? cmds.map(([k, c]) => `<div class="stack" style="gap:4px"><span class="label">${k}</span><div class="cmd"><code>${esc(c)}</code><button class="icon-btn" data-copy="${esc(c)}" title="Копировать" aria-label="Копировать команду"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></div>`).join("") : `<span class="hint">Открытых портов для входа не нашлось.</span>`}
+    ${!a.direct && h.web ? `<button class="btn small" data-act="web-tunnel">Открыть веб через туннель</button>` : ""}
+    <span class="hint">На карте — только этот путь; плашка «Путь до…» сверху его снимает.</span>
+  </div>`;
+}
+
+// ---------- окна: SSH и веб ----------
+function openWin(title, body, note, url) {
+  const m = document.getElementById("modal");
+  m.innerHTML = `<div class="win" role="dialog" aria-label="${esc(title)}"><div class="win-bar"><span class="dots"><i></i><i></i><i></i></span>
+    ${url ? `<span class="url"><span class="lock">${url.startsWith("https") ? "не проверен" : "http"}</span>${esc(url)}</span>` : `<span class="title">${esc(title)}</span>`}
+    <button class="icon-btn" id="win-x" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="win-body">${body}</div>${note ? `<div class="note">${esc(note)}</div>` : ""}</div>`;
+  m.hidden = false;
+  document.getElementById("win-x").onclick = closeWin;
+}
+let ttyTimer;
+function closeWin() { const m = document.getElementById("modal"); m.hidden = true; m.innerHTML = ""; clearTimeout(ttyTimer); }
+document.getElementById("modal").onclick = e => { if (e.target.id === "modal") closeWin(); };
+function sshSession(h, user) {
+  const a = access(h), name = nameOf(h) || h.ip, host = name.split(".")[0];
+  const cmd = a.direct ? `ssh ${user}@${h.ip}` : `ssh -J root@${a.jump.ip} ${user}@${h.ip}`;
+  const motd = {
+    hypervisor: ["Linux " + host + " 6.8.12-4-pve #1 SMP PREEMPT_DYNAMIC x86_64", "", `$${user}@${host}:~# pveversion`, "pve-manager/8.2.7/3e0176e6bb2ade3b (running kernel: 6.8.12-4-pve)", `$${user}@${host}:~# qm list | head -4`, "      VMID NAME          STATUS     MEM(MB)", "       101 dc-01         running    8192", "       102 files-01      running    4096", `$${user}@${host}:~# `],
+    switch: [`$${name}# show interfaces status | include connected`, "Gi0/1   pve-01          connected  trunk   a-full a-1000", "Gi0/5   ресепшн          connected  20      a-full a-1000", "Gi0/24  на sw-floor2      connected  trunk   full   10G", `$${name}# `],
+    lte: ["BusyBox v1.34.1 (Teltonika RUT955 R_00.07.08)", `$root@${host}:~# gsmctl -q`, "RSSI: -61 · RSRP: -88 · SINR: 17 · RSRQ: -9", `$root@${host}:~# gsmctl -o`, "001 01 · LTE · APN private.lte", `$root@${host}:~# `],
+    "lte-core": ["Linux epc-01 6.1.0-26-amd64 #1 SMP Debian x86_64", `$${user}@${host}:~# systemctl is-active open5gs-mmed open5gs-smfd open5gs-upfd`, "active\nactive\nactive", `$${user}@${host}:~# `],
+  }[kindOf(h)] || [`Linux ${host} 6.1.0-26-amd64 #1 SMP Debian 6.1.112-1 x86_64`, "Last login: Wed Nov 19 09:12:40 2026 from 192.168.10.57", `$${user}@${host}:~$ uptime`, " 17:42:13 up 41 days,  3:02,  1 user,  load average: 0.12, 0.08, 0.05", `$${user}@${host}:~$ `];
+  const script = [
+    `<span class="d">PS C:\\Users\\it&gt; </span>${esc(cmd)}`,
+    a.direct ? null : `<span class="d">Подключаюсь через ${esc(nameOf(a.jump))} (${a.jump.ip})…</span>`,
+    `${esc(user)}@${h.ip}'s password: <span class="d">••••••••</span>`,
+    ...motd.map(l => l.startsWith("$") ? `<span class="p">${esc(l.slice(1))}</span>` : esc(l)),
+  ].filter(x => x !== null);
+  openWin(`${user}@${name} — SSH`, `<div class="tty" id="tty"></div>`, "В программе SSH открывается в системном терминале (Windows Terminal или PuTTY, на Linux — в эмуляторе терминала). Команда собирается сама: адрес, пользователь, промежуточный узел.");
+  const out = document.getElementById("tty"); let i = 0;
+  const step = () => { if (i < script.length) { out.innerHTML = script.slice(0, ++i).join("\n") + '<span class="cur"></span>'; ttyTimer = setTimeout(step, i < 3 ? 520 : 240); } };
+  step();
+}
+function webPage(h, url) {
+  const name = nameOf(h) || h.ip;
+  const LOOK = {
+    proxmox: ["#e57000", "#f5f5f5", "Proxmox VE Login", "Realm: Linux PAM standard authentication"],
+    synology: ["#1a6ec6", "#e9eef5", "DiskStation Manager", "nas-backup · DSM 7.2"],
+    printer: ["#0096d6", "#f4f6f8", name, "Состояние: готов · тонер 64%"],
+    gitea: ["#609926", "#f6f8fa", "Gitea", "Вход в аккаунт"],
+    grafana: ["#f46800", "#111217", "Grafana", "Welcome to Grafana"],
+    open5gs: ["#3b5bdb", "#eef1f8", "Open5GS WebUI", "Абонентов: 3 · APN private.lte"],
+    enb: ["#0b7a75", "#eef5f4", "Baicells eNB", "Cell 12 · B38 · 20 MHz · 3 UE"],
+    teltonika: ["#0054a6", "#eef2f7", "Teltonika RUT955", "LTE · RSRP −88 dBm · private.lte"],
+    camera: ["#c8102e", "#f2f2f2", h.vendor + " Web", h.cam ? h.cam.model : ""],
+  };
+  const look = LOOK[h.cam ? "camera" : h.web] || ["#475569", "#eef1f5", name, "Вход"];
+  const dark = look[1] === "#111217";
+  openWin(name, `<div class="site" style="background:${look[1]}"><div class="login" style="background:${dark ? "#181b1f" : "#fff"};color:${dark ? "#d8d9da" : "#1f2937"}">
+      <div style="height:6px;border-radius:3px;background:${look[0]}"></div><h3>${esc(look[2])}</h3><span style="font-size:12px;opacity:.7">${esc(look[3])}</span>
+      <input value="${h.web === "proxmox" ? "root" : "admin"}" aria-label="Логин"><input type="password" value="password" aria-label="Пароль">
+      <button style="background:${look[0]}">Войти</button></div></div>`,
+    "В программе адрес открывается в браузере по умолчанию. Самоподписанный сертификат браузер покажет как непроверенный, для оборудования это обычно.", url);
+}
+
+// ---------- карточка ----------
+function select(ip, fromMap) { if (S.path) S.fit = true; S.sel = ip; S.path = null; renderChip(); if (!fromMap) S.focus = { ips: [ip], smooth: true }; renderDetail(); renderTable(); if (S.tab === "map") renderMap(); renderSideSel(); }
+const SWITCHES = {
+  "192.168.10.2": { prefix: "Gi0/", uplink: 23, trunks: [1, 10, 24], alias: { 23: "к gw-office", 24: "на sw-floor2", 5: "ресепшн", 12: "серверная, NAS", 18: "переговорная", 20: "ядро LTE", 21: "базовая станция" } },
+  "192.168.10.3": { prefix: "ge-0/0/", uplink: 24, trunks: [3, 24], alias: { 24: "на sw-core", 7: "каб. 207, принтер", 12: "каб. 212", 14: "бухгалтерия" } },
+};
+function panelOf(swIp) {
+  const sw = SWITCHES[swIp]; if (!sw) return null;
+  const ports = [];
+  for (let n = 1; n <= 24; n++) {
+    const name = sw.prefix + n;
+    let devs = hosts.filter(h => h.up && h.up[0] === swIp && h.up[1] === name);
+    if (swIp === "192.168.10.2" && n === 24) devs = [byIp("192.168.10.3")];
+    const clients = devs.flatMap(d => hosts.filter(c => c.up && c.up[0] === d.ip && !c.up[1]));
+    const uplink = n === sw.uplink, trunk = sw.trunks.includes(n);
+    const up = uplink || devs.length > 0 || n === 2 || n === 9;
+    const many = n === 9 && swIp === "192.168.10.3";
+    const pvid = uplink || trunk ? 99 : devs.length ? vlanOf(devs[0]) : up ? 20 : 0;
+    const poe = devs.some(d => ["ap", "camera", "phone", "enb"].includes(kindOf(d)));
+    const speed = uplink || (trunk && n === 24) ? "10 Гбит/с" : devs.some(d => kindOf(d) === "printer") ? "100 Мбит/с" : "1 Гбит/с";
+    const who = devs.map(d => nameOf(d) || d.ip).concat(clients.length ? [`+${clients.length} клиентов Wi-Fi`] : []);
+    const info = [name, sw.alias[n], uplink ? "к шлюзу" : trunk ? "транк" : "", pvid && !uplink && !trunk ? `VLAN ${pvid} ${VLANS[pvid]}` : "", up ? speed : "", poe ? "PoE" : "",
+      !up ? "свободен" : many ? "MAC: 4, за портом неуправляемый коммутатор" : who.join(", ")].filter(Boolean).join(" · ");
+    ports.push({ n, name, up, pvid, uplink, trunk, poe, many, info, ip: devs[0] ? devs[0].ip : "", speed });
+  }
+  return ports;
+}
+function portLine(h) {
+  const sw = SWITCHES[h.up[0]], n = +h.up[1].match(/(\d+)$/)[1];
+  const p = panelOf(h.up[0]).find(x => x.n === n);
+  return [nameOf(byIp(h.up[0])), h.up[1], sw && sw.alias[n], p && p.speed, p && p.poe ? "PoE" : ""].filter(Boolean).join(" · ");
+}
+function panelHtml(ip) {
+  const ports = panelOf(ip); if (!ports) return "";
+  const up = ports.filter(p => p.up).length, poe = ports.filter(p => p.poe).length;
+  const cell = p => `<button class="port ${p.up ? "up" : ""}" style="--vc:${VLAN_COLORS[p.pvid] || "var(--ink-3)"}" data-port="${p.n}" aria-label="${esc(p.info)}">${p.uplink ? "↑" : p.trunk ? "T" : ""}${p.poe ? '<i class="poe"></i>' : ""}${p.many ? '<i class="many"></i>' : ""}</button>`;
+  return `<div class="stack" style="gap:8px"><span class="label">Порты коммутатора</span><div class="panel">
+    <div class="portgrid">${ports.filter(p => p.n % 2).map(cell).join("")}${ports.filter(p => !(p.n % 2)).map(cell).join("")}</div>
+    <div class="pinfo" id="pinfo">24 порта · включено ${up} · свободно ${24 - up} · PoE ${poe}</div>
+    <div class="plegend"><span>T транк · ↑ к шлюзу</span><span><i style="background:var(--warning)"></i>PoE</span><span><i style="background:var(--danger)"></i>много MAC</span></div>
+  </div></div>`;
+}
+function sig(rsrp) {
+  const bars = rsrp >= -90 ? 4 : rsrp >= -100 ? 3 : rsrp >= -110 ? 2 : 1;
+  return `<span class="sigbar">${[1, 2, 3, 4].map(i => `<i class="${i <= bars ? "on" : ""}" style="height:${i * 3 + 2}px"></i>`).join("")}</span>${rsrp} дБм · ${["", "слабый", "так себе", "хороший", "отличный"][bars]}`;
+}
+function lteHtml(h) {
+  if (h.ue) return `<div class="stack" style="gap:8px"><span class="label">LTE</span><dl class="facts">
+    <div><dt>Сигнал (RSRP)</dt><dd>${sig(h.ue.rsrp)}</dd></div>
+    <div><dt>SINR</dt><dd>${h.ue.sinr} дБ</dd></div>
+    <div><dt>APN</dt><dd>private.lte</dd></div>
+    <div><dt>Сеть</dt><dd>частная LTE · PLMN 001-01 · B38</dd></div>
+    <div><dt>Станция и сота</dt><dd>${esc(h.ue.cell)}</dd></div>
+    <div><dt>IMSI</dt><dd class="mono">${h.ue.imsi.slice(0, 6)}•••••${h.ue.imsi.slice(-4)}</dd></div>
+  </dl><span class="hint">Данные из ядра Open5GS; у Teltonika ещё и по SNMP с самого роутера.</span></div>`;
+  if (h.lte && h.lte.subs) return `<div class="stack" style="gap:8px"><span class="label">Ядро LTE</span><dl class="facts">
+    <div><dt>Абоненты в сети</dt><dd>${h.lte.subs} из 3 · APN ${h.lte.apn}</dd></div><div><dt>PLMN</dt><dd>${h.lte.plmn}</dd></div>
+    <div><dt>Пул адресов абонентов</dt><dd>10.45.0.0/24, добавлен в сети слева</dd></div></dl></div>`;
+  if (h.lte && h.lte.band) return `<div class="stack" style="gap:8px"><span class="label">Базовая станция</span><dl class="facts">
+    <div><dt>Диапазон</dt><dd>${h.lte.band}</dd></div><div><dt>Сота</dt><dd>PCI ${h.lte.pci}</dd></div><div><dt>Абонентов на соте</dt><dd>${h.lte.ues}</dd></div></dl></div>`;
+  return "";
+}
+function camHtml(h) {
+  if (!h.cam) return "";
+  if (h.cam.nvr) return `<div class="stack" style="gap:8px"><span class="label">Регистратор</span><dl class="facts">
+      <div><dt>Модель</dt><dd>${esc(h.vendor)} ${esc(h.cam.model)} · прошивка ${esc(h.cam.fw)}</dd></div>
+      <div><dt>Каналы</dt><dd>8 · пишет ${camList().filter(c => c.vendor === "Hikvision").length} камеры Hikvision этой сети</dd></div>
+      <div><dt>ONVIF</dt><dd>ответил на поиск, роль — NVR</dd></div></dl></div>`;
+  const locked = h.cam.locked && !S.camPass;
+  return `<div class="stack" style="gap:8px"><span class="label">Камера</span>
+    <div class="snap" style="cursor:pointer" id="snap"><canvas width="480" height="270" data-frame="${h.ip}" style="width:100%;aspect-ratio:16/9;display:block;${locked ? "filter:blur(6px) brightness(.5)" : ""}"></canvas></div>
+    ${locked ? `<span class="warnbox">Камера отдаёт снимок только с паролем: введите его на вкладке «Камеры».</span>` : ""}
+    <div class="row"><button class="btn small primary" data-act="video">Открыть видео</button><button class="btn small" data-act="big">Крупно</button></div>
+    <dl class="facts">
+      <div><dt>Модель</dt><dd>${esc(h.vendor)} ${esc(h.cam.model)}</dd></div>
+      <div><dt>Прошивка</dt><dd>${esc(h.cam.fw)}</dd></div>
+      <div><dt>ONVIF</dt><dd>ответила на поиск в сети · Profile S</dd></div>
+      <div><dt>Поток RTSP</dt><dd class="mono">rtsp://${h.ip}:554${esc(h.cam.rtsp)}</dd></div>
+    </dl></div>`;
+}
+function renderDetail() {
+  const el = document.getElementById("detail"), h = S.sel && byIp(S.sel);
+  document.getElementById("app").classList.toggle("card-open", !!h);
+  if (!h) { el.hidden = true; return; }
+  const k = kindOf(h), nm = nameOf(h), net = NETS.find(n => n.id === h.net);
+  const facts = [
+    ["MAC", h.mac || "неизвестен: устройство за маршрутизатором или не ответило на ARP"],
+    h.ctr ? ["Образ", h.ctr.image] : ["Производитель", h.vendor || (h.priv ? "скрыт: устройство использует случайный MAC" : "—")],
+    h.ctr ? ["Где работает", `${h.ctr.env} · ${PT_ENVS.find(e => e.name === h.ctr.env).how}${h.ctr.stack ? " · стек " + h.ctr.stack : ""}`] : null,
+    h.ctr ? ["Сети Docker", h.ctr.nets.map(([n, ip]) => `${n} ${ip}`).join(", ")] : null,
+    h.ctr ? ["Опубликованные порты", h.ctr.pub.length ? h.ctr.pub.map(x => x.replace("→", " → ")).join(", ") + ` на ${PT_ENVS.find(e => e.name === h.ctr.env).host}` : "нет: снаружи не виден"] : null,
+    h.ctr && h.off ? ["Состояние", "остановлен " + h.off] : null,
+    ["Сеть", `${net.name} · ${net.cidr}`],
+    !h.off && h.rtt != null && !h.self ? ["Отклик", `${h.rtt < 1 ? "<1" : h.rtt} мс · TTL ${h.net === "eth0" ? 64 : 63}`] : null,
+    h.title ? ["Веб-страница", h.title] : null,
+    h.up && h.up[1] ? ["Порт коммутатора", portLine(h)] : null,
+    h.up && !h.up[1] ? ["Подключён по SNMP", `через ${nameOf(byIp(h.up[0]))} (клиент точки доступа)`] : null,
+    vlanOf(h) ? ["VLAN", `${vlanOf(h)} · ${VLANS[vlanOf(h)]}`] : null,
+    h.legs.length ? ["Ещё адреса", h.legs.join(", ") + " · стоит в двух сетях"] : null,
+    h.also.length ? ["Тот же MAC у адресов", h.also.join(", ") + " · плавающий адрес"] : null,
+    h.vm && PVE.connected && PVE_GUESTS[h.ip] ? ["Proxmox", `${PVE_GUESTS[h.ip][2] === "lxc" ? "контейнер CT" : "ВМ"} ${PVE_GUESTS[h.ip][0]} · узел ${PVE_GUESTS[h.ip][3]} · ${PVE_GUESTS[h.ip][4]}`] : h.vm ? ["Виртуальная машина", "Proxmox"] : null,
+    h.off ? ["Последний раз в сети", h.off] : null,
+    ["Впервые замечен", h.isNew ? "только что" : h.self ? "40 дн назад" : `${(ipNum(h.ip) % 37) + 3} дн назад`],
+  ].filter(Boolean);
+  const opts = [["auto", "Определять автоматически"], ["direct", "Напрямую к подсети"]]
+    .concat(hosts.filter(o => o.net === h.net && o.ip !== h.ip && !o.gw && ["switch", "ap", "hypervisor"].includes(kindOf(o))).map(o => [o.ip, `${nameOf(o)} · ${o.ip}`]))
+    .concat(h.net === "eth0" ? [["m1", "Коммутатор у входа"]] : []);
+  const cur = links[h.ip] || "auto";
+  const a = access(h), has = x => a.methods.includes(x);
+  el.hidden = false;
+  el.innerHTML = `
+    <div class="dh">${kicon(k)}<div style="flex:1;min-width:0"><h2>${esc(nm || h.ip)}</h2><p>${KINDS[k][0]}${nm ? " · " + h.ip : ""}</p></div>
+      <button class="icon-btn" id="d-close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="badges">${h.self ? '<span class="badge primary">этот компьютер</span>' : ""}${h.gw ? '<span class="badge info">шлюз</span><span class="badge info">DNS-сервер</span>' : ""}${h.isNew ? '<span class="badge success">новое</span>' : ""}${h.off ? '<span class="badge">не в сети</span>' : ""}${h.priv ? '<span class="badge">случайный MAC</span>' : ""}${h.vm ? '<span class="badge vm">ВМ</span>' : ""}${h.ue || h.lte ? '<span class="badge lte">LTE</span>' : ""}${h.via ? `<span class="badge">через ${esc(nameOf(byIp(h.via.jump)))}</span>` : ""}</div>
+    <div class="stack" style="gap:8px"><span class="label">Подключиться</span>
+      ${has("ssh") ? `<div class="row"><button class="btn small primary" data-act="ssh">SSH</button><input class="field mono" id="d-user" value="${k === "switch" ? "admin" : "root"}" style="flex:1;width:auto" aria-label="Пользователь SSH"></div>` : ""}
+      <div class="row">${has("web") || (h.via && h.web) ? `<button class="btn small" data-act="web">Веб-интерфейс</button>` : ""}${has("rdp") ? `<button class="btn small" data-act="rdp">RDP</button>` : ""}${h.ports.includes(445) ? `<button class="btn small" data-act="smb">Папки</button>` : ""}
+        ${h.self ? "" : `<button class="btn small" data-act="path">Как попасть</button>`}</div>
+      ${!a.methods.length && !h.via ? `<span class="hint">${h.off ? "Устройство сейчас не в сети" : "Открытых портов для подключения не нашлось"}</span>` : ""}
+      <div class="row"><button class="btn small ghost" data-act="copy">Копировать IP</button>${h.mac && !h.self && !h.ctr ? `<button class="btn small ghost" data-act="wol">Разбудить</button>` : ""}</div>
+    </div>
+    ${S.path ? accessHtml(h) : ""}
+    ${camHtml(h)}
+    ${lteHtml(h)}
+    ${panelHtml(h.ip)}
+    <div class="stack" style="gap:8px"><span class="label">Название и тип</span>
+      <input class="field" id="d-name" placeholder="Своё название, Enter — сохранить" value="${esc((notes[h.ip] && notes[h.ip].name) || "")}" aria-label="Своё название">
+      <select class="field" id="d-kind" aria-label="Тип">
+        <option value="">Тип: как угадано (${KINDS[h.kind][0]})</option>
+        ${Object.keys(KINDS).filter(x => x !== "this-pc").map(x => `<option value="${x}" ${notes[h.ip] && notes[h.ip].kind === x ? "selected" : ""}>${KINDS[x][0]}</option>`).join("")}
+      </select>
+    </div>
+    ${h.gw || h.ctr ? "" : `<div class="stack" style="gap:8px"><span class="label">Подключён к</span>
+      <select class="field" id="d-link" aria-label="Подключён к">${opts.map(([v, t]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      <span class="hint">По SNMP управляемые коммутаторы раскладывают устройства сами; ручная привязка важнее.</span></div>`}
+    <dl class="facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join("")}</dl>
+    ${h.ports.length && !h.off ? `<div class="stack" style="gap:8px"><span class="label">Открытые порты</span><div class="ports-list">${h.ports.map(p => `<div><b>${p}</b><span>${PORTNAMES[p] || ""}</span></div>`).join("")}</div></div>` : ""}`;
+  tickFrames();
+  el.querySelector("#d-close").onclick = () => { S.sel = null; S.path = null; renderDetail(); renderTable(); if (S.tab === "map") renderMap(); renderSideSel(); };
+  el.querySelector("#d-name").onkeydown = e => { if (e.key === "Enter") { notes[h.ip] = { ...(notes[h.ip] || {}), name: e.target.value.trim() }; toast(e.target.value.trim() ? "Название сохранено, запомнится по MAC" : "Своё название снято"); refreshAll(); } };
+  el.querySelector("#d-kind").onchange = e => { notes[h.ip] = { ...(notes[h.ip] || {}), kind: e.target.value }; refreshAll(); };
+  const dl = el.querySelector("#d-link"); if (dl) dl.onchange = e => { links[h.ip] = e.target.value; toast("Привязка сохранена, на карте линия штрихами"); refreshAll(); };
+  const ports = panelOf(h.ip);
+  el.querySelectorAll(".port").forEach(b => {
+    const p = ports.find(x => x.n === +b.dataset.port);
+    const show = () => { el.querySelectorAll(".port").forEach(x => x.classList.remove("act")); b.classList.add("act"); el.querySelector("#pinfo").textContent = p.info; };
+    b.onmouseenter = show; b.onfocus = show;
+    b.onclick = () => { if (p.ip) select(p.ip); };
+  });
+  const snap = el.querySelector("#snap"); if (snap) snap.onclick = () => camWindow(h);
+  el.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy(b.dataset.copy));
+  const pc = el.querySelector("#path-close"); if (pc) pc.onclick = () => { S.path = null; S.fit = true; renderDetail(); renderChip(); if (S.tab === "map") renderMap(); };
+  el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    const u = (el.querySelector("#d-user") || {}).value || "root";
+    switch (b.dataset.act) {
+      case "ssh": return sshSession(h, u);
+      case "web": return h.via ? tunnelWeb(h) : webPage(h, webUrl(h));
+      case "web-tunnel": return tunnelWeb(h);
+      case "path": S.path = access(h).ips; S.focus = { ips: S.path, fit: true }; renderDetail(); renderChip(); if (S.tab === "map") renderMap(); return;
+      case "video": return toast(`Запускаю VLC: rtsp://${h.ip}:554${h.cam.rtsp} (в демо ничего не запускается)`);
+      case "big": return camWindow(h);
+      case "rdp": return toast(`Запускаю RDP к ${h.ip} (в демо ничего не запускается)`);
+      case "smb": return toast(`Открываю общие папки \\\\${h.ip} (в демо ничего не запускается)`);
+      case "copy": return copy(h.ip);
+      case "wol": return toast(`Пакет пробуждения отправлен на ${h.mac}`);
+    }
+  });
+}
+function tunnelWeb(h) {
+  toast(`Поднимаю туннель через ${nameOf(byIp(h.via.jump))}: localhost:8443 → ${h.ip}`);
+  setTimeout(() => webPage(h, webUrl(h, true)), 700);
+}
+function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Скопировано: " + t), () => toast("Скопируйте вручную: " + t)); }
+
+// ---------- скан ----------
+const PM = { quiet: "По одному с паузой. Дольше, зато защита на устройствах не примет за атаку.", fast: "Все разом. Быстро, но Defender и антивирусы могут поднять тревогу.", off: "Только адреса, MAC и имена. Для чужих сетей." };
+document.getElementById("range").onkeydown = e => { if (e.key === "Enter") { toast(e.target.value ? `Диапазон ${e.target.value} добавлен бы в сети; в демо сети выдуманы` : "Введите подсеть, например 10.10.0.0/24"); e.target.value = ""; } };
+function status(done) {
+  document.getElementById("status").innerHTML = S.scanning ? `Проверено ${done} из 762 · найдено ${S.found.size}` : `<b>Найдено ${hosts.filter(h => !h.ctr || h.net === "eth0").length - 1} за 9,2 с</b> · SNMP: ${SET.snmp ? "ответило 3" : "выкл."} · ONVIF: 5${PT.connected ? " · Docker: " + hosts.filter(h => h.ctr && h.net !== "eth0").length : ""}`;
+  document.getElementById("hist").innerHTML = S.scanning ? "" : "Новых с прошлого скана: 1 · нет в сети 1";
+}
+document.getElementById("scan").onclick = () => {
+  if (S.scanning) return;
+  S.scanning = true; S.found = new Set(); S.seenGroups = new Set(); let t = 0;
+  const bar = document.getElementById("bar"), btn = document.querySelector("#scan span"); btn.textContent = "Остановить";
+  const order = hosts.filter(h => !h.ctr || h.net === "eth0").slice().sort((a, b) => ((ipNum(a.ip) * 7919) % 101) - ((ipNum(b.ip) * 7919) % 101));
+  const total = S.portMode === "fast" ? 22 : S.portMode === "off" ? 26 : 80;
+  const iv = setInterval(() => {
+    t++;
+    const n = Math.min(order.length, Math.round(order.length * t / total * 1.1));
+    for (const h of order.slice(0, n)) S.found.add(h.ip);
+    document.getElementById("bar").style.width = Math.min(100, t / total * 100) + "%"; status(Math.min(762, Math.round(762 * t / total)));
+    renderSide(); renderTable(); if (S.tab === "map" && t % 4 === 0) renderMap(); if (S.tab === "cams" && t % 4 === 0) renderCams();
+    if (t >= total) { clearInterval(iv); S.scanning = false; hosts.forEach(h => S.found.add(h.ip)); btn.textContent = "Сканировать"; status(0); refreshAll();
+      if (PT.connected) toast(`Portainer: ${PT_ENVS.length} окружения · ${NETS.filter(n => n.docker).length} сетей Docker · ${hosts.filter(h => h.ctr && h.net !== "eth0").length} контейнеров`); }
+  }, 100);
+};
+function setTheme(t) { SET.theme = t; if (t === "system") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); }
+
+// ---------- боковая колонка скрывается по кнопке ----------
+function setSide(off) {
+  document.getElementById("app").classList.toggle("side-off", off);
+  const b = document.getElementById("side-toggle");
+  b.setAttribute("aria-label", off ? "Показать боковую колонку" : "Скрыть боковую колонку");
+  b.setAttribute("aria-pressed", off);
+  try { localStorage.setItem("ipdemo-side", off ? "off" : "on"); } catch (e) {}
+  if (S.tab === "map") renderMap(); if (S.tab === "term") renderTerm();
+}
+document.getElementById("side-toggle").onclick = () => setSide(!document.getElementById("app").classList.contains("side-off"));
+
+// ---------- вкладки, поиск, CSV ----------
+function setTab(t) {
+  if (t === "cams" && document.getElementById("tab-cams").hidden) t = "table";
+  // На карту — к выбранному, к пути или к группе.
+  if (t === "map" && !S.focus) {
+    if (S.path) S.focus = { ips: S.path, fit: true };
+    else if (S.group) { const gr = GROUPS.find(x => x[0] === S.group); S.focus = { ips: hosts.filter(h => S.found.has(h.ip) && gr[2](h)).map(h => h.ip), fit: true }; }
+    else if (S.sel) S.focus = { ips: [S.sel] };
+  }
+  S.tab = t;
+  for (const x of ["table", "map", "cams", "term"]) {
+    document.getElementById("tab-" + x).setAttribute("aria-selected", x === t);
+    document.getElementById("v-" + x).hidden = x !== t;
+  }
+  document.getElementById("map-ui").hidden = t !== "map";
+  try { localStorage.setItem("ipdemo-tab", t); } catch (e) {}
+  refreshAll();
+}
+["table", "map", "cams", "term"].forEach(t => document.getElementById("tab-" + t).onclick = () => setTab(t));
+document.getElementById("q").oninput = e => { S.q = e.target.value; refreshAll(); };
+document.getElementById("csv").onclick = () => {
+  const rows = [["IP", "Имя", "MAC", "Производитель", "Тип", "Порты", "Отклик, мс", "Сеть", "Виртуальная машина", "Порт коммутатора", "VLAN"]]
+    .concat(sorted(visible()).map(h => [h.ip, nameOf(h), h.mac, h.vendor, KINDS[kindOf(h)][0], h.ports.join(" "), h.rtt == null ? "" : String(h.rtt).replace(".", ","), NETS.find(n => n.id === h.net).cidr, h.vm ? "Proxmox" : "", h.up && h.up[1] || "", vlanOf(h) || ""]));
+  openWin("devices.csv", `<pre style="margin:0;padding:14px;font:12px/1.45 var(--f-mono)">${esc(rows.map(r => r.join(";")).join("\n"))}</pre>`, "В программе файл ложится в «Документы». Разделитель «;» — так его без мастера открывает Excel.");
+};
+// ---------- выгрузка в Zabbix (голый Zabbix 7.0 LTS: только стандартные шаблоны) ----------
+const ZBX_GROUPS_DEFAULT = new Set(["routers", "switches", "aps", "cams", "lte", "servers", "pcs", "printers"]);
+// Версии, которые понимает программа: чем отличаются — в docs/architecture.md, раздел Zabbix.
+const ZBX_VERSIONS = [["8.0", "8.0 LTS", "8.0.0", 341], ["7.4", "7.4", "7.4.6", 330], ["7.2", "7.2", "7.2.13", 322], ["7.0", "7.0 LTS", "7.0.21", 312], ["6.4", "6.4", "6.4.21", 290], ["6.2", "6.2", "6.2.9", 280], ["6.0", "6.0 LTS", "6.0.42", 268]];
+const zbxVer = () => ZBX_VERSIONS.find(v => v[0] === Z.version);
+const Z = { groups: new Set(ZBX_GROUPS_DEFAULT), map: true, version: "7.0", tab: "plan", applied: false };
+// Что точно есть в поставке 7.0 и когда это имеет смысл.
+function zbxTemplates(h) {
+  const k = kindOf(h), t = [{ n: "ICMP Ping" }];
+  const snmp = ["switch", "router", "ap"].includes(k) && h.net === "eth0" && !h.gw ? true : (h.gw && h.net === "eth0");
+  if (snmp) t.push({ n: h.vendor.startsWith("Cisco") ? "Cisco IOS by SNMP" : "Network Generic Device by SNMP", m: "{$SNMP_COMMUNITY}" });
+  if (k === "printer" || k === "nas") t.push({ n: "Network Generic Device by SNMP", m: "{$SNMP_COMMUNITY}" });
+  // Только если сам Proxmox найден (веб-интерфейс на 8006); прочие гипервизоры — как серверы.
+  if (h.ports.includes(8006)) t.push({ n: "Proxmox VE by HTTP", m: "{$PVE.TOKEN.ID}, {$PVE.TOKEN.SECRET}", need: 1 });
+  if ((k === "camera" || k === "nvr") && h.vendor === "Hikvision") t.push({ n: "Hikvision camera by HTTP", m: "{$USER}, {$PASSWORD}", need: 1 });
+  return t;
+}
+function zbxGroupOf(h) { const g = GROUPS.find(x => !["new", "off"].includes(x[0]) && x[2](h)); return g ? g : null; }
+function zbxPlan() {
+  return hosts.filter(h => S.found.has(h.ip) && !h.off && !h.self).map(h => {
+    const g = zbxGroupOf(h);
+    const net = NETS.find(n => n.id === h.net);
+    const tags = [["source", "ip-scanner"], ["type", kindOf(h)]];
+    if (vlanOf(h)) tags.push(["vlan", String(vlanOf(h))]);
+    if (h.up && h.up[1]) tags.push(["switch", nameOf(byIp(h.up[0]))], ["port", h.up[1]]);
+    if (h.vm) tags.push(["vm", "proxmox"]);
+    if (h.isNew) tags.push(["new", ""]);
+    const tpl = zbxTemplates(h);
+    return { h, g, on: g && Z.groups.has(g[0]), name: (nameOf(h) || h.ip).replace(/[^\w.\- ]/g, "_"), groups: [`Сканер/${g ? g[1] : "Прочее"}`, `Сеть ${net.cidr}`], tpl,
+      iface: tpl.some(t => t.m && t.m.includes("SNMP")) ? "SNMP v2c :161" : "по адресу (агент не найден)", tags };
+  });
+}
+const zq = v => `'${String(v).replace(/'/g, "''")}'`;
+const zuuid = s => { let a = 0x811c9dc5, b = 0x1000193; let out = ""; for (let r = 0; r < 4; r++) { let x = a ^ r; for (const c of s + r) { x ^= c.charCodeAt(0); x = Math.imul(x, b) >>> 0; } out += x.toString(16).padStart(8, "0"); } return out; };
+function zbxYaml(plan) {
+  const sel = plan.filter(p => p.on);
+  const groups = [...new Set(sel.flatMap(p => p.groups))];
+  const L = [`zabbix_export:`, `  version: ${zq(Z.version)}`, `  ${Z.version === "6.0" ? "groups" : "host_groups"}:`];
+  for (const g of groups) L.push(`    - uuid: ${zuuid(g)}`, `      name: ${zq(g)}`);
+  L.push(`  hosts:`);
+  for (const p of sel) {
+    const h = p.h, snmp = p.iface.startsWith("SNMP");
+    L.push(`    - host: ${zq(p.name)}`, `      name: ${zq(p.name)}`);
+    L.push(`      templates:`); for (const t of p.tpl) L.push(`        - name: ${zq(t.n)}`);
+    L.push(`      groups:`); for (const g of p.groups) L.push(`        - name: ${zq(g)}`);
+    L.push(`      interfaces:`, `        - ${snmp ? "type: SNMP\n          " : ""}ip: ${h.ip}`, `          port: '${snmp ? 161 : 10050}'`);
+    if (snmp) L.push(`          details:`, `            community: '{$SNMP_COMMUNITY}'`);
+    L.push(`          interface_ref: if1`);
+    const macros = [...new Set(p.tpl.filter(t => t.m).flatMap(t => t.m.split(", ")))];
+    if (macros.length) { L.push(`      macros:`); for (const m of macros) L.push(`        - macro: '${m}'`, `          value: ''`, `          description: 'заполнить в Zabbix'`); }
+    L.push(`      tags:`); for (const [k, v] of p.tags) L.push(`        - tag: ${k}`, ...(v ? [`          value: ${zq(v)}`] : []));
+    L.push(`      inventory_mode: MANUAL`, `      inventory:`, `        type: ${zq(KINDS[kindOf(h)][0])}`);
+    if (h.mac) L.push(`        macaddress_a: ${zq(h.mac)}`);
+    if (h.vendor) L.push(`        vendor: ${zq(h.vendor)}`);
+    if (h.cam) L.push(`        model: ${zq(h.cam.model)}`);
+    if (h.up && h.up[1]) L.push(`        location: ${zq(nameOf(byIp(h.up[0])) + " " + h.up[1])}`);
+  }
+  if (Z.map) {
+    const icon = { switch: "Switch_(64)", router: "Router_(64)", ap: "Network_(64)", server: "Server_(64)", hypervisor: "Server_(64)", nas: "Disk_array_(64)", camera: "Video_camera_(64)", nvr: "Video_camera_(64)", printer: "Printer_(64)", pc: "Notebook_(64)", lte: "Phone_(64)", enb: "Satellite_antenna_(64)", "lte-core": "Rackmountable_1U_server_(64)" };
+    const L2 = layout(), names = new Set(sel.map(p => p.h.ip)), id = {};
+    let n = 0;
+    L.push(`  maps:`, `    - name: 'Сеть — ip-scanner'`, `      width: '${Math.round(L2.w)}'`, `      height: '${Math.round(L2.h)}'`, `      label_type: '0'`, `      selements:`);
+    for (const pl of L2.nodes) {
+      if (!pl.n.ip || !names.has(pl.n.ip)) continue;
+      const h = byIp(pl.n.ip); id[h.ip] = ++n;
+      L.push(`        - elementtype: '0'`, `          elements:`, `            - host: ${zq((nameOf(h) || h.ip).replace(/[^\w.\- ]/g, "_"))}`,
+        `          label: '{HOST.NAME}\\n{HOST.IP}'`, `          selementid: '${n}'`, `          x: '${Math.round(pl.x)}'`, `          y: '${Math.round(pl.y)}'`,
+        `          icon_off:`, `            name: ${icon[kindOf(h)] || "Network_(64)"}`);
+    }
+    L.push(`      links:`);
+    for (const p of sel) { const h = p.h; if (h.up && id[h.up[0]] && id[h.ip]) L.push(`        - selementid1: '${id[h.up[0]]}'`, `          selementid2: '${id[h.ip]}'`, `          label: ${zq(h.up[1] || "Wi-Fi")}`); }
+  }
+  return L.join("\n");
+}
+function zbxWindow() {
+  openWin("Выгрузка в Zabbix", `<div class="zbx"><div class="zbx-side" id="zbx-side"></div><div class="zbx-main">
+    <div class="zbx-tabs" role="tablist"><button role="tab" data-zt="plan">Что попадёт</button><button role="tab" data-zt="yaml">Файл для импорта</button><button role="tab" data-zt="api">Через API</button></div>
+    <div class="zbx-body" id="zbx-body"></div></div></div>`,
+    "Zabbix считается голым: группы создаются, шаблоны — только из стандартной поставки 7.0. Community и пароли в файл не попадают — пустые макросы заполняются в Zabbix.");
+  document.querySelector(".modal .win").classList.add("wide");
+  zbxRender();
+}
+function zbxRender() {
+  const plan = zbxPlan(), sel = plan.filter(p => p.on);
+  const counts = {}; for (const p of plan) if (p.g) counts[p.g[0]] = (counts[p.g[0]] || 0) + 1;
+  document.getElementById("zbx-side").innerHTML = `
+    <div class="stack"><span class="label">Версия Zabbix</span><select class="field" id="z-ver">${ZBX_VERSIONS.map(v => `<option value="${v[0]}" ${Z.version === v[0] ? "selected" : ""}>${v[1]}</option>`).join("")}</select></div>
+    <div class="stack"><span class="label">Какие группы заводить</span>
+      ${GROUPS.filter(g => counts[g[0]]).map(g => `<label><input type="checkbox" data-zg="${g[0]}" ${Z.groups.has(g[0]) ? "checked" : ""}><span class="dot" style="background:var(${g[3]})"></span>${g[1]}<span class="cnt">${counts[g[0]]}</span></label>`).join("")}
+      <span class="hint">Телефоны, Wi-Fi-клиенты и умный дом по умолчанию не заводятся: они приходят и уходят.</span></div>
+    <label><input type="checkbox" id="z-map" ${Z.map ? "checked" : ""}>Карта сети в Zabbix</label>
+    <span class="hint">Карта строится из нашей раскладки: иконки по типу, линии с портами коммутаторов.</span>`;
+  document.querySelectorAll("[data-zt]").forEach(b => b.setAttribute("aria-selected", b.dataset.zt === Z.tab));
+  const body = document.getElementById("zbx-body");
+  const need = sel.filter(p => p.tpl.some(t => t.need)).length;
+  const snmp = sel.filter(p => p.iface.startsWith("SNMP")).length;
+  const groups = new Set(sel.flatMap(p => p.groups)).size;
+  if (Z.tab === "plan") body.innerHTML = `<div class="zbx-sum"><span>Узлов: <b>${sel.length}</b></span><span>Групп: <b>${groups}</b></span><span>По SNMP: <b>${snmp}</b></span><span>Ждут пароля или токена: <b>${need}</b></span>${Z.map ? "<span>Карта: <b>да</b></span>" : ""}</div>
+    <table class="zt"><thead><tr><th>Узел</th><th>Группы в Zabbix</th><th>Шаблоны</th><th>Интерфейс</th><th>Теги</th></tr></thead><tbody>
+    ${sel.map(p => `<tr><td><b>${esc(p.name)}</b><br><span class="tag">${p.h.ip}</span></td><td>${p.groups.map(esc).join("<br>")}</td>
+      <td>${p.tpl.map(t => `<span class="tpl ${t.need ? "need" : ""}" title="${t.m ? "макросы: " + esc(t.m) : ""}">${esc(t.n)}${t.need ? " · нужен доступ" : ""}</span>`).join("")}</td>
+      <td>${esc(p.iface)}</td><td class="tag">${p.tags.map(([k, v]) => esc(v ? k + ":" + v : k)).join(" ")}</td></tr>`).join("")}</tbody></table>`;
+  else if (Z.tab === "yaml") body.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="hint">Импорт: Data collection → Hosts → Import, затем Monitoring → Maps → Import для карты.</span><button class="btn small" id="z-copy">Копировать</button></div><pre class="yaml">${esc(zbxYaml(plan))}</pre>`;
+  else body.innerHTML = `<div class="zbx-api">
+      ${SET.zbxOk ? `<span class="okline">Подключение из настроек: <span class="mono">${esc(SET.zbxUrl)}</span> · Zabbix ${zbxVer()[2]}</span>` : `<span class="hint">Адрес и токен Zabbix задаются в настройках, раздел «Подключения».</span>`}
+      <button class="btn small ghost" data-open-set="conn" style="align-self:flex-start">${SET.zbxOk ? "Изменить подключение" : "Открыть настройки"}</button>
+      <div class="row"><button class="btn small" id="z-check" ${SET.zbxOk ? "" : "disabled"}>Что изменится</button><button class="btn small primary" id="z-apply" ${Z.checked ? "" : "disabled"}>Добавить в Zabbix</button></div>
+      <div id="z-res" class="hint">Токен хранится в хранилище ОС. Перед записью программа показывает, что добавит, обновит и пропустит; свои узлы узнаёт по тегу source:ip-scanner и MAC, дублей не делает.</div></div>`;
+  document.getElementById("z-ver").onchange = e => { Z.version = e.target.value; zbxRender(); };
+  document.querySelectorAll("[data-zg]").forEach(c => c.onchange = () => { c.checked ? Z.groups.add(c.dataset.zg) : Z.groups.delete(c.dataset.zg); zbxRender(); });
+  document.getElementById("z-map").onchange = e => { Z.map = e.target.checked; zbxRender(); };
+  document.querySelectorAll("[data-zt]").forEach(b => b.onclick = () => { Z.tab = b.dataset.zt; zbxRender(); });
+  const c = document.getElementById("z-copy"); if (c) c.onclick = () => copy(zbxYaml(plan));
+  const ch = document.getElementById("z-check"); if (ch) ch.onclick = () => {
+    Z.checked = true;
+    document.getElementById("z-res").innerHTML = `<span class="okline">Zabbix ${zbxVer()[2]} · токен подходит (${Z.version >= "6.4" ? "заголовком Bearer" : "полем auth"}) · стандартных шаблонов найдено ${zbxVer()[3]}</span><br>
+      ${Z.version === "8.0" ? `<span class="muted">В 8.0 доступ к API у новых ролей выключен: у роли владельца токена он включён, методы сканера разрешены.</span><br>` : ""}
+      Добавлю узлов: <b>${sel.length}</b> · обновлю: <b>0</b> · пропущу: <b>0</b> · создам групп: <b>${groups}</b>${Z.map ? " · создам карту «Сеть — ip-scanner»" : ""}<br>Шаблоны с паролем или токеном (${need}) подключатся, но начнут собирать данные после заполнения макросов.`;
+    document.getElementById("z-apply").disabled = false;
+  };
+  const ap = document.getElementById("z-apply"); if (ap) ap.onclick = () => { toast(`В демо ничего не отправляется. В программе здесь будут созданы ${sel.length} узлов${Z.map ? " и карта" : ""}.`); };
+}
+document.getElementById("zbx").onclick = zbxWindow;
+
+// ---------- Docker на карте ----------
+const dockerFocus = () => ({ ips: ["192.168.10.26", ...hosts.filter(h => h.ctr && h.ctr.env === "docker-01").map(h => h.ip)], fit: true });
+function ptConnect() {
+  PT.connected = true; PT.checked = true; PT.trust = true; S.open.add("docker");
+  if (S.tab === "map") S.focus = dockerFocus(); else S.fit = true;
+  refreshAll(); status(0);
+}
+function renderDockerChip() {
+  const el = document.getElementById("map-dk"), dk = byIp("192.168.10.26");
+  const state = PT.connected ? "on" : "off";
+  if (!dk || !S.found.has(dk.ip) || S.scanning || S.dkHide === state) { el.innerHTML = ""; return; }
+  const nets = NETS.filter(n => n.docker).length, ctrs = hosts.filter(h => h.ctr && h.net !== "eth0").length;
+  el.innerHTML = PT.connected
+    ? `<span>Docker из Portainer: <b>${nets} сетей</b> · <b>${ctrs} контейнеров</b> на docker-01 и monitoring</span><button class="btn small" id="dk-go">К docker-01</button><button class="icon-btn" id="dk-x" aria-label="Скрыть" title="Скрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`
+    : `<span>Внутри <b>docker-01</b> есть сети Docker, снаружи их не видно</span><button class="btn small primary" id="dk-show">Показать</button><button class="icon-btn" id="dk-x" aria-label="Скрыть" title="Скрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
+  document.getElementById("dk-x").onclick = () => { S.dkHide = state; renderMap(); };
+  const go = document.getElementById("dk-go"); if (go) go.onclick = () => { S.focus = dockerFocus(); renderMap(); };
+  const sh = document.getElementById("dk-show"); if (sh) sh.onclick = () => { ptConnect(); toast("В демо — сразу. В программе: Настройки → Подключения → Portainer, адрес и ключ API"); };
+}
+
+// ---------- настройки: всё, что не нужно при каждом скане ----------
+const SET_SECS = [
+  ["scan", "Скан", "route"],
+  ["access", "Доступы", "lock"],
+  ["conn", "Подключения", "plug"],
+  ["view", "Вид", "monitor"],
+  ["data", "Данные", "disk"],
+];
+ICONS.lock = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
+ICONS.plug = '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8Z"/>';
+const seg = (id, items, cur) => `<div class="seg" role="group" id="${id}">${items.map(([v, t]) => `<button data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join("")}</div>`;
+function openSettings(sec) {
+  if (sec) SET.sec = sec;
+  openWin("Настройки", `<div class="set"><nav class="set-nav" id="set-nav"></nav><div class="set-body" id="set-body"></div></div>`,
+    "Настройки лежат в ip-scanner.json рядом с программой. Пароли, community и ключи API в файл не пишутся: на время работы или в хранилище паролей системы.");
+  document.querySelector(".modal .win").classList.add("mid");
+  setRender();
+}
+function setRender() {
+  document.getElementById("set-nav").innerHTML = SET_SECS.map(([id, t, ic]) => `<button data-sec="${id}" aria-current="${SET.sec === id}">${icon(ic)}${t}${id === "conn" && (PT.connected || PVE.connected || SET.zbxOk) ? '<span class="on" title="есть подключения"></span>' : ""}</button>`).join("");
+  document.querySelectorAll("[data-sec]").forEach(b => b.onclick = () => { SET.sec = b.dataset.sec; setRender(); });
+  const body = document.getElementById("set-body");
+  if (SET.sec === "scan") body.innerHTML = `<h3>Скан</h3>
+    <div class="set-row"><span class="label">Порты</span>${seg("pm", [["quiet", "Тихо"], ["fast", "Быстро"], ["off", "Без портов"]], S.portMode)}<span class="hint">${PM[S.portMode]}</span></div>
+    <div class="set-row" ${S.portMode === "off" ? "hidden" : ""}><span class="label">Свои порты к стандартным</span><input class="field mono" id="xports" value="${esc(SET.xports || "3000, 9090")}"></div>
+    <div class="set-row"><span class="hint">Сеть сканируется только по кнопке «Сканировать». После скана, если заданы, читаются SNMP и подключения (Portainer); сами по себе они не запускаются.</span></div>`;
+  else if (SET.sec === "access") body.innerHTML = `<h3>Доступы</h3>
+    <div class="set-row"><span class="label">SNMP community (v2c, только чтение)</span>
+      <div class="row"><input class="field mono" id="snmp" type="password" placeholder="${SET.snmp ? "задано на время работы" : "например, public"}" style="flex:1"><button class="btn small" id="snmp-ok">${SET.snmp ? "Сбросить" : "Применить"}</button></div>
+      <span class="hint">Только на время работы, на диск не пишется. По нему коммутаторы отдают порты и VLAN.</span></div>
+    <div class="set-row"><span class="label">Камеры: логин и пароль</span>
+      <div class="row"><input class="field mono" id="cam-user" value="${esc(SET.camUser)}" style="width:140px"><input class="field mono" id="cam-pass" type="password" placeholder="${S.camPass ? "задан" : "пароль"}" style="flex:1"><button class="btn small" id="cam-ok">${S.camPass ? "Сбросить" : "Применить"}</button></div>
+      <label class="check"><input type="checkbox" id="cam-keep">Сохранить в хранилище паролей системы (иначе — до закрытия программы)</label></div>
+    <div class="set-row"><span class="label">Пользователь SSH по умолчанию</span><input class="field mono" id="ssh-user" value="${esc(SET.sshUser)}" style="max-width:220px"><span class="hint">Пароль SSH программа не спрашивает и не хранит: вход ключом или в окне терминала.</span></div>`;
+  else if (SET.sec === "conn") body.innerHTML = `<h3>Подключения</h3>
+    <div class="conn"><div class="conn-h"><span class="conn-logo" style="background:#13bef9">P</span><b>Portainer</b><span class="st ${PT.connected ? "ok" : ""}">${PT.connected ? "подключён" : "не подключён"}</span></div>
+      <span class="hint">Сети и контейнеры Docker внутри LXC и ВМ. Снаружи их не видно: Docker прячет их за NAT, а Portainer знает их точно.</span>
+      <div class="set-row"><span class="label">Адрес</span><input class="field mono" id="pt-url" value="${esc(PT.url)}"></div>
+      <div class="set-row"><span class="label">Ключ API (Portainer → My account → Access tokens)</span><input class="field mono" id="pt-key" type="password" value="${PT.checked || PT.connected ? "•••••••••••••••••••••" : ""}" placeholder="ptr_…"></div>
+      ${PT.checked || PT.connected ? `<label class="check"><input type="checkbox" id="pt-trust" ${PT.trust ? "checked" : ""}><span>Доверять сертификату этого адреса. Он самоподписанный; программа запомнит его отпечаток <span class="mono">SHA-256 4F:1C:9A:…:E2:07</span> и предупредит, если он сменится.</span></label>` : ""}
+      ${PT.checked || PT.connected ? `<div class="envs">${PT_ENVS.map(e => { const nets = NETS.filter(n => n.env === e.name); const c = hosts.filter(h => h.ctr && h.ctr.env === e.name).length; return `<div class="env"><b>${esc(e.name)}</b><span class="mono">${e.host}</span><small>${esc(e.how)} · ${e.ver} · ${nets.length} сет${nets.length === 1 ? "ь" : "ей"} Docker · контейнеров: ${c}</small></div>`; }).join("")}</div>` : ""}
+      <div class="row" style="gap:8px">${PT.connected ? `<button class="btn small" id="pt-off">Отключить</button>` : `<button class="btn small" id="pt-check">Проверить</button><button class="btn small primary" id="pt-on" ${PT.checked && PT.trust ? "" : "disabled"}>Подключить</button>`}</div>
+      <span class="hint">Сканер только читает: окружения, сети, контейнеры и их порты. Ключ хранится в хранилище паролей системы и уходит только по HTTPS. В Portainer CE у ключа права его пользователя; роль «только чтение» есть в Business Edition.</span></div>
+    <div class="conn"><div class="conn-h"><span class="conn-logo" style="background:#e57000">PX</span><b>Proxmox VE</b><span class="st ${PVE.connected ? "ok" : ""}">${PVE.connected ? "подключён" : "не подключён"}</span></div>
+      <span class="hint">Имена ВМ и контейнеров, их номера и узлы. Сопоставляются с найденными по MAC — так у контейнеров появляются имена, которых нет в DNS.</span>
+      <div class="set-row"><span class="label">Адрес узла</span><input class="field mono" id="pve-url" value="${esc(PVE.url)}"></div>
+      <div class="set-row"><span class="label">ID токена (Datacenter → Permissions → API Tokens)</span><input class="field mono" id="pve-id" value="${esc(PVE.tokenId)}"></div>
+      <div class="set-row"><span class="label">Секрет токена</span><input class="field mono" id="pve-secret" type="password" value="${PVE.checked || PVE.connected ? "••••••••-••••-••••-••••-••••••••••••" : ""}" placeholder="xxxxxxxx-xxxx-…"></div>
+      ${PVE.checked || PVE.connected ? `<label class="check"><input type="checkbox" id="pve-trust" ${PVE.trust ? "checked" : ""}><span>Доверять сертификату узла. Он самоподписанный (PVE Cluster Manager CA); программа запомнит отпечаток <span class="mono">SHA-256 12:E3:FF:…:F0:38</span> и предупредит, если он сменится.</span></label>
+      <div class="envs">${PVE_NODES.map(([n, ip, v]) => { const g = Object.values(PVE_GUESTS).filter(x => x[3] === n); return `<div class="env"><b>${esc(n)}</b><span class="mono">${ip}</span><small>Proxmox VE ${v} · ВМ: ${g.filter(x => x[2] === "qemu").length} · контейнеров: ${g.filter(x => x[2] === "lxc").length}</small></div>`; }).join("")}</div>` : ""}
+      <div class="row" style="gap:8px">${PVE.connected ? `<button class="btn small" id="pve-off">Отключить</button>` : `<button class="btn small" id="pve-check">Проверить</button><button class="btn small primary" id="pve-on" ${PVE.checked && PVE.trust ? "" : "disabled"}>Подключить</button>`}</div>
+      <span class="hint">Хватает роли PVEAuditor — только чтение. Секрет хранится в хранилище паролей системы и уходит только по HTTPS. Запрашивается после ручного скана.</span></div>
+    <div class="conn"><div class="conn-h"><span class="conn-logo" style="background:#d40000">Z</span><b>Zabbix</b><span class="st ${SET.zbxOk ? "ok" : ""}">${SET.zbxOk ? "Zabbix " + zbxVer()[2] : "не подключён"}</span></div>
+      <div class="set-row"><span class="label">Адрес</span><input class="field mono" id="zs-url" value="${esc(SET.zbxUrl)}"></div>
+      <div class="set-row"><span class="label">Токен API (Users → API tokens)</span><input class="field mono" id="zs-tok" type="password" value="${SET.zbxOk ? "•••••••••••••••" : ""}"></div>
+      <div class="row" style="gap:8px"><button class="btn small" id="zs-check">${SET.zbxOk ? "Проверить снова" : "Проверить"}</button></div>
+      <span class="hint">Версию сервера программа узнаёт сама. Выгрузка — кнопкой «В Zabbix» сверху.</span></div>`;
+  else if (SET.sec === "view") body.innerHTML = `<h3>Вид</h3>
+    <div class="set-row"><span class="label">Тема</span>${seg("theme", [["system", "Как в системе"], ["dark", "Тёмная"], ["light", "Светлая"]], SET.theme)}</div>
+    <div class="set-row"><span class="label">Язык</span>${seg("lang", [["ru", "Русский"], ["en", "English"]], SET.lang)}<span class="hint">По умолчанию — по языку системы. В демо только русский.</span></div>
+    <div class="set-row"><span class="label">Вид карты</span>${seg("mstyle", [["tree", "Дерево"], ["left-right", "Вбок"], ["groups", "Группы"], ["sun", "Солнце"]], S.style || "tree")}<span class="hint">То же, что переключатель на панели карты.</span></div>`;
+  else body.innerHTML = `<h3>Данные</h3>
+    <div class="set-row"><span class="label">История сканов</span><span class="hint">По ней отмечаются новые устройства и пропавшие. Хранится рядом с настройками, только адреса, MAC и имена.</span><button class="btn small ghost" id="forget" style="align-self:flex-start">Забыть историю</button></div>
+    <div class="set-row"><span class="label">Свои названия, типы и разводка карты</span><span class="hint">Запоминаются по MAC и переживают смену адреса. Лежат в ip-scanner.json.</span></div>`;
+  setWire();
+}
+function setWire() {
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  const segOn = (id, f) => document.querySelectorAll(`#${id} [data-v]`).forEach(b => b.onclick = () => { f(b.dataset.v); setRender(); });
+  segOn("pm", v => S.portMode = v);
+  segOn("theme", v => setTheme(v));
+  segOn("lang", v => { SET.lang = v; if (v === "en") toast("В программе интерфейс переключится на английский; демо только по-русски"); });
+  segOn("mstyle", v => { S.style = v; document.querySelectorAll("[data-style]").forEach(x => x.setAttribute("aria-pressed", x.dataset.style === v)); try { localStorage.setItem("ipdemo-style", v); } catch (e) {} S.fit = true; if (S.tab === "map") renderMap(); });
+  const xp = document.getElementById("xports"); if (xp) xp.onchange = () => { SET.xports = xp.value; toast("Свои порты: " + (xp.value || "нет")); };
+  on("snmp-ok", () => { const v = document.getElementById("snmp").value; SET.snmp = !SET.snmp && !!v; toast(SET.snmp ? "Community принят на время работы. После скана спрошу коммутаторы" : "SNMP выключен"); status(0); setRender(); });
+  on("cam-ok", () => { const v = document.getElementById("cam-pass").value; SET.camUser = document.getElementById("cam-user").value || "admin"; S.camPass = !S.camPass && !!v; toast(S.camPass ? (document.getElementById("cam-keep").checked ? "Пароль камер сохранён в хранилище паролей" : "Пароль камер принят на время работы") : "Пароль камер сброшен"); setRender(); if (S.tab === "cams") renderCams(); renderDetail(); });
+  const su = document.getElementById("ssh-user"); if (su) su.onchange = () => SET.sshUser = su.value;
+  on("pt-check", () => {
+    const key = document.getElementById("pt-key").value; PT.url = document.getElementById("pt-url").value;
+    if (!key) { toast("Вставьте ключ API из Portainer"); return; }
+    if (!PT.url.startsWith("https://")) { toast("Только HTTPS: ключ не уходит открытым текстом"); return; }
+    PT.checked = true; setRender(); toast("Portainer 2.21.4 ответил · окружений: 2 · сертификат самоподписанный, подтвердите его");
+  });
+  const tr = document.getElementById("pt-trust"); if (tr) tr.onchange = () => { PT.trust = tr.checked; setRender(); };
+  on("pt-on", () => {
+    ptConnect(); setRender();
+    toast(`Прочитал Portainer: ${NETS.filter(n => n.docker).length} сетей Docker, ${hosts.filter(h => h.ctr && h.net !== "eth0").length} контейнеров. На карте — под docker-01 и monitoring`);
+  });
+  on("pve-check", () => {
+    PVE.url = document.getElementById("pve-url").value; PVE.tokenId = document.getElementById("pve-id").value;
+    if (!document.getElementById("pve-secret").value) { toast("Вставьте секрет токена из Proxmox"); return; }
+    if (!PVE.url.startsWith("https://")) { toast("Только HTTPS: токен не уходит открытым текстом"); return; }
+    if (!/^[^@\s]+@[^!\s]+![\w.-]+$/.test(PVE.tokenId)) { toast("ID токена вида пользователь@realm!имя, например scanner@pve!ipscan"); return; }
+    PVE.checked = true; setRender(); toast("Proxmox VE 8.3.2 ответил · кластер из 2 узлов · сертификат самоподписанный, подтвердите его");
+  });
+  const pt2 = document.getElementById("pve-trust"); if (pt2) pt2.onchange = () => { PVE.trust = pt2.checked; setRender(); };
+  on("pve-on", () => { PVE.connected = true; setRender(); refreshAll(); toast(`Прочитал Proxmox: ${Object.keys(PVE_GUESTS).length} ВМ и контейнеров, имена поставлены по MAC`); });
+  on("pve-off", () => { PVE.connected = false; PVE.checked = false; PVE.trust = false; setRender(); refreshAll(); toast("Proxmox отключён, токен удалён из хранилища"); });
+  on("pt-off", () => { PT.connected = false; PT.checked = false; PT.trust = false; S.fit = true; setRender(); refreshAll(); status(0); toast("Portainer отключён, ключ удалён из хранилища"); });
+  on("zs-check", () => {
+    SET.zbxUrl = document.getElementById("zs-url").value;
+    if (!document.getElementById("zs-tok").value) { toast("Вставьте токен API из Zabbix"); return; }
+    SET.zbxOk = true; Z.version = "7.0"; setRender(); toast(`Zabbix ${zbxVer()[2]} · токен подходит`);
+  });
+  on("forget", () => { hosts.forEach(h => h.isNew = false); hosts = hosts.filter(h => !h.off || h.ctr); document.getElementById("hist").textContent = "История забыта"; refreshAll(); toast("История забыта"); });
+}
+document.getElementById("settings").onclick = () => openSettings();
+document.getElementById("settings2").onclick = () => openSettings();
+document.addEventListener("click", e => { const b = e.target.closest("[data-open-set]"); if (b) openSettings(b.dataset.openSet); });
+
+
+let tt;
+function toast(m) { const el = document.getElementById("toast"); el.textContent = m; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 3200); }
+function refreshAll() { renderSide(); renderChip(); renderTable(); renderDetail(); if (S.tab === "map") renderMap(); if (S.tab === "term") renderTerm(); if (S.tab === "cams") renderCams(); }
+window.addEventListener("resize", () => { if (S.tab === "map" && S.fit) renderMap(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeWin(); });
+
+status(0);
+let start = "table", side = "on";
+try { start = localStorage.getItem("ipdemo-tab") || "table"; side = localStorage.getItem("ipdemo-side") || "on"; } catch (e) {}
+renderSide();
+if (side === "off") setSide(true);
+setTab(start);
+</script>

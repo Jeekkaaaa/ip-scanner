@@ -1,0 +1,258 @@
+// Разделы окна настроек. Значения и обработчики — снаружи (SettingsDialog).
+
+import { Theme } from "../theme.slint";
+import { Button, ConfirmButton, Segment, TextField } from "../components/controls.slint";
+
+component Heading inherits Text {
+    color: Theme.ink;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+component Label inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-label;
+    font-weight: 500;
+}
+
+component Hint inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
+// Рамка подключения: логотип-буква, название, состояние.
+export component ConnCard inherits Rectangle {
+    in property <string> mark;
+    in property <color> mark-color;
+    in property <string> title;
+    in property <string> state;
+    in property <bool> ok;
+    border-radius: Theme.r-lg;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: Theme.r-xs + 2px;
+                background: root.mark-color;
+                Text {
+                    text: root.mark;
+                    color: #ffffff;
+                    font-size: 11px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: root.title;
+                color: Theme.ink;
+                font-size: 14px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: root.state;
+                color: root.ok ? Theme.success : Theme.ink-3;
+                font-size: Theme.t-label;
+                vertical-alignment: center;
+            }
+        }
+        @children
+    }
+}
+
+export component ScanSection inherits VerticalLayout {
+    in property <int> port-mode;
+    in property <bool> scanning;
+    in-out property <string> extra-ports;
+    callback set-port-mode(int);
+    callback set-extra-ports(string);
+    spacing: 14px;
+    alignment: start;
+    Heading { text: @tr("Скан"); }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Порты"); }
+        Rectangle {
+            border-radius: Theme.r-sm;
+            background: Theme.widget;
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 2px;
+                Segment {
+                    text: @tr("Тихо");
+                    active: root.port-mode == 0;
+                    enabled: !root.scanning;
+                    clicked => { root.set-port-mode(0); }
+                }
+                Segment {
+                    text: @tr("Быстро");
+                    active: root.port-mode == 1;
+                    enabled: !root.scanning;
+                    clicked => { root.set-port-mode(1); }
+                }
+                Segment {
+                    text: @tr("Без портов");
+                    active: root.port-mode == 2;
+                    enabled: !root.scanning;
+                    clicked => { root.set-port-mode(2); }
+                }
+                Segment {
+                    text: @tr("Без следов");
+                    active: root.port-mode == 3;
+                    enabled: !root.scanning;
+                    clicked => { root.set-port-mode(3); }
+                }
+            }
+        }
+        Hint {
+            text: root.port-mode == 0 ? @tr("По одному с паузой. Дольше, зато защита на устройствах не примет за атаку.")
+                : root.port-mode == 1 ? @tr("Все разом. Быстро, но Defender и антивирусы могут поднять тревогу.")
+                : root.port-mode == 2 ? @tr("Только адреса, MAC и имена. Для чужих сетей.")
+                : @tr("Не вызывает тревог у антивирусов и IDS, но медленнее и находит меньше: адреса по одному с паузой, без портов. Сеть /24 — около минуты.");
+        }
+    }
+    if root.port-mode < 2 : VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Свои порты к стандартным"); }
+        TextField {
+            text <=> root.extra-ports;
+            label: @tr("Свои порты");
+            placeholder: @tr("3000, 9000, Enter");
+            mono: true;
+            accepted(t) => { root.set-extra-ports(t); }
+        }
+    }
+    Hint {
+        text: @tr("Сеть сканируется только по кнопке «Сканировать». После скана, если заданы, читаются SNMP и подключения; сами по себе они не запускаются.");
+    }
+}
+
+export component AccessSection inherits VerticalLayout {
+    in property <bool> snmp-on;
+    in-out property <string> ssh-user;
+    callback set-snmp(string);
+    callback ssh-user-edited(string);
+    spacing: 14px;
+    alignment: start;
+    Heading { text: @tr("Доступы"); }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("SNMP community (v2c, только чтение)"); }
+        TextField {
+            label: @tr("SNMP community");
+            placeholder: root.snmp-on ? @tr("задано на время работы · Enter пустым — выключить") : @tr("например, public · Enter");
+            secret: true;
+            accepted(t) => {
+                root.set-snmp(t);
+                self.text = "";
+            }
+        }
+        Hint { text: @tr("Только на время работы, на диск не пишется. По нему коммутаторы отдают порты и VLAN."); }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Пользователь SSH по умолчанию"); }
+        TextField {
+            text <=> root.ssh-user;
+            label: @tr("Пользователь SSH");
+            mono: true;
+            accepted(t) => { root.ssh-user-edited(t); }
+        }
+        Hint { text: @tr("Пароль SSH программа не спрашивает и не хранит: вход ключом или в окне терминала."); }
+    }
+}
+
+export component ViewSection inherits VerticalLayout {
+    in property <string> language;
+    in property <string> map-style;
+    callback set-theme(int);
+    callback set-language(string);
+    callback set-map-style(string);
+    spacing: 14px;
+    alignment: start;
+    Heading { text: @tr("Вид"); }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Тема"); }
+        Rectangle {
+            border-radius: Theme.r-sm;
+            background: Theme.widget;
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 2px;
+                Segment { text: @tr("Как в системе"); active: Theme.mode == 0; clicked => { root.set-theme(0); } }
+                Segment { text: @tr("Светлая"); active: Theme.mode == 1; clicked => { root.set-theme(1); } }
+                Segment { text: @tr("Тёмная"); active: Theme.mode == 2; clicked => { root.set-theme(2); } }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Язык"); }
+        Rectangle {
+            border-radius: Theme.r-sm;
+            background: Theme.widget;
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 2px;
+                Segment { text: "Русский"; active: root.language != "en"; clicked => { root.set-language("ru"); } }
+                Segment { text: "English"; active: root.language == "en"; clicked => { root.set-language("en"); } }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Вид карты"); }
+        Rectangle {
+            border-radius: Theme.r-sm;
+            background: Theme.widget;
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 2px;
+                Segment { text: @tr("Дерево"); active: root.map-style == "tree"; clicked => { root.set-map-style("tree"); } }
+                Segment { text: @tr("Вбок"); active: root.map-style == "left-right"; clicked => { root.set-map-style("left-right"); } }
+                Segment { text: @tr("Группы"); active: root.map-style == "groups"; clicked => { root.set-map-style("groups"); } }
+                Segment { text: @tr("Солнце"); active: root.map-style == "sun"; clicked => { root.set-map-style("sun"); } }
+            }
+        }
+        Hint { text: @tr("То же, что переключатель на панели карты."); }
+    }
+}
+
+export component DataSection inherits VerticalLayout {
+    in property <bool> has-history;
+    callback forget-history();
+    spacing: 14px;
+    alignment: start;
+    Heading { text: @tr("Данные"); }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("История сканов"); }
+        Hint { text: @tr("По ней отмечаются новые и пропавшие устройства. Лежит рядом с настройками: только адреса, MAC и имена."); }
+        HorizontalLayout {
+            alignment: start;
+            // Стирает всё сразу и без возврата — второе нажатие в течение трёх секунд.
+            ConfirmButton {
+                text: @tr("Забыть историю");
+                confirm-text: @tr("Стереть всю историю? Нажмите ещё раз");
+                small: true;
+                enabled: root.has-history;
+                confirmed => { root.forget-history(); }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Свои названия, типы и разводка карты"); }
+        Hint { text: @tr("Запоминаются по MAC и переживают смену адреса. Лежат в ip-scanner.json рядом с программой. Пароли, community и токены туда не пишутся."); }
+    }
+}

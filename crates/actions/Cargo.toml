@@ -1,0 +1,11 @@
+[package]
+name = "scanner-actions"
+description = "Действия с устройством: SSH, веб, RDP, общие папки, Wake-on-LAN."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+scanner-core = { workspace = true }
+opener = "0.9"

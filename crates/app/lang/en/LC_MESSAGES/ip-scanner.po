@@ -1,0 +1,862 @@
+# Английский перевод интерфейса IP Scanner. Проверка: tools/check-i18n.py
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "Обзор сети"
+msgstr "Network overview"
+
+msgid "Устройства"
+msgstr "Devices"
+
+msgid "Карта"
+msgstr "Map"
+
+msgid "Имя, IP, MAC, производитель, порт"
+msgstr "Name, IP, MAC, vendor, port"
+
+
+msgid "Этот компьютер"
+msgstr "This computer"
+
+msgid "Маршрутизатор"
+msgstr "Router"
+
+msgid "Коммутатор"
+msgstr "Switch"
+
+msgid "Точка доступа"
+msgstr "Access point"
+
+msgid "Гипервизор"
+msgstr "Hypervisor"
+
+msgid "Сервер"
+msgstr "Server"
+
+msgid "Хранилище"
+msgstr "Storage"
+
+msgid "Компьютер"
+msgstr "Computer"
+
+msgid "Телефон"
+msgstr "Phone"
+
+msgid "Принтер"
+msgstr "Printer"
+
+msgid "Камера"
+msgstr "Camera"
+
+msgid "ТВ и медиа"
+msgstr "TV and media"
+
+msgid "Умный дом"
+msgstr "Smart home"
+
+msgid "Интернет"
+msgstr "Internet"
+
+msgid "Подсеть"
+msgstr "Subnet"
+
+msgid "Неизвестно"
+msgstr "Unknown"
+
+msgid "Имя в DNS"
+msgstr "DNS name"
+
+msgid "Имя NetBIOS"
+msgstr "NetBIOS name"
+
+msgid "Веб-страница"
+msgstr "Web page"
+
+msgid "Веб-сервер"
+msgstr "Web server"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "Виртуальная машина"
+msgstr "Virtual machine"
+
+msgid "Впервые замечен"
+msgstr "First seen"
+
+msgid "Последний раз в сети"
+msgstr "Last online"
+
+msgid "Тот же MAC у адресов"
+msgstr "Same MAC on"
+
+msgid "Открываю SSH к {}"
+msgstr "Opening SSH to {}"
+
+msgid "Открываю {}"
+msgstr "Opening {}"
+
+msgid "Запускаю RDP к {}"
+msgstr "Starting RDP to {}"
+
+msgid "Открываю общие папки {}"
+msgstr "Opening shared folders of {}"
+
+msgid "Пакет пробуждения отправлен на {}"
+msgstr "Wake-up packet sent to {}"
+
+msgid "Скопировано: {}"
+msgstr "Copied: {}"
+
+msgid "Таблица сохранена: {}"
+msgstr "Table saved: {}"
+
+msgid "Схема сохранена: {}"
+msgstr "Map saved: {}"
+
+msgid "Отметьте хотя бы одну сеть"
+msgstr "Select at least one network"
+
+msgid "Не получилось: {}"
+msgstr "Failed: {}"
+
+msgid "Пользователь SSH"
+msgstr "SSH user"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "этот компьютер"
+msgstr "this computer"
+
+msgid "шлюз"
+msgstr "gateway"
+
+msgid "DNS-сервер"
+msgstr "DNS server"
+
+msgid "не в сети"
+msgstr "offline"
+
+msgid "новое"
+msgstr "new"
+
+msgid "уточняю…"
+msgstr "probing…"
+
+msgid "случайный MAC"
+msgstr "random MAC"
+
+msgid "Подключиться"
+msgstr "Connect"
+
+msgid "Веб-интерфейс"
+msgstr "Web interface"
+
+msgid "RDP"
+msgstr "RDP"
+
+msgid "Папки"
+msgstr "Folders"
+
+msgid "Открытых портов для подключения не нашлось"
+msgstr "No open ports to connect to"
+
+msgid "Проверяю порты…"
+msgstr "Checking ports…"
+
+msgid "Копировать IP"
+msgstr "Copy IP"
+
+msgid "Разбудить"
+msgstr "Wake up"
+
+msgid "Название и тип"
+msgstr "Name and type"
+
+msgid "Своё название"
+msgstr "Custom name"
+
+msgid "Своё название, сохраняется само"
+msgstr "Custom name, saved automatically"
+
+msgid "Тип: как угадано"
+msgstr "Type: as detected"
+
+msgid "Подключён к"
+msgstr "Connected to"
+
+msgid "Скан видит только подсеть. Коммутатор или точку доступа укажите сами, без IP их можно добавить здесь же."
+msgstr "A scan only sees the subnet. Pick the switch or access point yourself; ones without an IP can be added right here."
+
+msgid "MAC"
+msgstr "MAC"
+
+msgid "неизвестен: устройство за маршрутизатором или не ответило на ARP"
+msgstr "unknown: the device is behind a router or did not answer ARP"
+
+msgid "Производитель"
+msgstr "Vendor"
+
+msgid "скрыт: устройство использует случайный MAC"
+msgstr "hidden: the device uses a random MAC"
+
+msgid "Сеть"
+msgstr "Network"
+
+msgid "Отклик"
+msgstr "Latency"
+
+msgid "{} мс · TTL {}"
+msgstr "{} ms · TTL {}"
+
+msgid "{} мс"
+msgstr "{} ms"
+
+msgid "Открытые порты"
+msgstr "Open ports"
+
+msgid "этот ПК"
+msgstr "this PC"
+
+msgid "Случайный MAC"
+msgstr "Random MAC"
+
+msgid "за маршрутизатором"
+msgstr "behind a router"
+
+msgid "Имя"
+msgstr "Name"
+
+msgid "IP-адрес"
+msgstr "IP address"
+
+msgid "Тип"
+msgstr "Type"
+
+msgid "Порты"
+msgstr "Ports"
+
+msgid "Ничего не нашлось"
+msgstr "Nothing found"
+
+msgid "Ищу устройства…"
+msgstr "Looking for devices…"
+
+msgid "Сеть ещё не сканировали"
+msgstr "The network has not been scanned yet"
+
+msgid "Поиск идёт по имени, IP, MAC, производителю и портам"
+msgstr "Search matches name, IP, MAC, vendor and ports"
+
+msgid "Первые устройства появятся через пару секунд"
+msgstr "The first devices will show up in a couple of seconds"
+
+msgid "Отметьте сети слева и запустите скан: найдём устройства, производителей и открытые порты"
+msgstr "Pick networks on the left and start a scan: devices, vendors and open ports will show up here"
+
+msgid "Сканировать"
+msgstr "Scan"
+
+msgid "виртуальная машина {}"
+msgstr "virtual machine {}"
+
+msgid "Ещё {}"
+msgstr "{} more"
+
+msgid "ВМ"
+msgstr "VM"
+
+msgid "Развернуть, скрыто {}"
+msgstr "Expand, {} hidden"
+
+msgid "Свернуть ветку"
+msgstr "Collapse branch"
+
+msgid "Карта появится после скана"
+msgstr "The map appears after a scan"
+
+msgid "Интернет → шлюз → подсеть → оборудование → устройства. Что к чему подключено, можно указать в карточке устройства"
+msgstr "Internet → gateway → subnet → network gear → devices. What is connected to what can be set in the device card"
+
+msgid "Мельче (Ctrl −)"
+msgstr "Zoom out (Ctrl −)"
+
+msgid "Крупнее (Ctrl +)"
+msgstr "Zoom in (Ctrl +)"
+
+msgid "Вписать в окно (Ctrl 0)"
+msgstr "Fit to window (Ctrl 0)"
+
+
+msgid "Убрать диапазон"
+msgstr "Remove range"
+
+msgid "За роутером: ping и порты, без MAC"
+msgstr "Behind a router: ping and ports, no MAC"
+
+msgid "{} · шлюза нет"
+msgstr "{} · no gateway"
+
+msgid "{} · шлюз {}"
+msgstr "{} · gateway {}"
+
+msgid "Большая сеть: проверим /20 вокруг адреса"
+msgstr "Large network: scanning the /20 around this address"
+
+msgid "Устройства и связи вокруг этого компьютера"
+msgstr "Devices and links around this computer"
+
+msgid "Сети компьютера"
+msgstr "This computer's networks"
+
+msgid "Подключённых сетей с IPv4 не найдено"
+msgstr "No connected IPv4 networks"
+
+msgid "Добавить диапазон"
+msgstr "Add range"
+
+msgid "+ диапазон: 10.10.0.0/24, Enter"
+msgstr "+ range: 10.10.0.0/24, Enter"
+
+msgid "Тихо"
+msgstr "Quiet"
+
+msgid "По одному с паузой"
+msgstr "One by one with a pause"
+
+msgid "Быстро"
+msgstr "Fast"
+
+msgid "Все разом"
+msgstr "All at once"
+
+msgid "Без портов"
+msgstr "No ports"
+
+msgid "Только адреса и имена"
+msgstr "Addresses and names only"
+
+msgid "По одному с паузой. Дольше, зато защита на устройствах не примет за атаку."
+msgstr "One by one with a pause. Slower, but endpoint protection won't mistake it for an attack."
+
+msgid "Все разом. Быстро, но Defender и антивирусы могут поднять тревогу."
+msgstr "All at once. Fast, but Defender and antivirus software may raise an alert."
+
+msgid "Только адреса, MAC и имена. Для чужих сетей."
+msgstr "Addresses, MACs and names only. For networks that aren't yours."
+
+msgid "Свои порты"
+msgstr "Custom ports"
+
+msgid "+ свои порты: 3000, 9000, Enter"
+msgstr "+ custom ports: 3000, 9000, Enter"
+
+msgid "Остановить"
+msgstr "Stop"
+
+msgid "Проверено {} из {} · найдено {}"
+msgstr "Checked {} of {} · found {}"
+
+msgid "Уточняю имена и порты · найдено {}"
+msgstr "Probing names and ports · found {}"
+
+msgid "Остановлено · найдено {}"
+msgstr "Stopped · found {}"
+
+msgid "Найдено {} за {} с"
+msgstr "Found {} in {} s"
+
+msgid "Новых {} · нет в сети {}"
+msgstr "{} new · {} offline"
+
+msgid "Новых с прошлого скана: {}"
+msgstr "New since last scan: {}"
+
+msgid "Нет в сети с прошлого скана: {}"
+msgstr "Offline since last scan: {}"
+
+msgid "Забыть историю"
+msgstr "Forget history"
+
+msgid "Тема как в системе"
+msgstr "System theme"
+
+msgid "Светлая тема"
+msgstr "Light theme"
+
+msgid "Тёмная тема"
+msgstr "Dark theme"
+
+msgid "Язык интерфейса"
+msgstr "Interface language"
+
+msgid "Порт коммутатора"
+msgstr "Switch port"
+
+msgid "SNMP: никто из оборудования не ответил — не та community или SNMP выключен"
+msgstr "SNMP: no device answered — wrong community or SNMP is off"
+
+msgid "SNMP: ответило устройств {}, связи по портам — на карте"
+msgstr "SNMP: {} devices answered, port links are on the map"
+
+msgid "Спрашиваю коммутаторы по SNMP…"
+msgstr "Asking switches over SNMP…"
+
+msgid "SNMP community"
+msgstr "SNMP community"
+
+msgid "SNMP включён · Enter пустым — выключить"
+msgstr "SNMP is on · empty Enter turns it off"
+
+msgid "+ SNMP: community, Enter"
+msgstr "+ SNMP: community, Enter"
+
+msgid "Порт"
+msgstr "Port"
+
+msgid "VLAN"
+msgstr "VLAN"
+
+msgid "Порты коммутатора"
+msgstr "Switch ports"
+
+msgid "T транк · ↑ к шлюзу"
+msgstr "T trunk · ↑ to gateway"
+
+msgid "PoE"
+msgstr "PoE"
+
+msgid "много MAC"
+msgstr "many MACs"
+
+msgid "Группировать по VLAN"
+msgstr "Group by VLAN"
+
+msgid "по VLAN"
+msgstr "by VLAN"
+
+msgid "Дерево"
+msgstr "Tree"
+
+msgid "Вбок"
+msgstr "Sideways"
+
+msgid "Группы"
+msgstr "Groups"
+
+msgid "Солнце"
+msgstr "Sun"
+
+msgid "Без следов"
+msgstr "Stealth"
+
+msgid "По одному адресу, без портов"
+msgstr "One address at a time, no ports"
+
+msgid "Не вызывает тревог у антивирусов и IDS, но медленнее и находит меньше: адреса по одному с паузой, без портов. Сеть /24 — около минуты."
+msgstr "Does not trigger antivirus or IDS alerts, but is slower and finds less: one address at a time with pauses, no ports. A /24 network takes about a minute."
+
+
+
+msgid "Файл для Zabbix: {} · импорт: Data collection → Hosts → Import, картинки не отмечать"
+msgstr "Zabbix file: {} · import via Data collection → Hosts → Import, leave Images unchecked"
+
+msgid "Спрашиваю Proxmox…"
+msgstr "Asking Proxmox…"
+
+msgid "Proxmox: имена у устройств: {}"
+msgstr "Proxmox: devices named: {}"
+
+msgid "Адрес Proxmox"
+msgstr "Proxmox address"
+
+msgid "+ Proxmox: https://узел:8006, Enter"
+msgstr "+ Proxmox: https://node:8006, Enter"
+
+msgid "Токен Proxmox"
+msgstr "Proxmox token"
+
+msgid "токен задан · Enter пустым — убрать"
+msgstr "token set · empty Enter to remove"
+
+msgid "+ токен Proxmox, Enter"
+msgstr "+ Proxmox token, Enter"
+
+msgid "Сертификат узла самоподписанный. Сверьте отпечаток SHA-256 в Proxmox (узел → System → Certificates): {}"
+msgstr "The node certificate is self-signed. Compare the SHA-256 fingerprint in Proxmox (node → System → Certificates): {}"
+
+msgid "Доверять этому сертификату"
+msgstr "Trust this certificate"
+
+msgid "Настройки"
+msgstr "Settings"
+
+msgid "Скан"
+msgstr "Scan"
+
+msgid "Свои порты к стандартным"
+msgstr "Extra ports on top of the standard ones"
+
+msgid "3000, 9000, Enter"
+msgstr "3000, 9000, Enter"
+
+msgid "Сеть сканируется только по кнопке «Сканировать». После скана, если заданы, читаются SNMP и подключения; сами по себе они не запускаются."
+msgstr "The network is scanned only when you press Scan. After a scan, SNMP and connections are read if configured; they never run on their own."
+
+msgid "Доступы"
+msgstr "Access"
+
+msgid "SNMP community (v2c, только чтение)"
+msgstr "SNMP community (v2c, read-only)"
+
+msgid "задано на время работы · Enter пустым — выключить"
+msgstr "set for this session · empty Enter to turn off"
+
+msgid "например, public · Enter"
+msgstr "for example, public · Enter"
+
+msgid "Только на время работы, на диск не пишется. По нему коммутаторы отдают порты и VLAN."
+msgstr "Kept for this session only, never written to disk. Switches use it to report ports and VLANs."
+
+msgid "Пользователь SSH по умолчанию"
+msgstr "Default SSH user"
+
+msgid "Пароль SSH программа не спрашивает и не хранит: вход ключом или в окне терминала."
+msgstr "The program never asks for or stores the SSH password: sign in with a key or in the terminal window."
+
+msgid "токен задан"
+msgstr "token set"
+
+msgid "не подключён"
+msgstr "not connected"
+
+msgid "Имена ВМ и контейнеров, их номера и узлы — по MAC из их конфигурации. Хватает роли PVEAuditor."
+msgstr "Names, IDs and nodes of VMs and containers, matched by the MACs in their configuration. The PVEAuditor role is enough."
+
+msgid "Адрес узла"
+msgstr "Node address"
+
+msgid "https://узел:8006, Enter"
+msgstr "https://node:8006, Enter"
+
+msgid "API-токен (Datacenter → Permissions → API Tokens)"
+msgstr "API token (Datacenter → Permissions → API Tokens)"
+
+msgid "пользователь@pve!имя=секрет, Enter"
+msgstr "user@pve!name=secret, Enter"
+
+msgid "Токен хранится только на время работы и уходит только по HTTPS. Читается после ручного скана."
+msgstr "The token is kept for this session only and is sent over HTTPS only. Proxmox is read after a manual scan."
+
+msgid "Вид"
+msgstr "Appearance"
+
+msgid "Тема"
+msgstr "Theme"
+
+msgid "Как в системе"
+msgstr "System"
+
+msgid "Светлая"
+msgstr "Light"
+
+msgid "Тёмная"
+msgstr "Dark"
+
+msgid "Язык"
+msgstr "Language"
+
+msgid "Вид карты"
+msgstr "Map layout"
+
+msgid "То же, что переключатель на панели карты."
+msgstr "Same as the switch on the map toolbar."
+
+msgid "Данные"
+msgstr "Data"
+
+msgid "История сканов"
+msgstr "Scan history"
+
+msgid "По ней отмечаются новые и пропавшие устройства. Лежит рядом с настройками: только адреса, MAC и имена."
+msgstr "Used to mark new and missing devices. Stored next to the settings: only addresses, MACs and names."
+
+msgid "Свои названия, типы и разводка карты"
+msgstr "Your names, types and map wiring"
+
+msgid "Запоминаются по MAC и переживают смену адреса. Лежат в ip-scanner.json рядом с программой. Пароли, community и токены туда не пишутся."
+msgstr "Remembered by MAC, so they survive address changes. Stored in ip-scanner.json next to the program. Passwords, communities and tokens are never written there."
+
+msgid "Подключения"
+msgstr "Connections"
+
+msgid "Настройки лежат в ip-scanner.json рядом с программой. Пароли, community и токены в файл не пишутся."
+msgstr "Settings are stored in ip-scanner.json next to the program. Passwords, communities and tokens are never written to the file."
+
+msgid "Спрашиваю Portainer…"
+msgstr "Asking Portainer…"
+
+msgid "Portainer: контейнеров {}, сети Docker — на карте под своими хостами"
+msgstr "Portainer: {} containers, Docker networks are on the map under their hosts"
+
+msgid "ключ задан"
+msgstr "key set"
+
+msgid "Сети и контейнеры Docker внутри LXC и ВМ. Снаружи их не видно: Docker прячет их за NAT, а Portainer знает их точно."
+msgstr "Docker networks and containers inside LXCs and VMs. They are invisible from outside: Docker hides them behind NAT, but Portainer knows them exactly."
+
+msgid "Адрес"
+msgstr "Address"
+
+msgid "Адрес Portainer"
+msgstr "Portainer address"
+
+msgid "https://адрес:9443, Enter"
+msgstr "https://address:9443, Enter"
+
+msgid "Ключ API (Portainer → My account → Access tokens)"
+msgstr "API key (Portainer → My account → Access tokens)"
+
+msgid "Ключ Portainer"
+msgstr "Portainer key"
+
+msgid "ключ задан · Enter пустым — убрать"
+msgstr "key set · empty Enter to remove"
+
+msgid "ptr_…, Enter"
+msgstr "ptr_…, Enter"
+
+msgid "Сертификат Portainer самоподписанный. Сверьте отпечаток SHA-256: {}"
+msgstr "The Portainer certificate is self-signed. Compare the SHA-256 fingerprint: {}"
+
+msgid "Сканер только читает: окружения, сети, контейнеры и их порты. Ключ — на время работы, только по HTTPS. В Portainer CE у ключа права его пользователя."
+msgstr "The scanner only reads environments, networks, containers and their ports. The key is kept for this session only and sent over HTTPS only. In Portainer CE a key has its user's rights."
+
+
+msgid "Спрашиваю Zabbix…"
+msgstr "Asking Zabbix…"
+
+msgid "Отправляю в Zabbix…"
+msgstr "Sending to Zabbix…"
+
+msgid "Zabbix: узлы и карта отправлены, дашборд «Сеть — ip-scanner» обновлён"
+msgstr "Zabbix: hosts and map sent, dashboard «Сеть — ip-scanner» updated"
+
+msgid "Отправка узлов и карты прямо в Zabbix, без файла. Перед отправкой — предпросмотр: что добавится, что обновится, что не тронем."
+msgstr "Sends hosts and the map straight to Zabbix, no file needed. Before sending you see a preview: what is added, what is updated, what is left alone."
+
+msgid "Адрес Zabbix"
+msgstr "Zabbix address"
+
+msgid "https://zabbix или http://10.0.0.5/zabbix, Enter"
+msgstr "https://zabbix or http://10.0.0.5/zabbix, Enter"
+
+msgid "Токен API (Users → API tokens)"
+msgstr "API token (Users → API tokens)"
+
+msgid "Токен Zabbix"
+msgstr "Zabbix token"
+
+msgid "токен, Enter"
+msgstr "token, Enter"
+
+msgid "Адрес по HTTP: токен пойдёт открытым текстом. Можно только в своей сети; лучше HTTPS."
+msgstr "HTTP address: the token travels in plain text. Allowed on your own network only; HTTPS is better."
+
+msgid "Сертификат Zabbix самоподписанный. Сверьте отпечаток SHA-256: {}"
+msgstr "The Zabbix certificate is self-signed. Compare the SHA-256 fingerprint: {}"
+
+msgid "Узлы, которые вы завели в Zabbix сами, сканер не меняет: на карте они остаются под своими именами. Токен — только на время работы."
+msgstr "Hosts you created in Zabbix yourself are never changed: on the map they keep their own names. The token is kept for this session only."
+
+msgid "Отправить в Zabbix {}"
+msgstr "Send to Zabbix {}"
+
+msgid "добавлю"
+msgstr "to add"
+
+msgid "обновлю свои"
+msgstr "to update (ours)"
+
+msgid "не трону"
+msgstr "left alone"
+
+msgid "Уже есть в Zabbix, заведены не сканером: {}. На карте — под своими именами."
+msgstr "Already in Zabbix, not created by the scanner: {}. They keep their own names on the map."
+
+msgid "Шаблонов нет в этом Zabbix, узлы будут без них: {}"
+msgstr "These templates are missing in this Zabbix, hosts go without them: {}"
+
+msgid "Токен уйдёт по HTTP открытым текстом."
+msgstr "The token goes over HTTP in plain text."
+
+msgid "Будут группы «Сканер/…», узлы с тегом source: ip-scanner, карта «Сеть — ip-scanner» и дашборд с ней."
+msgstr "You get groups «Сканер/…», hosts tagged source: ip-scanner, the map «Сеть — ip-scanner» and a dashboard with it."
+
+msgid "Отмена"
+msgstr "Cancel"
+
+msgid "Отправить"
+msgstr "Send"
+
+msgid "Формат"
+msgstr "Format"
+
+msgid "Пример"
+msgstr "Example"
+
+msgid "Где взять"
+msgstr "Where to get"
+
+msgid "подключён"
+msgstr "connected"
+
+msgid "https://адрес:8006"
+msgstr "https://address:8006"
+
+msgid "https://адрес:9443"
+msgstr "https://address:9443"
+
+msgid "Даёт имена ВМ и контейнеров, их номера и узел. Читается после ручного скана, только чтение."
+msgstr "Gives names of VMs and containers, their IDs and node. Read after a manual scan, read-only."
+
+msgid "Порт можно не писать, если Proxmox открыт через прокси на 443."
+msgstr "The port can be omitted if Proxmox sits behind a proxy on 443."
+
+msgid "API-токен"
+msgstr "API token"
+
+msgid "пользователь@realm!имя_токена=секрет"
+msgstr "user@realm!token_name=secret"
+
+msgid "Можно вставить целиком, как выдал Proxmox, вместе с PVEAPIToken= в начале."
+msgstr "You can paste it exactly as Proxmox shows it, including PVEAPIToken= at the start."
+
+msgid "Datacenter → Permissions → API Tokens → Add. Секрет показывается один раз. Токену нужна роль PVEAuditor на «/» (Permissions → Add → API Token Permission)."
+msgstr "Datacenter → Permissions → API Tokens → Add. The secret is shown only once. The token needs the PVEAuditor role on «/» (Permissions → Add → API Token Permission)."
+
+msgid "Сети и контейнеры Docker внутри LXC и ВМ: снаружи их не видно, Docker прячет их за NAT. Только чтение."
+msgstr "Docker networks and containers inside LXCs and VMs: invisible from outside, Docker hides them behind NAT. Read-only."
+
+msgid "Тот же адрес, что открываете в браузере."
+msgstr "The same address you open in a browser."
+
+msgid "Ключ API"
+msgstr "API key"
+
+msgid "Одна строка без пробелов."
+msgstr "One line, no spaces."
+
+msgid "Portainer → имя пользователя справа вверху → My account → Access tokens → Add access token. Ключ показывается один раз; у ключа права вашего пользователя."
+msgstr "Portainer → user name at the top right → My account → Access tokens → Add access token. The key is shown only once and has your user's rights."
+
+msgid "Узлы и карта прямо в Zabbix, без файла: «Экспорт → Отправить через API…». Перед отправкой — предпросмотр. Узлы, которые вы завели сами, не меняются."
+msgstr "Hosts and the map straight into Zabbix, no file: «Export → Send via API…». You see a preview before sending. Hosts you created yourself are never changed."
+
+msgid "Адрес веб-интерфейса"
+msgstr "Web interface address"
+
+msgid "https://адрес или http://адрес/путь"
+msgstr "https://address or http://address/path"
+
+msgid "Адрес, по которому открывается вход в Zabbix. Можно вставить ссылку из браузера целиком — лишнее отрежется."
+msgstr "The address where the Zabbix login page opens. You can paste a whole browser link — the extra part is cut off."
+
+msgid "Токен API"
+msgstr "API token"
+
+msgid "64 символа: 0–9 и a–f"
+msgstr "64 characters: 0–9 and a–f"
+
+msgid "Users → API tokens → Create API token (Zabbix 6.0 и новее). Токен показывается один раз. Пользователю нужны права на запись в группы узлов, проще всего — роль Admin."
+msgstr "Users → API tokens → Create API token (Zabbix 6.0 and newer). The token is shown only once. The user needs write access to host groups; the Admin role is simplest."
+
+msgid "Впишите значение и нажмите Enter. Адреса запоминаются, токены и ключи действуют, пока программа открыта."
+msgstr "Type a value and press Enter. Addresses are remembered; tokens and keys last while the program is open."
+
+msgid "Экспорт"
+msgstr "Export"
+
+msgid "Таблица и схема"
+msgstr "Table and diagram"
+
+msgid "Таблица в CSV"
+msgstr "Table as CSV"
+
+msgid "Схема: SVG и PNG"
+msgstr "Diagram: SVG and PNG"
+
+msgid "Отправить через API…"
+msgstr "Send via API…"
+
+msgid "Файл импорта для версии"
+msgstr "Import file for version"
+
+msgid "Скрыть"
+msgstr "Hide"
+
+msgid "Показать"
+msgstr "Show"
+
+msgid "Нажмите ещё раз, чтобы удалить узел"
+msgstr "Press again to remove the node"
+
+msgid "Удалить узел"
+msgstr "Remove node"
+
+msgid "Стереть всю историю? Нажмите ещё раз"
+msgstr "Erase all history? Press again"
+
+msgid "данные ещё собираются"
+msgstr "still collecting data"
+
+msgid "Обновления"
+msgstr "Updates"
+
+msgid "Установлена"
+msgstr "Installed"
+
+msgid "Доступна v{}"
+msgstr "Available: v{}"
+
+msgid "Скачиваю и проверяю…"
+msgstr "Downloading and verifying…"
+
+msgid "Обновить и перезапустить"
+msgstr "Update and restart"
+
+msgid "Страница выпуска"
+msgstr "Release page"
+
+msgid "Для этой системы готовой сборки окна в выпуске нет — загляните на страницу выпуска."
+msgstr "The release has no ready-made window build for this system — see the release page."
+
+msgid "Только что проверили: это последняя версия."
+msgstr "Just checked: this is the latest version."
+
+msgid "Последняя проверка меньше часа назад."
+msgstr "Last checked less than an hour ago."
+
+msgid "Последняя проверка {} ч назад."
+msgstr "Last checked {} h ago."
+
+msgid "Не получилось проверить: {}"
+msgstr "Could not check: {}"
+
+msgid "Проверяю…"
+msgstr "Checking…"
+
+msgid "Проверить сейчас"
+msgstr "Check now"
+
+msgid "Проверять при запуске"
+msgstr "Check at startup"
+
+msgid "Не чаще раза в сутки. Ставится новая версия только по кнопке."
+msgstr "At most once a day. A new version is installed only when you press the button."
+
+msgid "Проверка — один запрос к GitHub, где лежат выпуски. Про сеть и устройства туда ничего не уходит. Скачанный файл сверяется с подписью проекта, чужой не встанет."
+msgstr "A check is a single request to GitHub, where the releases live. Nothing about your network or devices is sent. The downloaded file is verified against the project signature, so a foreign file will not be installed."

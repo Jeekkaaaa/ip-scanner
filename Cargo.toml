@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/probes", "crates/actions", "crates/app", "crates/term"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "UNLICENSED"
+rust-version = "1.89"
+
+[workspace.dependencies]
+scanner-core = { path = "crates/core" }
+scanner-probes = { path = "crates/probes" }
+scanner-actions = { path = "crates/actions" }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Полная отладочная информация раздувала target/debug до 10+ ГБ (в основном Slint).
+# Номера строк в паниках и тестах остаются.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Отрисовка PNG схемы без оптимизации идёт секундами — даже в отладочной сборке собираем её быстрой.
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.resvg]
+opt-level = 3
+[profile.dev.package.usvg]
+opt-level = 3

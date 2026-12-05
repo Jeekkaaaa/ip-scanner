@@ -1,0 +1,35 @@
+[package]
+name = "ip-scanner"
+description = "Обзор сети: устройства, производители, порты и карта связей."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "ip-scanner"
+path = "src/main.rs"
+
+[dependencies]
+scanner-core = { workspace = true }
+scanner-probes = { workspace = true }
+scanner-actions = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+slint = { version = "1.19", default-features = false, features = [
+  "std",
+  "compat-1-2",
+  "backend-winit",
+  "renderer-femtovg",
+  "renderer-software",
+  "accessibility",
+] }
+directories = "6"
+sys-locale = "0.3"
+resvg = { version = "0.49", default-features = false, features = ["text"] }
+arboard = { version = "3", default-features = false }
+
+[build-dependencies]
+slint-build = "1.19"

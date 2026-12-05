@@ -1,0 +1,221 @@
+// Окно настроек поверх программы: разделы слева, содержимое справа.
+// Всё, что не нужно при каждом скане, живёт здесь, а не в боковой колонке.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icon, IconButton, KeyFocus } from "../components/controls.slint";
+import { ScanSection, AccessSection, ViewSection, DataSection } from "settings-sections.slint";
+import { ProxmoxCard, PortainerCard, ZabbixCard } from "connections.slint";
+import { UpdatesSection } from "updates.slint";
+
+component NavItem inherits Rectangle {
+    border-width: kf.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> active;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.r-sm;
+    background: active ? Theme.primary-subtle : ta.has-hover ? Theme.hover : transparent;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { clicked(); }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    kf := KeyFocus { activate => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; tint: root.active ? Theme.ink : Theme.ink-2; size: 16px; }
+        }
+        Text {
+            text: root.text;
+            color: root.active ? Theme.ink : Theme.ink-2;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component SettingsDialog inherits Rectangle {
+    // 0 скан, 1 доступы, 2 подключения, 3 вид, 4 данные, 5 обновления.
+    in-out property <int> section: 0;
+    in property <bool> scanning;
+    in property <int> port-mode;
+    in-out property <string> extra-ports;
+    in property <bool> snmp-on;
+    in-out property <string> ssh-user;
+    in-out property <string> pve-url;
+    in property <bool> pve-on;
+    in property <string> pve-fp;
+    in-out property <string> pt-url;
+    in property <bool> pt-on;
+    in property <string> pt-fp;
+    in property <string> language;
+    in property <string> map-style;
+    in property <bool> has-history;
+    callback close();
+    callback set-port-mode(int);
+    callback set-extra-ports(string);
+    callback set-snmp(string);
+    callback ssh-user-edited(string);
+    callback set-pve-url(string);
+    callback set-pve-token(string);
+    callback trust-pve();
+    callback set-pt-url(string);
+    callback set-pt-key(string);
+    callback trust-pt();
+    callback set-theme(int);
+    callback set-language(string);
+    callback set-map-style(string);
+    callback forget-history();
+
+    background: #00000080;
+    // Esc закрывает окно, где бы ни был фокус внутри: необработанные клавиши всплывают сюда.
+    // При открытии фокус ставится в окно, дальше Tab ходит по его элементам.
+    esc := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+    // Щелчок мимо окна закрывает его.
+    TouchArea { clicked => { root.close(); } }
+
+    win := Rectangle {
+        width: min(880px, root.width - 48px);
+        height: min(600px, root.height - 48px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: Theme.r-xl;
+        background: Theme.page;
+        border-width: 1px;
+        border-color: Theme.border-hover;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 16px;
+        drop-shadow-color: #00000080;
+        clip: true;
+        // Щелчки внутри окна не закрывают его.
+        TouchArea { }
+        VerticalLayout {
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 18px;
+                spacing: 8px;
+                Text {
+                    text: @tr("Настройки");
+                    color: Theme.ink;
+                    font-size: 14px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    icon: @image-url("../icons/x.svg");
+                    tooltip: @tr("Закрыть");
+                    clicked => { root.close(); }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.border; }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: 200px;
+                    padding: 10px;
+                    spacing: 2px;
+                    alignment: start;
+                    NavItem { text: @tr("Скан"); icon: @image-url("../icons/radar.svg"); active: root.section == 0; clicked => { root.section = 0; } }
+                    NavItem { text: @tr("Доступы"); icon: @image-url("../icons/lock.svg"); active: root.section == 1; clicked => { root.section = 1; } }
+                    NavItem { text: @tr("Подключения"); icon: @image-url("../icons/plug.svg"); active: root.section == 2; clicked => { root.section = 2; } }
+                    NavItem { text: @tr("Вид"); icon: @image-url("../icons/monitor.svg"); active: root.section == 3; clicked => { root.section = 3; } }
+                    NavItem { text: @tr("Данные"); icon: @image-url("../icons/hard-drive.svg"); active: root.section == 4; clicked => { root.section = 4; } }
+                    NavItem { text: @tr("Обновления"); icon: @image-url("../icons/refresh-cw.svg"); active: root.section == 5; clicked => { root.section = 5; } }
+                }
+                Rectangle { width: 1px; background: Theme.border; }
+                ScrollView {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 20px;
+                        padding-right: 24px;
+                        alignment: start;
+                        if root.section == 0 : ScanSection {
+                            port-mode: root.port-mode;
+                            scanning: root.scanning;
+                            extra-ports <=> root.extra-ports;
+                            set-port-mode(m) => { root.set-port-mode(m); }
+                            set-extra-ports(t) => { root.set-extra-ports(t); }
+                        }
+                        if root.section == 1 : AccessSection {
+                            snmp-on: root.snmp-on;
+                            ssh-user <=> root.ssh-user;
+                            set-snmp(t) => { root.set-snmp(t); }
+                            ssh-user-edited(u) => { root.ssh-user-edited(u); }
+                        }
+                        if root.section == 2 : VerticalLayout {
+                            spacing: 14px;
+                            Text {
+                                text: @tr("Подключения");
+                                color: Theme.ink;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: @tr("Впишите значение и нажмите Enter. Адреса запоминаются, токены и ключи действуют, пока программа открыта.");
+                                color: Theme.ink-2;
+                                font-size: Theme.t-caption;
+                                wrap: word-wrap;
+                            }
+                            ProxmoxCard {
+                                pve-url <=> root.pve-url;
+                                pve-on: root.pve-on;
+                                pve-fp: root.pve-fp;
+                                set-pve-url(t) => { root.set-pve-url(t); }
+                                set-pve-token(t) => { root.set-pve-token(t); }
+                                trust-pve => { root.trust-pve(); }
+                            }
+                            PortainerCard {
+                                pt-url <=> root.pt-url;
+                                pt-on: root.pt-on;
+                                pt-fp: root.pt-fp;
+                                set-pt-url(t) => { root.set-pt-url(t); }
+                                set-pt-key(t) => { root.set-pt-key(t); }
+                                trust-pt => { root.trust-pt(); }
+                            }
+                            ZabbixCard { }
+                        }
+                        if root.section == 3 : ViewSection {
+                            language: root.language;
+                            map-style: root.map-style;
+                            set-theme(m) => { root.set-theme(m); }
+                            set-language(l) => { root.set-language(l); }
+                            set-map-style(s) => { root.set-map-style(s); }
+                        }
+                        if root.section == 4 : DataSection {
+                            has-history: root.has-history;
+                            forget-history => { root.forget-history(); }
+                        }
+                        if root.section == 5 : UpdatesSection { }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.border; }
+            HorizontalLayout {
+                padding: 10px;
+                padding-left: 18px;
+                Text {
+                    text: @tr("Настройки лежат в ip-scanner.json рядом с программой. Пароли, community и токены в файл не пишутся.");
+                    color: Theme.ink-3;
+                    font-size: Theme.t-caption;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+    }
+}

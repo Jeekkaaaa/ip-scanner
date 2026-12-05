@@ -1,0 +1,168 @@
+//! Состояние окна без привязки к Slint: устройства, фильтр, сортировка, выбор.
+
+use std::collections::{HashMap, HashSet};
+use std::net::Ipv4Addr;
+
+use scanner_core::notes::Notes;
+use scanner_core::query::{self, SortKey};
+use scanner_core::{CancelToken, Host, NetworkInfo};
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Summary {
+    pub found: usize,
+    pub elapsed_ms: u64,
+    pub cancelled: bool,
+    /// По истории: появились впервые и были, но не ответили.
+    pub new: usize,
+    pub gone: usize,
+}
+
+pub struct State {
+    pub nets: Vec<NetworkInfo>,
+    pub disabled: HashSet<String>,
+    pub hosts: HashMap<Ipv4Addr, Host>,
+    /// Окружения Portainer после последнего опроса.
+    pub docker: Vec<scanner_core::docker::Env>,
+    /// Видимые устройства в порядке таблицы.
+    pub view: Vec<Ipv4Addr>,
+    pub index: HashMap<Ipv4Addr, usize>,
+    pub filter: String,
+    pub sort: SortKey,
+    pub asc: bool,
+    pub selected: Option<Ipv4Addr>,
+    pub scanning: bool,
+    pub scanned: usize,
+    pub total: usize,
+    pub cancel: Option<CancelToken>,
+    pub last: Option<Summary>,
+    /// Свои названия и типы: накладываются на каждое пришедшее устройство.
+    pub notes: Notes,
+}
+
+/// Что изменилось после пачки событий.
+#[derive(Default)]
+pub struct Changes {
+    pub inserted: bool,
+    pub updated: Vec<Ipv4Addr>,
+}
+
+impl State {
+    pub fn new(nets: Vec<NetworkInfo>, disabled: HashSet<String>) -> Self {
+        Self {
+            nets,
+            disabled,
+            hosts: HashMap::new(),
+            docker: vec![],
+            view: vec![],
+            index: HashMap::new(),
+            filter: String::new(),
+            sort: SortKey::Ip,
+            asc: true,
+            selected: None,
+            scanning: false,
+            scanned: 0,
+            total: 0,
+            cancel: None,
+            last: None,
+            notes: Notes::default(),
+        }
+    }
+
+    pub fn enabled_nets(&self) -> Vec<NetworkInfo> {
+        self.nets
+            .iter()
+            .filter(|n| !self.disabled.contains(&n.id))
+            .cloned()
+            .collect()
+    }
+
+    pub fn upsert(&mut self, mut host: Host, changes: &mut Changes) {
+        self.notes.apply(&mut host);
+        let ip = host.ip;
+        if self.hosts.insert(ip, host).is_none() {
+            changes.inserted = true;
+        } else {
+            changes.updated.push(ip);
+        }
+    }
+
+    /// После правки заметок: заново наложить на всё найденное.
+    pub fn reapply_notes(&mut self) {
+        for h in self.hosts.values_mut() {
+            self.notes.apply(h);
+        }
+        self.rebuild_view();
+    }
+
+    pub fn rebuild_view(&mut self) {
+        self.view = query::view(self.hosts.values(), &self.filter, self.sort, self.asc);
+        self.index = self
+            .view
+            .iter()
+            .enumerate()
+            .map(|(i, ip)| (*ip, i))
+            .collect();
+    }
+
+    pub fn selected_host(&self) -> Option<&Host> {
+        self.selected.and_then(|ip| self.hosts.get(&ip))
+    }
+
+    pub fn found_in(&self, net_id: &str) -> usize {
+        self.hosts
+            .values()
+            .filter(|h| h.network_id == net_id)
+            .count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scanner_core::DeviceKind;
+
+    fn host(last: u8, name: Option<&str>) -> Host {
+        let mut h = Host::new(Ipv4Addr::new(10, 0, 0, last), "n");
+        h.hostname = name.map(str::to_owned);
+        h
+    }
+
+    #[test]
+    fn sorts_names_with_empty_last() {
+        let mut s = State::new(vec![], HashSet::new());
+        let mut c = Changes::default();
+        s.upsert(host(3, None), &mut c);
+        s.upsert(host(2, Some("beta")), &mut c);
+        s.upsert(host(1, Some("Alpha")), &mut c);
+        s.sort = SortKey::Name;
+        s.rebuild_view();
+        assert_eq!(
+            s.view.iter().map(|ip| ip.octets()[3]).collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
+        s.asc = false;
+        s.rebuild_view();
+        assert_eq!(
+            s.view.iter().map(|ip| ip.octets()[3]).collect::<Vec<_>>(),
+            vec![2, 1, 3]
+        );
+    }
+
+    #[test]
+    fn filters_by_russian_kind_and_port() {
+        let mut s = State::new(vec![], HashSet::new());
+        let mut c = Changes::default();
+        let mut printer = host(5, None);
+        printer.kind = DeviceKind::Printer;
+        printer.ports = vec![9100];
+        s.upsert(printer, &mut c);
+        s.upsert(host(6, Some("nas")), &mut c);
+        s.filter = "Принтер".into();
+        s.rebuild_view();
+        assert_eq!(s.view.len(), 1);
+        s.filter = "9100".into();
+        s.rebuild_view();
+        assert_eq!(s.view.len(), 1);
+        assert!(c.inserted);
+    }
+}

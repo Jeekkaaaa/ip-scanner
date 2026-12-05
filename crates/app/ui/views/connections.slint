@@ -1,0 +1,222 @@
+// Раздел «Подключения»: Proxmox, Portainer, Zabbix. У каждого поля — что писать,
+// в каком виде и где это взять, чтобы не гадать по подсказке в пустом поле.
+
+import { Theme } from "../theme.slint";
+import { Button, TextField } from "../components/controls.slint";
+import { ConnCard } from "settings-sections.slint";
+import { Zbx } from "zabbix.slint";
+
+component Hint inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
+// Строка «Формат: …» / «Пример: …»: значение моноширинным, его можно сверить по буквам.
+component Spec inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> value;
+    spacing: 8px;
+    Text {
+        text: root.key;
+        width: 64px;
+        color: Theme.ink-3;
+        font-size: Theme.t-caption;
+    }
+    Text {
+        text: root.value;
+        color: Theme.ink-2;
+        font-size: Theme.t-caption;
+        font-family: Theme.mono;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+// Поле: название, ввод, формат, пример и где взять.
+component Field inherits VerticalLayout {
+    in property <string> title;
+    in property <string> format;
+    in property <string> example;
+    in property <string> where;
+    // Пояснение к формату — обычным шрифтом, не в строке формата.
+    in property <string> note;
+    spacing: 5px;
+    Text {
+        text: root.title;
+        color: Theme.ink;
+        font-size: Theme.t-label;
+        font-weight: 600;
+    }
+    @children
+    Spec { key: @tr("Формат"); value: root.format; }
+    Spec { key: @tr("Пример"); value: root.example; }
+    if root.note != "" : HorizontalLayout {
+        spacing: 8px;
+        Rectangle { width: 64px; }
+        Hint { text: root.note; horizontal-stretch: 1; }
+    }
+    if root.where != "" : HorizontalLayout {
+        spacing: 8px;
+        Text { text: @tr("Где взять"); width: 64px; color: Theme.ink-3; font-size: Theme.t-caption; }
+        Hint { text: root.where; horizontal-stretch: 1; }
+    }
+}
+
+// Самоподписанный сертификат: отпечаток и кнопка «Доверять».
+component Pin inherits VerticalLayout {
+    in property <string> text;
+    callback trust();
+    spacing: 6px;
+    Text { text: root.text; color: Theme.warning; font-size: Theme.t-caption; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: @tr("Доверять этому сертификату"); small: true; clicked => { root.trust(); } }
+    }
+}
+
+export component ProxmoxCard inherits ConnCard {
+    in-out property <string> pve-url;
+    in property <bool> pve-on;
+    in property <string> pve-fp;
+    callback set-pve-url(string);
+    callback set-pve-token(string);
+    callback trust-pve();
+    mark: "PX";
+    mark-color: #e57000;
+    title: "Proxmox VE";
+    state: root.pve-on && root.pve-url != "" ? @tr("подключён") : @tr("не подключён");
+    ok: root.pve-on && root.pve-url != "";
+    Hint { text: @tr("Даёт имена ВМ и контейнеров, их номера и узел. Читается после ручного скана, только чтение."); }
+    Field {
+        title: @tr("Адрес узла");
+        format: @tr("https://адрес:8006");
+        note: @tr("Порт можно не писать, если Proxmox открыт через прокси на 443.");
+        example: "https://192.168.1.20:8006";
+        TextField {
+            text <=> root.pve-url;
+            label: @tr("Адрес Proxmox");
+            placeholder: "https://192.168.1.20:8006";
+            mono: true;
+            accepted(t) => { root.set-pve-url(t); }
+        }
+    }
+    Field {
+        title: @tr("API-токен");
+        format: @tr("пользователь@realm!имя_токена=секрет");
+        note: @tr("Можно вставить целиком, как выдал Proxmox, вместе с PVEAPIToken= в начале.");
+        example: "monitor@pve!scanner=4f1c2b7e-0d9a-4c3e-9b1f-2a6d8e5c7f10";
+        where: @tr("Datacenter → Permissions → API Tokens → Add. Секрет показывается один раз. Токену нужна роль PVEAuditor на «/» (Permissions → Add → API Token Permission).");
+        TextField {
+            label: @tr("Токен Proxmox");
+            placeholder: root.pve-on ? @tr("токен задан · Enter пустым — убрать") : "monitor@pve!scanner=…";
+            secret: true;
+            mono: true;
+            accepted(t) => {
+                root.set-pve-token(t);
+                self.text = "";
+            }
+        }
+    }
+    if root.pve-fp != "" : Pin {
+        text: @tr("Сертификат узла самоподписанный. Сверьте отпечаток SHA-256 в Proxmox (узел → System → Certificates): {}", root.pve-fp);
+        trust => { root.trust-pve(); }
+    }
+}
+
+export component PortainerCard inherits ConnCard {
+    in-out property <string> pt-url;
+    in property <bool> pt-on;
+    in property <string> pt-fp;
+    callback set-pt-url(string);
+    callback set-pt-key(string);
+    callback trust-pt();
+    mark: "P";
+    mark-color: #13bef9;
+    title: "Portainer";
+    state: root.pt-on && root.pt-url != "" ? @tr("подключён") : @tr("не подключён");
+    ok: root.pt-on && root.pt-url != "";
+    Hint { text: @tr("Сети и контейнеры Docker внутри LXC и ВМ: снаружи их не видно, Docker прячет их за NAT. Только чтение."); }
+    Field {
+        title: @tr("Адрес");
+        format: @tr("https://адрес:9443");
+        note: @tr("Тот же адрес, что открываете в браузере.");
+        example: "https://192.168.1.30:9443";
+        TextField {
+            text <=> root.pt-url;
+            label: @tr("Адрес Portainer");
+            placeholder: "https://192.168.1.30:9443";
+            mono: true;
+            accepted(t) => { root.set-pt-url(t); }
+        }
+    }
+    Field {
+        title: @tr("Ключ API");
+        format: "ptr_…";
+        note: @tr("Одна строка без пробелов.");
+        example: "ptr_q8VbZ2mN4kX7cR1sT9wY3eU6iO0pA5dF";
+        where: @tr("Portainer → имя пользователя справа вверху → My account → Access tokens → Add access token. Ключ показывается один раз; у ключа права вашего пользователя.");
+        TextField {
+            label: @tr("Ключ Portainer");
+            placeholder: root.pt-on ? @tr("ключ задан · Enter пустым — убрать") : "ptr_…";
+            secret: true;
+            mono: true;
+            accepted(t) => {
+                root.set-pt-key(t);
+                self.text = "";
+            }
+        }
+    }
+    if root.pt-fp != "" : Pin {
+        text: @tr("Сертификат Portainer самоподписанный. Сверьте отпечаток SHA-256: {}", root.pt-fp);
+        trust => { root.trust-pt(); }
+    }
+}
+
+export component ZabbixCard inherits ConnCard {
+    mark: "Z";
+    mark-color: #d40000;
+    title: "Zabbix";
+    state: Zbx.on && Zbx.url != "" ? @tr("подключён") : @tr("не подключён");
+    ok: Zbx.on && Zbx.url != "";
+    Hint { text: @tr("Узлы и карта прямо в Zabbix, без файла: «Экспорт → Отправить через API…». Перед отправкой — предпросмотр. Узлы, которые вы завели сами, не меняются."); }
+    Field {
+        title: @tr("Адрес веб-интерфейса");
+        format: @tr("https://адрес или http://адрес/путь");
+        note: @tr("Адрес, по которому открывается вход в Zabbix. Можно вставить ссылку из браузера целиком — лишнее отрежется.");
+        example: "http://10.0.0.112/zabbix";
+        TextField {
+            text <=> Zbx.url;
+            label: @tr("Адрес Zabbix");
+            placeholder: "http://10.0.0.112/zabbix";
+            mono: true;
+            accepted(t) => { Zbx.set-url(t); }
+        }
+    }
+    if Zbx.plain : Text {
+        text: @tr("Адрес по HTTP: токен пойдёт открытым текстом. Можно только в своей сети; лучше HTTPS.");
+        color: Theme.warning;
+        font-size: Theme.t-caption;
+        wrap: word-wrap;
+    }
+    Field {
+        title: @tr("Токен API");
+        format: @tr("64 символа: 0–9 и a–f");
+        example: "3f9a1c7e5b2d8f4a6c0e9b1d7f3a5c8e2b4d6f8a0c1e3b5d7f9a2c4e6b8d0f1a";
+        where: @tr("Users → API tokens → Create API token (Zabbix 6.0 и новее). Токен показывается один раз. Пользователю нужны права на запись в группы узлов, проще всего — роль Admin.");
+        TextField {
+            label: @tr("Токен Zabbix");
+            placeholder: Zbx.on ? @tr("токен задан · Enter пустым — убрать") : "3f9a1c7e…";
+            secret: true;
+            mono: true;
+            accepted(t) => {
+                Zbx.set-token(t);
+                self.text = "";
+            }
+        }
+    }
+    if Zbx.fp != "" : Pin {
+        text: @tr("Сертификат Zabbix самоподписанный. Сверьте отпечаток SHA-256: {}", Zbx.fp);
+        trust => { Zbx.trust(); }
+    }
+}

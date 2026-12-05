@@ -1,0 +1,388 @@
+// Главное окно. Rust видит только то, что объявлено здесь.
+
+import "./fonts/Inter-Regular.ttf";
+import "./fonts/Inter-Medium.ttf";
+import "./fonts/Inter-SemiBold.ttf";
+import "./fonts/Literata.ttf";
+import "./fonts/GeistMono.ttf";
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { NetRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine } from "types.slint";
+import { SearchField, IconButton, Icon, Button, KeyFocus } from "components/controls.slint";
+import { Sidebar } from "views/sidebar.slint";
+import { HostsTable } from "views/hosts-table.slint";
+import { DetailsPanel } from "views/details-panel.slint";
+import { NetworkMap } from "views/network-map.slint";
+import { SettingsDialog } from "views/settings.slint";
+import { Zbx, ZabbixDialog } from "views/zabbix.slint";
+import { Upd } from "views/updates.slint";
+import { ExportMenu } from "views/export-menu.slint";
+import { Kinds } from "components/kinds.slint";
+
+export { Theme, Zbx, Upd, NetRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+
+component Tab inherits Rectangle {
+    border-width: kf.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> active;
+    callback clicked();
+    height: 30px;
+    border-radius: Theme.r-sm;
+    background: active ? Theme.card : ta.has-hover ? Theme.hover : transparent;
+    drop-shadow-blur: active ? 3px : 0px;
+    drop-shadow-color: Theme.dark ? #00000040 : #1c191714;
+    drop-shadow-offset-y: 1px;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { clicked(); }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    kf := KeyFocus { activate => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; tint: root.active ? Theme.ink : Theme.ink-3; size: 14px; }
+        }
+        Text {
+            text: root.text;
+            color: root.active ? Theme.ink : Theme.ink-2;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: @tr("Обзор сети");
+
+    // Стандартные виджеты (список «Подключён к») — в той же теме, что программа.
+    // «Как в системе» оставляет палитру системе: от неё Theme.dark и считается.
+    property <int> theme-mode: Theme.mode;
+    function sync-palette() {
+        Palette.color-scheme = Theme.mode == 1 ? ColorScheme.light : Theme.mode == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+    changed theme-mode => { sync-palette(); }
+    init => { sync-palette(); }
+    preferred-width: 1360px;
+    preferred-height: 820px;
+    min-width: 1000px;
+    min-height: 600px;
+    default-font-family: Theme.sans;
+    background: Theme.canvas;
+
+    // Сети и скан
+    in property <[NetRow]> networks;
+    in property <bool> scanning;
+    in property <float> progress;
+    in property <int> scanned;
+    in property <int> total;
+    in property <int> found;
+    in property <bool> has-last;
+    in property <int> last-found;
+    in property <int> last-new;
+    in property <int> last-gone;
+    in property <bool> has-history;
+    in property <string> last-seconds;
+    in property <bool> last-cancelled;
+    in property <string> version;
+
+    // Таблица
+    in property <[HostRow]> hosts;
+    in property <bool> snmp-cols;
+    in property <string> sort-key: "ip";
+    in property <bool> sort-asc: true;
+    in-out property <string> filter;
+
+    // Выбор и карточка
+    in-out property <string> selected-ip;
+    in property <HostDetail> detail;
+    // «Подключён к»: пункты списка и выбранный.
+    in property <[string]> link-options;
+    in property <int> link-index;
+    in-out property <string> ssh-user: "root";
+
+    // Карта
+    in property <[MapNode]> map-nodes;
+    in property <[MapEdge]> map-edges;
+    in property <[MapFrame]> map-frames;
+    // Контуры наклонных линий: обычные, вручную, ВМ, магистрали.
+    in property <[string]> map-lines;
+    in property <string> map-style: "tree";
+    callback set-map-style(string);
+    in property <length> map-width;
+    in property <length> map-height;
+
+    // 0 — таблица, 1 — карта
+    in-out property <int> view: 0;
+    // «ru» или «en»: выбран при запуске по системе или переключателем.
+    in property <string> language: "ru";
+    in-out property <int> port-mode: 0;
+    in-out property <string> extra-ports;
+
+    // Короткое сообщение внизу
+    in-out property <string> toast-key;
+    in property <string> toast-arg;
+    in property <bool> toast-error;
+
+    callback toggle-network(int);
+    callback start-scan();
+    callback stop-scan();
+    callback select-host(string);
+    callback open-host(string);
+    callback filter-changed(string);
+    callback sort-by(string);
+    callback action(string);
+    callback ssh-user-edited(string);
+    callback set-theme(int);
+    callback set-view(int);
+    callback set-language(string);
+    callback set-port-mode(int);
+    callback set-extra-ports(string);
+    callback set-snmp(string);
+    in property <bool> snmp-on;
+    callback set-link(int);
+    callback add-range(string);
+    callback remove-range(string);
+    callback set-alias(string);
+    callback set-kind(int);
+    callback remove-node(string);
+    callback fold-node(string);
+    callback toggle-vlan-view();
+    in property <bool> vlan-view;
+    callback forget-history();
+    callback export-map();
+    callback export-csv();
+    callback export-zabbix(string);
+    in-out property <string> pve-url;
+    in property <bool> pve-on;
+    in property <string> pve-fp;
+    callback set-pve-url(string);
+    callback set-pve-token(string);
+    callback trust-pve();
+    in-out property <string> pt-url;
+    in property <bool> pt-on;
+    in property <string> pt-fp;
+    callback set-pt-url(string);
+    callback set-pt-key(string);
+    callback trust-pt();
+    // Окно настроек и раздел, с которого оно откроется.
+    in-out property <bool> settings-open;
+    in-out property <int> settings-section: 0;
+
+    HorizontalLayout {
+        Sidebar {
+            networks: root.networks;
+            scanning: root.scanning;
+            progress: root.progress;
+            scanned: root.scanned;
+            total: root.total;
+            found: root.found;
+            has-last: root.has-last;
+            last-found: root.last-found;
+            last-new: root.last-new;
+            last-gone: root.last-gone;
+            last-seconds: root.last-seconds;
+            last-cancelled: root.last-cancelled;
+            version: root.version;
+            open-settings => { root.settings-open = true; }
+            open-updates => { root.settings-section = 5; root.settings-open = true; }
+            toggle-network(i) => { root.toggle-network(i); }
+            add-range(t) => { root.add-range(t); }
+            remove-range(id) => { root.remove-range(id); }
+            start-scan => { root.start-scan(); }
+            stop-scan => { root.stop-scan(); }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 400px;
+
+            // Верхняя полоса: вид и поиск
+            HorizontalLayout {
+                padding: 16px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 16px;
+                Rectangle {
+                    border-radius: Theme.r-md;
+                    background: Theme.widget;
+                    HorizontalLayout {
+                        padding: 3px;
+                        spacing: 2px;
+                        Tab {
+                            text: @tr("Устройства");
+                            icon: @image-url("icons/list.svg");
+                            active: root.view == 0;
+                            clicked => { root.set-view(0); }
+                        }
+                        Tab {
+                            text: @tr("Карта");
+                            icon: @image-url("icons/git-fork.svg");
+                            active: root.view == 1;
+                            clicked => { root.set-view(1); }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                SearchField {
+                    min-width: 200px;
+                    preferred-width: 300px;
+                    horizontal-stretch: 0;
+                    text <=> root.filter;
+                    placeholder: @tr("Имя, IP, MAC, производитель, порт");
+                    edited(t) => { root.filter-changed(t); }
+                }
+                ExportMenu {
+                    csv => { root.export-csv(); }
+                    map => { root.export-map(); }
+                    zabbix-file(v) => { root.export-zabbix(v); }
+                    zabbix-api => { Zbx.preview(); }
+                }
+            }
+
+            if root.view == 0 : HostsTable {
+                vertical-stretch: 1;
+                min-width: 400px;
+                clip: true;
+                rows: root.hosts;
+                selected-ip: root.selected-ip;
+                sort-key: root.sort-key;
+                sort-asc: root.sort-asc;
+                scanning: root.scanning;
+                filtered: root.filter != "" && root.found > 0;
+                snmp-cols: root.snmp-cols;
+                select(ip) => { root.select-host(ip); }
+                open(ip) => { root.open-host(ip); }
+                sort(k) => { root.sort-by(k); }
+                start-scan => { root.start-scan(); }
+            }
+
+            if root.view == 1 : NetworkMap {
+                vertical-stretch: 1;
+                min-width: 400px;
+                clip: true;
+                nodes: root.map-nodes;
+                edges: root.map-edges;
+                frames: root.map-frames;
+                lines: root.map-lines;
+                map-style: root.map-style;
+                set-style(s) => { root.set-map-style(s); }
+                map-w: root.map-width;
+                map-h: root.map-height;
+                selected-ip: root.selected-ip;
+                select(ip) => { root.select-host(ip); }
+                open(ip) => { root.open-host(ip); }
+                remove-node(id) => { root.remove-node(id); }
+                fold(id) => { root.fold-node(id); }
+                toggle-vlan-view => { root.toggle-vlan-view(); }
+                vlan-view: root.vlan-view;
+                has-vlans: root.snmp-cols;
+            }
+        }
+
+        if root.selected-ip != "" : DetailsPanel {
+            d: root.detail;
+            ssh-user <=> root.ssh-user;
+            action(a) => { root.action(a); }
+            close => { root.select-host(""); }
+            ssh-user-edited(u) => { root.ssh-user-edited(u); }
+            link-options: root.link-options;
+            link-index: root.link-index;
+            set-link(i) => { root.set-link(i); }
+            set-alias(t) => { root.set-alias(t); }
+            set-kind(i) => { root.set-kind(i); }
+            open-host(ip) => { root.select-host(ip); }
+        }
+    }
+
+    if root.settings-open : SettingsDialog {
+        width: parent.width;
+        height: parent.height;
+        section <=> root.settings-section;
+        scanning: root.scanning;
+        port-mode: root.port-mode;
+        extra-ports <=> root.extra-ports;
+        snmp-on: root.snmp-on;
+        ssh-user <=> root.ssh-user;
+        pve-url <=> root.pve-url;
+        pve-on: root.pve-on;
+        pve-fp: root.pve-fp;
+        language: root.language;
+        map-style: root.map-style;
+        has-history: root.has-history;
+        close => { root.settings-open = false; }
+        set-port-mode(m) => { root.set-port-mode(m); }
+        set-extra-ports(t) => { root.set-extra-ports(t); }
+        set-snmp(t) => { root.set-snmp(t); }
+        ssh-user-edited(u) => { root.ssh-user-edited(u); }
+        set-pve-url(t) => { root.set-pve-url(t); }
+        set-pve-token(t) => { root.set-pve-token(t); }
+        trust-pve => { root.trust-pve(); }
+        pt-url <=> root.pt-url;
+        pt-on: root.pt-on;
+        pt-fp: root.pt-fp;
+        set-pt-url(t) => { root.set-pt-url(t); }
+        set-pt-key(t) => { root.set-pt-key(t); }
+        trust-pt => { root.trust-pt(); }
+        set-theme(m) => { root.set-theme(m); }
+        set-language(l) => { root.set-language(l); }
+        set-map-style(s) => { root.set-map-style(s); }
+        forget-history => { root.forget-history(); }
+    }
+
+    if Zbx.dialog : ZabbixDialog { width: parent.width; height: parent.height; }
+
+    // Сообщение
+    if root.toast-key != "" : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 24px;
+        // Длинная ошибка переносится на следующие строки, а не обрезается.
+        height: max(40px, toast-row.preferred-height);
+        width: min(toast-row.preferred-width, min(640px, parent.width - 48px));
+        border-radius: Theme.r-xl;
+        background: Theme.elevated;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.dark ? #00000080 : #1c19171f;
+        toast-row := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.toast-error ? Theme.danger : Theme.success;
+                }
+            }
+            Text {
+                text: Kinds.message(root.toast-key, root.toast-arg);
+                color: Theme.ink;
+                font-size: 13px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+            if root.toast-error : VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: @image-url("icons/x.svg");
+                    tooltip: @tr("Закрыть");
+                    clicked => { root.toast-key = ""; }
+                }
+            }
+        }
+    }
+}

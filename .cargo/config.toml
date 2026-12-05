@@ -1,0 +1,5 @@
+# Windows-сборка из Linux (mingw). crt-static вшивает рантайм C в exe:
+# портативной версии не нужны libgcc и libwinpthread рядом.
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+rustflags = ["-C", "target-feature=+crt-static"]

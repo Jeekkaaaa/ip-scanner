@@ -1,0 +1,388 @@
+// Карточка выбранного устройства: что о нём известно и как к нему подключиться.
+
+import { ScrollView, ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { HostDetail, PanelPort } from "../types.slint";
+import { Icon, Button, Badge, IconButton, KeyFocus } from "../components/controls.slint";
+import { Kinds } from "../components/kinds.slint";
+
+component Fact inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 2px;
+    Text { text: root.label; color: Theme.ink-3; font-size: Theme.t-label; }
+    Text { text: root.value; color: Theme.ink; font-size: 13px; wrap: char-wrap; }
+}
+
+// Порт на корпусе: цвет — VLAN порта, отметки — транк, аплинк, PoE, «много MAC».
+component PortCell inherits Rectangle {
+    in property <PanelPort> port;
+    in property <bool> active;
+    callback hovered(PanelPort);
+    callback open(string);
+    property <color> vc: Kinds.vlan(port.vlan-id);
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border-width: active || pk.focused ? 2px : 1px;
+    border-color: pk.focused ? Theme.focus : active ? Theme.ink : port.state == 1 ? vc : Theme.border-hover;
+    background: port.state == 1 ? vc.with-alpha(Theme.dark ? 0.32 : 0.24) : transparent;
+    accessible-role: button;
+    accessible-label: port.info;
+    accessible-action-default => { if port.first-ip != "" { open(port.first-ip); } }
+    ta := TouchArea {
+        mouse-cursor: root.port.first-ip != "" ? pointer : default;
+        changed has-hover => { if self.has-hover { root.hovered(root.port); } }
+        clicked => { if root.port.first-ip != "" { root.open(root.port.first-ip); } }
+    }
+    pk := KeyFocus {
+        activate => { if root.port.first-ip != "" { root.open(root.port.first-ip); } }
+        // Описание порта с клавиатуры — так же, как при наведении мыши.
+        changed focused => { if self.focused { root.hovered(root.port); } }
+    }
+    if port.uplink || port.trunk : Text {
+        text: port.uplink ? "↑" : "T";
+        color: Theme.ink;
+        font-size: 10px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    // PoE — квадрат, «много MAC» — круг: различаются формой и местом, не только цветом.
+    if port.poe : Rectangle {
+        x: parent.width - 6px;
+        y: 1px;
+        width: 5px;
+        height: 5px;
+        border-radius: 0.5px;
+        background: Theme.warning;
+    }
+    if port.crowded : Rectangle {
+        x: 1px;
+        y: parent.height - 6px;
+        width: 5px;
+        height: 5px;
+        border-radius: 2.5px;
+        background: Theme.danger;
+    }
+}
+
+component UserField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> label: @tr("Пользователь SSH");
+    in property <string> placeholder;
+    callback edited(string);
+    callback accepted(string);
+    // Ушли из поля, не нажав Enter, — текст всё равно сохраняется, а не пропадает молча.
+    property <string> at-focus;
+    height: 30px;
+    border-radius: Theme.r-sm;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.border;
+    background: Theme.card;
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        input := TextInput {
+            text <=> root.text;
+            single-line: true;
+            color: Theme.ink;
+            font-size: Theme.t-label;
+            vertical-alignment: center;
+            accessible-label: root.label;
+            edited => { root.edited(self.text); }
+            accepted => {
+                root.at-focus = self.text;
+                root.accepted(self.text);
+            }
+            changed has-focus => {
+                if self.has-focus {
+                    root.at-focus = self.text;
+                } else if self.text != root.at-focus {
+                    root.at-focus = self.text;
+                    root.accepted(self.text);
+                }
+            }
+        }
+    }
+    if root.placeholder != "" && input.text == "" && !input.has-focus : Text {
+        x: 10px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.ink-3;
+        font-size: Theme.t-label;
+        vertical-alignment: center;
+    }
+}
+
+export component DetailsPanel inherits Rectangle {
+    in property <HostDetail> d;
+    in-out property <string> ssh-user;
+    callback action(string);
+    callback close();
+    callback ssh-user-edited(string);
+    in property <[string]> link-options;
+    in property <int> link-index;
+    callback set-link(int);
+    callback set-alias(string);
+    callback set-kind(int);
+    callback open-host(string);
+    property <PanelPort> hover;
+    property <bool> has-hover: false;
+    changed d => { root.has-hover = false; }
+
+    width: 320px;
+    background: Theme.page;
+
+    sv := ScrollView {
+        VerticalLayout {
+            width: sv.visible-width;
+            padding: 20px;
+            spacing: 20px;
+            alignment: start;
+
+            // Шапка
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: Theme.r-lg;
+                    background: Kinds.tint(root.d.kind).with-alpha(Theme.dark ? 0.18 : 0.12);
+                    Icon {
+                        source: Kinds.icon(root.d.kind);
+                        tint: Kinds.tint(root.d.kind);
+                        size: 22px;
+                    }
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: root.d.title;
+                        font-family: Theme.serif;
+                        font-size: Theme.t-headline;
+                        color: Theme.ink;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.d.title == root.d.ip ? Kinds.label(root.d.kind) : Kinds.label(root.d.kind) + " · " + root.d.ip;
+                        font-size: Theme.t-label;
+                        color: Theme.ink-2;
+                    }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    IconButton {
+                        icon: @image-url("../icons/x.svg");
+                        tooltip: @tr("Закрыть");
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if root.d.is-self : Badge { text: @tr("этот компьютер"); tone: "primary"; }
+                if root.d.is-gateway : Badge { text: @tr("шлюз"); tone: "info"; }
+                if root.d.is-dns : Badge { text: @tr("DNS-сервер"); tone: "info"; }
+                if root.d.offline : Badge { text: @tr("не в сети"); tone: "neutral"; }
+                if root.d.is-new : Badge { text: @tr("новое"); tone: "success"; }
+                if !root.d.complete : Badge { text: @tr("уточняю…"); tone: "warning"; }
+                if root.d.private-mac : Badge { text: @tr("случайный MAC"); tone: "neutral"; }
+            }
+
+            // Подключиться
+            VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("Подключиться"); color: Theme.ink-3; font-size: Theme.t-label; font-weight: 500; }
+                if root.d.has-ssh : HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: @tr("SSH");
+                        variant: "primary";
+                        small: true;
+                        has-icon: true;
+                        icon: @image-url("../icons/terminal.svg");
+                        clicked => { root.action("ssh"); }
+                    }
+                    UserField {
+                        horizontal-stretch: 1;
+                        text <=> root.ssh-user;
+                        edited(t) => { root.ssh-user-edited(t); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    if root.d.web-url != "" : Button {
+                        text: @tr("Веб-интерфейс");
+                        small: true;
+                        has-icon: true;
+                        icon: @image-url("../icons/external-link.svg");
+                        clicked => { root.action("web"); }
+                    }
+                    if root.d.has-rdp : Button {
+                        text: @tr("RDP");
+                        small: true;
+                        has-icon: true;
+                        icon: @image-url("../icons/monitor.svg");
+                        clicked => { root.action("rdp"); }
+                    }
+                    if root.d.has-smb : Button {
+                        text: @tr("Папки");
+                        small: true;
+                        has-icon: true;
+                        icon: @image-url("../icons/folder-open.svg");
+                        clicked => { root.action("smb"); }
+                    }
+                }
+                if !root.d.has-ssh && root.d.web-url == "" && !root.d.has-rdp && !root.d.has-smb : Text {
+                    text: root.d.complete ? @tr("Открытых портов для подключения не нашлось") : @tr("Проверяю порты…");
+                    color: Theme.ink-3;
+                    font-size: Theme.t-label;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Button {
+                        text: @tr("Копировать IP");
+                        small: true;
+                        variant: "ghost";
+                        has-icon: true;
+                        icon: @image-url("../icons/copy.svg");
+                        clicked => { root.action("copy-ip"); }
+                    }
+                    if root.d.can-wol : Button {
+                        text: @tr("Разбудить");
+                        small: true;
+                        variant: "ghost";
+                        has-icon: true;
+                        icon: @image-url("../icons/power.svg");
+                        clicked => { root.action("wol"); }
+                    }
+                }
+            }
+
+            // Порты коммутатора (по SNMP)
+            if root.d.panel.length > 0 : VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("Порты коммутатора"); color: Theme.ink-3; font-size: Theme.t-label; font-weight: 500; }
+                Rectangle {
+                    border-radius: Theme.r-xl;
+                    background: Theme.card;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+                        Rectangle {
+                            height: (Math.ceil(root.d.panel.length / 24) * 2) * 25px + Math.max(0, Math.ceil(root.d.panel.length / 24) - 1) * 8px;
+                            for p in root.d.panel : PortCell {
+                                x: p.col * 22px + Math.floor(p.col / 6) * 6px;
+                                y: p.row * 25px + Math.floor(p.row / 2) * 8px;
+                                port: p;
+                                active: root.has-hover && root.hover.num == p.num;
+                                hovered(x) => { root.hover = x; root.has-hover = true; }
+                                open(ip) => { root.open-host(ip); }
+                            }
+                        }
+                        Text {
+                            text: root.has-hover ? root.hover.info : root.d.panel-summary;
+                            color: root.has-hover ? Theme.ink : Theme.ink-3;
+                            font-size: Theme.t-label;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text { text: @tr("T транк · ↑ к шлюзу"); color: Theme.ink-3; font-size: Theme.t-caption; }
+                            Rectangle { width: 6px; height: 6px; y: 4px; border-radius: 1px; background: Theme.warning; }
+                            Text { text: @tr("PoE"); color: Theme.ink-3; font-size: Theme.t-caption; }
+                            Rectangle { width: 6px; height: 6px; y: 4px; border-radius: 3px; background: Theme.danger; }
+                            Text { text: @tr("много MAC"); color: Theme.ink-3; font-size: Theme.t-caption; }
+                        }
+                    }
+                }
+            }
+
+            // Как называть и где стоит на карте
+            VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("Название и тип"); color: Theme.ink-3; font-size: Theme.t-label; font-weight: 500; }
+                UserField {
+                    text: root.d.alias;
+                    label: @tr("Своё название");
+                    placeholder: @tr("Своё название, сохраняется само");
+                    accepted(t) => { root.set-alias(t); }
+                }
+                ComboBox {
+                    model: [
+                        @tr("Тип: как угадано"),
+                        Kinds.label("router"), Kinds.label("switch"), Kinds.label("ap"),
+                        Kinds.label("hypervisor"), Kinds.label("server"), Kinds.label("nas"),
+                        Kinds.label("pc"), Kinds.label("phone"), Kinds.label("printer"),
+                        Kinds.label("camera"), Kinds.label("media"), Kinds.label("iot"),
+                        Kinds.label("unknown"),
+                    ];
+                    current-index: root.d.kind-index;
+                    selected(v) => { root.set-kind(self.current-index); }
+                }
+            }
+
+            if !root.d.is-gateway : VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("Подключён к"); color: Theme.ink-3; font-size: Theme.t-label; font-weight: 500; }
+                ComboBox {
+                    model: root.link-options;
+                    current-index: root.link-index;
+                    selected(v) => { root.set-link(self.current-index); }
+                }
+                Text {
+                    text: @tr("Скан видит только подсеть. Коммутатор или точку доступа укажите сами, без IP их можно добавить здесь же.");
+                    color: Theme.ink-3;
+                    font-size: Theme.t-caption;
+                    wrap: word-wrap;
+                }
+            }
+
+            // Сведения
+            Rectangle {
+                border-radius: Theme.r-xl;
+                background: Theme.card;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Fact { label: @tr("MAC"); value: root.d.mac != "" ? root.d.mac : @tr("неизвестен: устройство за маршрутизатором или не ответило на ARP"); }
+                    Fact {
+                        label: @tr("Производитель");
+                        value: root.d.vendor != "" ? root.d.vendor : root.d.private-mac ? @tr("скрыт: устройство использует случайный MAC") : "—";
+                    }
+                    Fact { label: @tr("Сеть"); value: root.d.network; }
+                    if root.d.rtt != "" : Fact { label: @tr("Отклик"); value: root.d.ttl != "" ? @tr("{} мс · TTL {}", root.d.rtt, root.d.ttl) : @tr("{} мс", root.d.rtt); }
+                    for f in root.d.facts : Fact { label: Kinds.fact(f.label); value: f.value; }
+                }
+            }
+
+            // Порты
+            if root.d.ports.length > 0 : VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("Открытые порты"); color: Theme.ink-3; font-size: Theme.t-label; font-weight: 500; }
+                Rectangle {
+                    border-radius: Theme.r-xl;
+                    background: Theme.card;
+                    VerticalLayout {
+                        padding: 8px;
+                        for p in root.d.ports : HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            height: 28px;
+                            Text { text: p.port; color: Theme.ink; font-size: 12.5px; font-family: Theme.mono; width: 64px; vertical-alignment: center; }
+                            Text { text: p.name; color: Theme.ink-2; font-size: 13px; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

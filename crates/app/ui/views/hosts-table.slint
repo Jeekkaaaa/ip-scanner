@@ -1,0 +1,292 @@
+// Таблица устройств. Строки виртуализированы ListView: рисуются только видимые.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { HostRow } from "../types.slint";
+import { Icon, Badge, StatusDot, Button, KeyFocus } from "../components/controls.slint";
+import { Kinds } from "../components/kinds.slint";
+
+global Cols {
+    out property <length> icon: 44px;
+    out property <length> ip: 118px;
+    out property <length> vendor: 172px;
+    out property <length> mac: 138px;
+    out property <length> kind: 120px;
+    out property <length> ports: 128px;
+    out property <length> rtt: 60px;
+    out property <length> port: 110px;
+    out property <length> vlan: 56px;
+    out property <length> row: 44px;
+}
+
+component HeaderCell inherits Rectangle {
+    in property <string> title;
+    in property <string> key;
+    in property <string> sort-key;
+    in property <bool> sort-asc;
+    callback sort(string);
+    accessible-role: button;
+    accessible-label: title;
+    accessible-action-default => { sort(key); }
+    border-radius: Theme.r-xs;
+    border-width: hk.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.sort(root.key); }
+    }
+    // Нулевого размера: растянутый на ячейку он участвовал бы в подсчёте ширины таблицы. Рамку рисует сама ячейка.
+    hk := KeyFocus {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        activate => { root.sort(root.key); }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        Text {
+            text: root.title;
+            color: root.sort-key == root.key ? Theme.ink : (ta.has-hover ? Theme.ink-2 : Theme.ink-3);
+            font-size: Theme.t-label;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.sort-key == root.key : VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.sort-asc ? @image-url("../icons/arrow-up.svg") : @image-url("../icons/arrow-down.svg");
+                tint: Theme.ink-2;
+                size: 12px;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}
+
+component Cell inherits Text {
+    color: Theme.ink-2;
+    font-size: 13px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Row inherits Rectangle {
+    in property <HostRow> host;
+    in property <bool> selected;
+    in property <bool> show-mac;
+    in property <bool> show-ports;
+    in property <bool> show-vendor;
+    in property <bool> show-snmp;
+    callback select();
+    callback open();
+    height: Cols.row;
+    border-radius: Theme.r-md;
+    background: selected ? Theme.primary-subtle : ta.has-hover ? Theme.hover : transparent;
+    border-width: rk.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: list-item;
+    opacity: host.offline && !selected ? 0.55 : 1;
+    accessible-label: (host.name != "" ? host.name + " " + host.ip : host.ip)
+        + (host.offline ? ", " + @tr("не в сети") : host.complete ? "" : ", " + @tr("данные ещё собираются"));
+    accessible-action-default => { select(); }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.select(); }
+        double-clicked => { root.open(); }
+    }
+    // Space выбирает устройство, Enter открывает — как щелчок и двойной щелчок.
+    rk := KeyFocus {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        enter-opens: true;
+        activate => { root.select(); }
+        open => { root.open(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 12px;
+        Rectangle {
+            width: Cols.icon - 12px;
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                border-radius: Theme.r-sm;
+                background: Kinds.tint(root.host.kind).with-alpha(Theme.dark ? 0.16 : 0.12);
+                Icon {
+                    source: Kinds.icon(root.host.kind);
+                    tint: Kinds.tint(root.host.kind);
+                    size: 16px;
+                }
+            }
+            StatusDot {
+                x: 26px;
+                y: parent.height / 2 + 6px;
+                // Не только цветом: в сети и всё собрано — круг, данные ещё собираются — квадрат, не в сети — пустое кольцо.
+                tone: root.host.offline ? (root.selected ? Theme.card : Theme.canvas) : root.host.complete ? Theme.success : Theme.warning;
+                border-width: 2px;
+                border-color: root.host.offline ? Theme.ink-3 : root.selected ? Theme.card : Theme.canvas;
+                width: 10px;
+                height: 10px;
+                border-radius: root.host.offline || root.host.complete ? 5px : 2px;
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 110px;
+            spacing: 6px;
+            Cell {
+                text: root.host.name != "" ? root.host.name : "—";
+                color: root.host.name != "" ? Theme.ink : Theme.ink-3;
+                font-weight: 500;
+                horizontal-stretch: 1;
+            }
+            if root.host.is-self : VerticalLayout {
+                alignment: center;
+                Badge { text: @tr("этот ПК"); tone: "primary"; }
+            }
+            if root.host.is-gateway : VerticalLayout {
+                alignment: center;
+                Badge { text: @tr("шлюз"); tone: "info"; }
+            }
+            if root.host.is-new : VerticalLayout {
+                alignment: center;
+                Badge { text: @tr("новое"); tone: "success"; }
+            }
+            if root.host.offline : VerticalLayout {
+                alignment: center;
+                Badge { text: @tr("не в сети"); tone: "neutral"; }
+            }
+        }
+        Cell { width: Cols.ip; text: root.host.ip; color: Theme.ink; font-family: Theme.mono; font-size: 12.5px; }
+        if root.show-vendor : Cell {
+            width: Cols.vendor;
+            text: root.host.vendor != "" ? root.host.vendor : root.host.private-mac ? @tr("Случайный MAC") : root.host.mac == "" ? @tr("за маршрутизатором") : "—";
+            color: root.host.vendor != "" ? Theme.ink-2 : Theme.ink-3;
+        }
+        if root.show-mac : Cell { width: Cols.mac; text: root.host.mac != "" ? root.host.mac : "—"; color: Theme.ink-3; font-size: 12px; font-family: Theme.mono; }
+        Cell { width: Cols.kind; text: Kinds.label(root.host.kind); }
+        if root.show-ports : Cell { width: Cols.ports; text: root.host.ports != "" ? root.host.ports : (root.host.complete ? "—" : "…"); color: Theme.ink-2; font-size: 12px; font-family: Theme.mono; }
+        if root.show-snmp : Cell { width: Cols.port; text: root.host.port != "" ? root.host.port : "—"; color: root.host.port != "" ? Theme.ink-2 : Theme.ink-3; font-size: 12px; font-family: Theme.mono; }
+        if root.show-snmp : HorizontalLayout {
+            width: Cols.vlan;
+            alignment: start;
+            if root.host.vlan != "" : VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 18px;
+                    width: vt.preferred-width + 10px;
+                    border-radius: Theme.r-xs;
+                    background: Kinds.vlan(root.host.vlan-id).with-alpha(Theme.dark ? 0.2 : 0.14);
+                    vt := Text { text: root.host.vlan; color: Kinds.vlan(root.host.vlan-id); font-size: 11px; font-weight: 600; font-family: Theme.mono; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            if root.host.vlan == "" : Cell { text: "—"; color: Theme.ink-3; }
+        }
+        Cell { width: Cols.rtt; text: root.host.rtt != "" ? @tr("{} мс", root.host.rtt) : "—"; horizontal-alignment: right; color: Theme.ink-3; font-size: 12px; font-family: Theme.mono; }
+    }
+}
+
+export component HostsTable inherits Rectangle {
+    in property <[HostRow]> rows;
+    in property <string> selected-ip;
+    in property <string> sort-key;
+    in property <bool> sort-asc;
+    in property <bool> scanning;
+    in property <bool> filtered;
+    // SNMP что-то нашёл: показать колонки «Порт» и «VLAN».
+    in property <bool> snmp-cols;
+    callback select(string);
+    callback open(string);
+    callback sort(string);
+    callback start-scan();
+
+    // Узкое окно: сначала прячем MAC, потом порты, потом производителя.
+    // Колонки «Порт» и «VLAN» занимают место — остальные прячем раньше.
+    property <length> extra: root.snmp-cols ? 190px : 0px;
+    property <bool> show-mac: root.width >= 1100px + root.extra;
+    property <bool> show-ports: root.width >= 940px + root.extra;
+    property <bool> show-vendor: root.width >= 760px + root.extra;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Rectangle {
+            height: 36px;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 12px;
+                spacing: 12px;
+                Rectangle { width: Cols.icon - 12px; }
+                HeaderCell { horizontal-stretch: 1; min-width: 110px; title: @tr("Имя"); key: "name"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                HeaderCell { width: Cols.ip; title: @tr("IP-адрес"); key: "ip"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                if root.show-vendor : HeaderCell { width: Cols.vendor; title: @tr("Производитель"); key: "vendor"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                if root.show-mac : HeaderCell { width: Cols.mac; title: @tr("MAC"); key: "mac"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                HeaderCell { width: Cols.kind; title: @tr("Тип"); key: "kind"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                if root.show-ports : HeaderCell { width: Cols.ports; title: @tr("Порты"); key: "ports"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                if root.snmp-cols : HeaderCell { width: Cols.port; title: @tr("Порт"); key: "port"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                if root.snmp-cols : HeaderCell { width: Cols.vlan; title: @tr("VLAN"); key: "vlan"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+                HeaderCell { width: Cols.rtt; title: @tr("Отклик"); key: "rtt"; sort-key: root.sort-key; sort-asc: root.sort-asc; sort(k) => { root.sort(k); } }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+
+        if rows.length > 0 : ListView {
+            vertical-stretch: 1;
+            for row in root.rows : Row {
+                host: row;
+                selected: row.ip == root.selected-ip;
+                show-mac: root.show-mac;
+                show-ports: root.show-ports;
+                show-vendor: root.show-vendor;
+                show-snmp: root.snmp-cols;
+                select => { root.select(row.ip); }
+                open => { root.open(row.ip); }
+            }
+        }
+
+        if rows.length == 0 : VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            padding-bottom: 60px;
+            Text {
+                text: root.filtered ? @tr("Ничего не нашлось") : root.scanning ? @tr("Ищу устройства…") : @tr("Сеть ещё не сканировали");
+                font-family: Theme.serif;
+                font-size: Theme.t-headline;
+                color: Theme.ink;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.filtered ? @tr("Поиск идёт по имени, IP, MAC, производителю и портам")
+                    : root.scanning ? @tr("Первые устройства появятся через пару секунд")
+                    : @tr("Отметьте сети слева и запустите скан: найдём устройства, производителей и открытые порты");
+                font-size: Theme.t-body;
+                color: Theme.ink-2;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            if !root.scanning && !root.filtered : HorizontalLayout {
+                alignment: center;
+                padding-top: 8px;
+                Button {
+                    text: @tr("Сканировать");
+                    variant: "primary";
+                    has-icon: true;
+                    icon: @image-url("../icons/radar.svg");
+                    clicked => { root.start-scan(); }
+                }
+            }
+        }
+    }
+}

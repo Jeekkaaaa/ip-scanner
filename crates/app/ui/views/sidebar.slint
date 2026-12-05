@@ -1,0 +1,232 @@
+// Левая панель: какие сети сканировать, кнопка скана, ход; внизу — настройки.
+
+import { Theme } from "../theme.slint";
+import { NetRow } from "../types.slint";
+import { Upd, UpdateBadge } from "updates.slint";
+import { Button, Checkbox, ProgressBar, IconButton, Badge, TextField, KeyFocus } from "../components/controls.slint";
+
+component NetCard inherits Rectangle {
+    border-width: kf.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    in property <NetRow> net;
+    callback toggled();
+    callback remove();
+    border-radius: Theme.r-lg;
+    background: net.enabled ? Theme.card : ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: 120ms; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    kf := KeyFocus { activate => { root.toggled(); } }
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Checkbox {
+                checked: root.net.enabled;
+                label: root.net.name;
+                toggled => { root.toggled(); }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: root.net.name;
+                    color: Theme.ink;
+                    font-size: 13px;
+                    font-weight: 600;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                if root.net.found > 0 : Badge {
+                    text: root.net.found;
+                    tone: "neutral";
+                }
+                if root.net.routed : IconButton {
+                    icon: @image-url("../icons/x.svg");
+                    tooltip: @tr("Убрать диапазон");
+                    clicked => { root.remove(); }
+                }
+            }
+            if !root.net.routed : Text {
+                text: root.net.cidr;
+                color: Theme.ink-2;
+                font-size: Theme.t-label;
+                font-family: Theme.mono;
+            }
+            if root.net.routed : Text {
+                text: @tr("За роутером: ping и порты, без MAC");
+                color: Theme.ink-3;
+                font-size: Theme.t-caption;
+                wrap: word-wrap;
+            }
+            if !root.net.routed : Text {
+                text: root.net.gateway == "" ? @tr("{} · шлюза нет", root.net.address) : @tr("{} · шлюз {}", root.net.address, root.net.gateway);
+                color: Theme.ink-3;
+                font-size: Theme.t-caption;
+                overflow: elide;
+            }
+            if root.net.truncated : Text {
+                text: @tr("Большая сеть: проверим /20 вокруг адреса");
+                color: Theme.warning;
+                font-size: Theme.t-caption;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <[NetRow]> networks;
+    in property <bool> scanning;
+    in property <float> progress;
+    in property <int> scanned;
+    in property <int> total;
+    in property <int> found;
+    in property <bool> has-last;
+    in property <int> last-found;
+    in property <string> last-seconds;
+    in property <bool> last-cancelled;
+    in property <int> last-new;
+    in property <int> last-gone;
+    in property <string> version;
+    callback open-settings();
+    callback open-updates();
+    callback toggle-network(int);
+    callback add-range(string);
+    callback remove-range(string);
+    callback start-scan();
+    callback stop-scan();
+
+    width: 272px;
+    background: Theme.page;
+
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 22px;
+        spacing: 16px;
+
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: @tr("Обзор сети");
+                font-family: Theme.serif;
+                font-size: 22px;
+                letter-spacing: -0.4px;
+                color: Theme.ink;
+            }
+            Text {
+                text: @tr("Устройства и связи вокруг этого компьютера");
+                font-size: Theme.t-label;
+                color: Theme.ink-3;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            vertical-stretch: 1;
+            Text {
+                text: @tr("Сети компьютера");
+                font-size: Theme.t-label;
+                font-weight: 500;
+                color: Theme.ink-3;
+            }
+            if networks.length == 0 : Text {
+                text: @tr("Подключённых сетей с IPv4 не найдено");
+                color: Theme.ink-3;
+                font-size: Theme.t-label;
+                wrap: word-wrap;
+            }
+            for net[i] in networks : NetCard {
+                net: net;
+                toggled => { root.toggle-network(i); }
+                remove => { root.remove-range(net.id); }
+            }
+            range := TextField {
+                label: @tr("Добавить диапазон");
+                placeholder: @tr("+ диапазон: 10.10.0.0/24, Enter");
+                mono: true;
+                accepted(t) => {
+                    root.add-range(t);
+                    self.text = "";
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        VerticalLayout {
+            spacing: 10px;
+            alignment: start;
+            vertical-stretch: 0;
+            if !scanning : Button {
+                text: @tr("Сканировать");
+                variant: "primary";
+                has-icon: true;
+                icon: @image-url("../icons/radar.svg");
+                enabled: root.networks.length > 0;
+                clicked => { root.start-scan(); }
+            }
+            if scanning : Button {
+                text: @tr("Остановить");
+                variant: "outline";
+                has-icon: true;
+                icon: @image-url("../icons/square.svg");
+                clicked => { root.stop-scan(); }
+            }
+            ProgressBar {
+                value: root.progress;
+                active: root.scanning;
+            }
+            Text {
+                text: root.scanning
+                    ? (root.scanned < root.total ? @tr("Проверено {} из {} · найдено {}", root.scanned, root.total, root.found) : @tr("Уточняю имена и порты · найдено {}", root.found))
+                    : !root.has-last ? @tr("Сеть ещё не сканировали")
+                    : root.last-cancelled ? @tr("Остановлено · найдено {}", root.last-found)
+                    : @tr("Найдено {} за {} с", root.last-found, root.last-seconds);
+                color: Theme.ink-3;
+                font-size: Theme.t-label;
+                wrap: word-wrap;
+            }
+            if !root.scanning && (root.last-new > 0 || root.last-gone > 0) : Text {
+                text: root.last-new > 0 && root.last-gone > 0 ? @tr("Новых {} · нет в сети {}", root.last-new, root.last-gone)
+                    : root.last-new > 0 ? @tr("Новых с прошлого скана: {}", root.last-new)
+                    : @tr("Нет в сети с прошлого скана: {}", root.last-gone);
+                color: root.last-new > 0 ? Theme.success : Theme.ink-2;
+                font-size: Theme.t-label;
+                wrap: word-wrap;
+            }
+        }
+
+        // Настройки закреплены внизу колонки, как принято в Windows 11.
+        Rectangle { height: 1px; background: Theme.border; }
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                text: @tr("Настройки");
+                small: true;
+                variant: "plain";
+                has-icon: true;
+                icon: @image-url("../icons/settings.svg");
+                clicked => { root.open-settings(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if Upd.latest != "" : VerticalLayout {
+                alignment: center;
+                UpdateBadge { clicked => { root.open-updates(); } }
+            }
+            if Upd.latest == "" : Text {
+                text: root.version;
+                color: Theme.ink-3;
+                font-size: Theme.t-caption;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

@@ -1,0 +1,114 @@
+// Иконка, цвет и подпись для типа устройства и роли узла на карте.
+
+import { Theme } from "../theme.slint";
+
+export global Kinds {
+    public pure function tint(kind: string) -> color {
+        if kind == "this-pc" { return Theme.primary; }
+        if kind == "router" || kind == "switch" || kind == "ap" { return Theme.kind-router; }
+        if kind == "hypervisor" || kind == "docker" || kind == "container" { return Theme.kind-hypervisor; }
+        if kind == "server" { return Theme.kind-server; }
+        if kind == "nas" { return Theme.kind-nas; }
+        if kind == "pc" { return Theme.kind-pc; }
+        if kind == "phone" { return Theme.kind-phone; }
+        if kind == "printer" { return Theme.kind-printer; }
+        if kind == "camera" { return Theme.kind-camera; }
+        if kind == "media" { return Theme.kind-media; }
+        if kind == "iot" { return Theme.kind-iot; }
+        if kind == "internet" || kind == "network" { return Theme.ink-2; }
+        return Theme.kind-unknown;
+    }
+
+    public pure function icon(kind: string) -> image {
+        if kind == "this-pc" { return @image-url("../icons/monitor-cog.svg"); }
+        if kind == "docker" || kind == "container" { return @image-url("../icons/box.svg"); }
+        if kind == "router" { return @image-url("../icons/router.svg"); }
+        if kind == "switch" { return @image-url("../icons/switch.svg"); }
+        if kind == "ap" { return @image-url("../icons/wifi.svg"); }
+        if kind == "hypervisor" { return @image-url("../icons/layers.svg"); }
+        if kind == "server" { return @image-url("../icons/server.svg"); }
+        if kind == "nas" { return @image-url("../icons/hard-drive.svg"); }
+        if kind == "pc" { return @image-url("../icons/monitor.svg"); }
+        if kind == "phone" { return @image-url("../icons/smartphone.svg"); }
+        if kind == "printer" { return @image-url("../icons/printer.svg"); }
+        if kind == "camera" { return @image-url("../icons/cctv.svg"); }
+        if kind == "media" { return @image-url("../icons/tv.svg"); }
+        if kind == "iot" { return @image-url("../icons/cpu.svg"); }
+        if kind == "internet" { return @image-url("../icons/globe.svg"); }
+        if kind == "network" { return @image-url("../icons/network.svg"); }
+        return @image-url("../icons/circle-help.svg");
+    }
+
+    public pure function label(kind: string) -> string {
+        if kind == "this-pc" { return @tr("Этот компьютер"); }
+        if kind == "router" { return @tr("Маршрутизатор"); }
+        if kind == "switch" { return @tr("Коммутатор"); }
+        if kind == "ap" { return @tr("Точка доступа"); }
+        if kind == "hypervisor" { return @tr("Гипервизор"); }
+        if kind == "server" { return @tr("Сервер"); }
+        if kind == "nas" { return @tr("Хранилище"); }
+        if kind == "pc" { return @tr("Компьютер"); }
+        if kind == "phone" { return @tr("Телефон"); }
+        if kind == "printer" { return @tr("Принтер"); }
+        if kind == "camera" { return @tr("Камера"); }
+        if kind == "media" { return @tr("ТВ и медиа"); }
+        if kind == "iot" { return @tr("Умный дом"); }
+        if kind == "internet" { return @tr("Интернет"); }
+        if kind == "network" { return @tr("Подсеть"); }
+        return @tr("Неизвестно");
+    }
+
+    public pure function fact(key: string) -> string {
+        if key == "dns" { return @tr("Имя в DNS"); }
+        if key == "netbios" { return @tr("Имя NetBIOS"); }
+        if key == "http" { return @tr("Веб-страница"); }
+        if key == "server" { return @tr("Веб-сервер"); }
+        if key == "ssh" { return @tr("SSH"); }
+        if key == "virt" { return @tr("Виртуальная машина"); }
+        if key == "pve" { return "Proxmox"; }
+        if key == "first-seen" { return @tr("Впервые замечен"); }
+        if key == "last-seen" { return @tr("Последний раз в сети"); }
+        if key == "switch-port" { return @tr("Порт коммутатора"); }
+        if key == "vlan" { return @tr("VLAN"); }
+        if key == "same-mac" { return @tr("Тот же MAC у адресов"); }
+        return key;
+    }
+
+    // Цвет VLAN: по номеру из небольшой палитры, одинаковый везде.
+    public pure function vlan(id: int) -> color {
+        if id <= 0 { return Theme.ink-3; }
+        if Math.mod(id, 8) == 0 { return #5b93ff; }
+        if Math.mod(id, 8) == 1 { return #3fb6a8; }
+        if Math.mod(id, 8) == 2 { return #e2b04a; }
+        if Math.mod(id, 8) == 3 { return #e58cc6; }
+        if Math.mod(id, 8) == 4 { return #8fcf5a; }
+        if Math.mod(id, 8) == 5 { return #a993ff; }
+        if Math.mod(id, 8) == 6 { return #ef8b5b; }
+        return #7fcbe9;
+    }
+
+    public pure function message(key: string, arg: string) -> string {
+        if key == "ssh" { return @tr("Открываю SSH к {}", arg); }
+        if key == "web" { return @tr("Открываю {}", arg); }
+        if key == "rdp" { return @tr("Запускаю RDP к {}", arg); }
+        if key == "smb" { return @tr("Открываю общие папки {}", arg); }
+        if key == "wol" { return @tr("Пакет пробуждения отправлен на {}", arg); }
+        if key == "copied" { return @tr("Скопировано: {}", arg); }
+        if key == "snmp-none" { return @tr("SNMP: никто из оборудования не ответил — не та community или SNMP выключен"); }
+        if key == "snmp-done" { return @tr("SNMP: ответило устройств {}, связи по портам — на карте", arg); }
+        if key == "snmp-asking" { return @tr("Спрашиваю коммутаторы по SNMP…"); }
+        if key == "saved-csv" { return @tr("Таблица сохранена: {}", arg); }
+        if key == "saved-zabbix" { return @tr("Файл для Zabbix: {} · импорт: Data collection → Hosts → Import, картинки не отмечать", arg); }
+        if key == "pve-asking" { return @tr("Спрашиваю Proxmox…"); }
+        if key == "pt-asking" { return @tr("Спрашиваю Portainer…"); }
+        if key == "pt-done" { return @tr("Portainer: контейнеров {}, сети Docker — на карте под своими хостами", arg); }
+        if key == "zbx-asking" { return @tr("Спрашиваю Zabbix…"); }
+        if key == "zbx-sending" { return @tr("Отправляю в Zabbix…"); }
+        if key == "zbx-sent" { return @tr("Zabbix: узлы и карта отправлены, дашборд «Сеть — ip-scanner» обновлён"); }
+        if key == "pve-done" { return @tr("Proxmox: имена у устройств: {}", arg); }
+        if key == "saved" { return @tr("Схема сохранена: {}", arg); }
+        if key == "no-networks" { return @tr("Отметьте хотя бы одну сеть"); }
+        if key == "error" { return @tr("Не получилось: {}", arg); }
+        return arg;
+    }
+}

@@ -1,0 +1,9 @@
+/target
+*.exe
+dist/trust-cert.ps1
+*.pdb
+.DS_Store
+ip-scanner.json
+dist/ipscan-linux-x86_64*
+dist/windows.sha256
+dist/SHA256SUMS*

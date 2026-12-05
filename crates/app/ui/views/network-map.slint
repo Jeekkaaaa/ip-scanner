@@ -1,0 +1,269 @@
+// Карта сети. Координаты считает Rust (src/map_layout.rs), здесь только рисуем.
+// Масштаб `scale` умножает координаты, размеры, отступы и шрифты: так щелчки
+// попадают ровно в плитки при любом масштабе.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { MapNode, MapEdge, MapFrame } from "../types.slint";
+import { IconButton } from "../components/controls.slint";
+import { NodeCard } from "map-node.slint";
+
+export component NetworkMap inherits Rectangle {
+    in property <[MapNode]> nodes;
+    in property <[MapEdge]> edges;
+    in property <length> map-w;
+    in property <length> map-h;
+    in property <string> selected-ip;
+    callback select(string);
+    callback open(string);
+    callback remove-node(string);
+    callback fold(string);
+    callback toggle-vlan-view();
+    in property <[MapFrame]> frames;
+    in property <[string]> lines;
+    in property <string> map-style;
+    callback set-style(string);
+    in property <bool> vlan-view;
+    // Есть ли вообще VLAN (по SNMP): иначе переключатель не нужен.
+    in property <bool> has-vlans;
+
+    // Масштаб. Пока его не трогали, карта вписывается в окно сама.
+    in-out property <float> zoom: 1;
+    property <bool> auto-fit: true;
+    property <float> fit-zoom: root.map-w > 0 && root.map-h > 0
+        ? max(0.3, min(1, min((root.width - 48px) / root.map-w, (root.height - 48px) / root.map-h)))
+        : 1;
+    changed fit-zoom => { if root.auto-fit { root.zoom = root.fit-zoom; } }
+    init => { if root.auto-fit { root.zoom = root.fit-zoom; } }
+
+    // Масштаб к точке (vx, vy) видимой области: то, что под ней, остаётся на месте.
+    function zoom-at(z: float, vx: length, vy: length) {
+        let oz = root.zoom;
+        let nz = max(0.3, min(2, z));
+        let ox = max(0px, (sv.visible-width - root.map-w * oz) / 2);
+        let oy = max(0px, (sv.visible-height - root.map-h * oz) / 2);
+        let wx = (vx - sv.content-x - ox) / oz;
+        let wy = (vy - sv.content-y - oy) / oz;
+        root.auto-fit = false;
+        root.zoom = nz;
+        let nox = max(0px, (sv.visible-width - root.map-w * nz) / 2);
+        let noy = max(0px, (sv.visible-height - root.map-h * nz) / 2);
+        let cw = max(sv.visible-width, root.map-w * nz);
+        let ch = max(sv.visible-height, root.map-h * nz);
+        sv.content-x = max(sv.visible-width - cw, min(0px, vx - (wx * nz + nox)));
+        sv.content-y = max(sv.visible-height - ch, min(0px, vy - (wy * nz + noy)));
+    }
+    // Кнопки и клавиши — к центру видимой области.
+    function set-zoom(z: float) {
+        root.zoom-at(z, sv.visible-width / 2, sv.visible-height / 2);
+    }
+    function fit() {
+        root.auto-fit = true;
+        root.zoom = root.fit-zoom;
+        sv.content-x = 0;
+        sv.content-y = 0;
+    }
+
+    background: Theme.canvas;
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.modifiers.control && (e.text == "+" || e.text == "=") { root.set-zoom(root.zoom * 1.2); return accept; }
+            if e.modifiers.control && e.text == "-" { root.set-zoom(root.zoom / 1.2); return accept; }
+            if e.modifiers.control && e.text == "0" { root.fit(); return accept; }
+            reject
+        }
+    }
+
+    if nodes.length == 0 : VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        Text {
+            text: @tr("Карта появится после скана");
+            font-family: Theme.serif;
+            font-size: Theme.t-headline;
+            color: Theme.ink;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: @tr("Интернет → шлюз → подсеть → оборудование → устройства. Что к чему подключено, можно указать в карточке устройства");
+            font-size: Theme.t-body;
+            color: Theme.ink-2;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    sv := ScrollView {
+        visible: root.nodes.length > 0;
+        content-width: max(self.width, root.map-w * root.zoom);
+        content-height: max(self.height, root.map-h * root.zoom);
+
+        // Фон: колесо — масштаб к курсору, перетаскивание — двигать карту.
+        TouchArea {
+            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+            scroll-event(e) => {
+                // Позиция — в координатах содержимого; переводим в видимую область.
+                root.zoom-at(root.zoom * (e.delta-y > 0 ? 1.1 : 1 / 1.1),
+                    self.mouse-x + sv.content-x, self.mouse-y + sv.content-y);
+                accept
+            }
+            // Содержимое сдвигается вместе с этой областью, поэтому разница
+            // «сейчас − где нажали» каждый раз даёт только новый сдвиг.
+            moved => {
+                if self.pressed {
+                    let cw = max(sv.visible-width, root.map-w * root.zoom);
+                    let ch = max(sv.visible-height, root.map-h * root.zoom);
+                    sv.content-x = max(sv.visible-width - cw, min(0px, sv.content-x + self.mouse-x - self.pressed-x));
+                    sv.content-y = max(sv.visible-height - ch, min(0px, sv.content-y + self.mouse-y - self.pressed-y));
+                }
+            }
+            clicked => { keys.focus(); }
+        }
+        Rectangle {
+            x: max(0px, (parent.width - root.map-w * root.zoom) / 2);
+            y: max(0px, (parent.height - root.map-h * root.zoom) / 2);
+            width: root.map-w * root.zoom;
+            height: root.map-h * root.zoom;
+            // Рамки групп — под всем остальным.
+            for f in root.frames : Rectangle {
+                x: f.x * root.zoom;
+                y: f.y * root.zoom;
+                width: f.w * root.zoom;
+                height: f.h * root.zoom;
+                border-radius: Theme.r-xl * root.zoom;
+                border-width: 1px;
+                border-color: Theme.border-hover;
+                background: Theme.widget.with-alpha(0.45);
+                if f.label != "" : Text {
+                    x: 4px;
+                    y: -16px * root.zoom;
+                    text: f.label;
+                    color: Theme.ink-3;
+                    font-size: Theme.t-caption * root.zoom;
+                }
+            }
+            // Наклонные линии «Солнца»: один контур на цвет.
+            for cmd[i] in root.lines : Path {
+                x: 0;
+                y: 0;
+                width: root.map-w * root.zoom;
+                height: root.map-h * root.zoom;
+                viewbox-width: root.map-w / 1px;
+                viewbox-height: root.map-h / 1px;
+                commands: cmd != "" ? cmd : "M 0 0";
+                fill: transparent;
+                stroke: i == 1 ? Theme.primary.with-alpha(0.7)
+                    : i == 2 ? Theme.kind-hypervisor.with-alpha(0.8)
+                    : i == 3 ? Theme.kind-router.with-alpha(0.85)
+                    : Theme.border-hover;
+                stroke-width: i == 3 ? 3px : 1.5px;
+            }
+            for e in root.edges : Rectangle {
+                x: e.x * root.zoom;
+                y: e.y * root.zoom;
+                width: max(1px, e.w * root.zoom);
+                height: max(1px, e.h * root.zoom);
+                opacity: e.dim ? 0.35 : 1;
+                background: e.tone == 1 ? Theme.primary.with-alpha(0.7)
+                    : e.tone == 2 ? Theme.kind-hypervisor.with-alpha(0.8)
+                    : Theme.border-hover;
+            }
+            for n in root.nodes : NodeCard {
+                node: n;
+                scale: root.zoom;
+                selected: n.ip != "" && n.ip == root.selected-ip;
+                select => { if n.ip != "" { root.select(n.ip); } keys.focus(); }
+                open => { if n.ip != "" { root.open(n.ip); } }
+                remove => { root.remove-node(n.id); }
+                fold => { root.fold(n.id); }
+            }
+        }
+    }
+
+    // Управление масштабом и выгрузка — в правом нижнем углу.
+    if root.nodes.length > 0 : Rectangle {
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 16px;
+        width: bar.preferred-width;
+        height: bar.preferred-height;
+        border-radius: Theme.r-md;
+        background: Theme.overlay;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: Theme.dark ? #00000055 : #1c191714;
+        bar := HorizontalLayout {
+            padding: 4px;
+            spacing: 2px;
+            IconButton {
+                icon: @image-url("../icons/minus.svg");
+                tooltip: @tr("Мельче (Ctrl −)");
+                clicked => { root.set-zoom(root.zoom / 1.2); }
+            }
+            Text {
+                text: round(root.zoom * 100) + "%";
+                width: 44px;
+                color: Theme.ink-2;
+                font-size: Theme.t-label;
+                font-family: Theme.mono;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: @image-url("../icons/plus.svg");
+                tooltip: @tr("Крупнее (Ctrl +)");
+                clicked => { root.set-zoom(root.zoom * 1.2); }
+            }
+            IconButton {
+                icon: @image-url("../icons/maximize.svg");
+                tooltip: @tr("Вписать в окно (Ctrl 0)");
+                active: root.auto-fit;
+                clicked => { root.fit(); }
+            }
+            // Вид раскладки.
+            for st[i] in [
+                { key: "tree", title: @tr("Дерево") },
+                { key: "left-right", title: @tr("Вбок") },
+                { key: "groups", title: @tr("Группы") },
+                { key: "sun", title: @tr("Солнце") },
+            ] : Rectangle {
+                width: stt.preferred-width + 14px;
+                height: 30px;
+                border-radius: Theme.r-sm;
+                background: root.map-style == st.key ? Theme.widget : sta.has-hover ? Theme.hover : transparent;
+                accessible-role: button;
+                accessible-label: st.title;
+                accessible-action-default => { root.set-style(st.key); }
+                sta := TouchArea { mouse-cursor: pointer; clicked => { root.set-style(st.key); } }
+                stt := Text {
+                    text: st.title;
+                    color: root.map-style == st.key ? Theme.ink : Theme.ink-2;
+                    font-size: Theme.t-label;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle { width: 1px; background: Theme.border; }
+            if root.has-vlans : Rectangle {
+                width: vl.preferred-width + 16px;
+                height: 30px;
+                border-radius: Theme.r-sm;
+                background: root.vlan-view ? Theme.widget : vta.has-hover ? Theme.hover : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Группировать по VLAN");
+                accessible-action-default => { root.toggle-vlan-view(); }
+                vta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-vlan-view(); } }
+                vl := Text {
+                    text: @tr("по VLAN");
+                    color: root.vlan-view ? Theme.ink : Theme.ink-2;
+                    font-size: Theme.t-label;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

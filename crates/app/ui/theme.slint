@@ -1,0 +1,75 @@
+// Токены оформления. Структура, шкалы, шрифты и радиусы — из Nailhood
+// (frontend/DESIGN.md). Цвета — палитра «Ночная смена» под сетевой инструмент:
+// тёмно-синий фон, электрический синий акцент, у каждого типа устройства свой цвет.
+
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // 0 — как в системе, 1 — светлая, 2 — тёмная.
+    in-out property <int> mode: 0;
+    out property <bool> dark: mode == 2 || (mode == 0 && Palette.color-scheme == ColorScheme.dark);
+
+    out property <color> canvas: dark ? #0a101c : #f1f4f9;
+    out property <color> page: dark ? #0d1424 : #e8edf5;
+    out property <color> card: dark ? #121b2e : #fbfcfe;
+    out property <color> widget: dark ? #172238 : #e6ecf5;
+    out property <color> overlay: dark ? #1c2942 : #fbfcfe;
+    out property <color> elevated: dark ? #22304d : #ffffff;
+    out property <color> hover: dark ? #dfe8fa10 : #0b18300b;
+    out property <color> ink: dark ? #e2e9f6 : #0f1830;
+    out property <color> ink-2: dark ? #e2e9f6ad : #0f1830b0;
+    // На светлой теме вторичный текст был около 3,7:1; теперь не ниже 4,5:1 на всех подложках.
+    out property <color> ink-3: dark ? #e2e9f68a : #0f18309c;
+    out property <color> border: dark ? #9fb4e01f : #0f183017;
+    out property <color> border-hover: dark ? #9fb4e038 : #0f183029;
+    out property <color> primary: dark ? #5b93ff : #2456d6;
+    out property <color> primary-hover: dark ? #7aa8ff : #1b45b3;
+    out property <color> primary-active: dark ? #4479e6 : #153790;
+    out property <color> primary-fg: dark ? #07101f : #ffffff;
+    out property <color> primary-subtle: dark ? #5b93ff2e : #2456d61f;
+    // Рамка фокуса непрозрачная: полупрозрачную в 1 px было не разглядеть.
+    out property <color> focus: dark ? #5b93ff : #2456d6;
+    out property <color> success: dark ? #3ed39a : #13804f;
+    out property <color> warning: dark ? #f2b84b : #8f6300;
+    out property <color> danger: dark ? #ff6b6b : #c0322f;
+    out property <color> info: dark ? #56c2f0 : #1f6fa8;
+    out property <color> success-subtle: dark ? #3ed39a29 : #13804f1f;
+    out property <color> warning-subtle: dark ? #f2b84b29 : #8f63001f;
+    out property <color> danger-subtle: dark ? #ff6b6b29 : #c0322f1f;
+    out property <color> info-subtle: dark ? #56c2f029 : #1f6fa81f;
+
+    // Цвет типа устройства: иконка и её подложка в таблице и на карте.
+    out property <color> kind-router: dark ? #64a8ee : #2a64a8;
+    out property <color> kind-hypervisor: dark ? #a993ff : #5b45c4;
+    out property <color> kind-server: dark ? #3fb6a8 : #0f766c;
+    out property <color> kind-nas: dark ? #e2b04a : #8a6100;
+    out property <color> kind-pc: dark ? #93a7bd : #4a5d72;
+    out property <color> kind-phone: dark ? #e58cc6 : #a3367f;
+    out property <color> kind-printer: dark ? #d0a877 : #7d5a2c;
+    out property <color> kind-camera: dark ? #ef6b5b : #b3382b;
+    out property <color> kind-media: dark ? #7fcbe9 : #1f6f93;
+    out property <color> kind-iot: dark ? #8fcf5a : #4b7a1c;
+    out property <color> kind-unknown: dark ? #9aa3ab : #6b747c;
+
+    // Радиусы
+    out property <length> r-xs: 4px;
+    out property <length> r-sm: 8px;
+    out property <length> r-md: 10px;
+    out property <length> r-lg: 12px;
+    out property <length> r-xl: 16px;
+    out property <length> r-full: 9999px;
+
+    // Шрифты: заголовки — Literata, интерфейс — Inter, технические значения — Geist Mono
+    out property <string> serif: "Literata";
+    out property <string> sans: "Inter";
+    out property <string> mono: "Geist Mono";
+
+    // Размеры текста
+    out property <length> t-caption: 11px;
+    out property <length> t-label: 12px;
+    out property <length> t-body: 14px;
+    out property <length> t-list: 15px;
+    out property <length> t-title: 16px;
+    out property <length> t-headline: 20px;
+    out property <length> t-display: 26px;
+}

@@ -1,0 +1,194 @@
+// Плитка узла карты: значок, имя, адрес, сворачивание ветки и удаление
+// своего узла (второе нажатие или Delete в течение трёх секунд).
+
+import { Theme } from "../theme.slint";
+import { MapNode } from "../types.slint";
+import { Icon, KeyFocus } from "../components/controls.slint";
+import { Kinds } from "../components/kinds.slint";
+
+export component NodeCard inherits Rectangle {
+    in property <MapNode> node;
+    in property <bool> selected;
+    in property <float> scale: 1;
+    callback select();
+    callback open();
+    callback remove();
+    callback fold();
+
+    property <bool> is-group: node.role == "internet" || node.role == "network" || node.role == "more" || node.role == "vlan" || node.role == "docker";
+    property <bool> manual: node.role == "manual";
+    property <bool> by-ip: node.label == "" && node.ip != "" && node.role != "more";
+    // Удаление ручного узла — вторым нажатием на крестик (или Delete дважды) в течение трёх секунд.
+    property <bool> armed: false;
+    function ask-remove() {
+        if !root.manual { return; }
+        if root.armed {
+            root.armed = false;
+            root.remove();
+        } else {
+            root.armed = true;
+        }
+    }
+    Timer {
+        interval: 3s;
+        running: root.armed;
+        triggered => { root.armed = false; }
+    }
+
+    x: node.x * scale;
+    y: node.y * scale;
+    width: node.w * scale;
+    height: node.h * scale;
+    border-radius: Theme.r-lg * scale;
+    background: is-group ? Theme.widget : Theme.card;
+    border-width: nk.focused ? 2px : selected ? 1.5px : 1px;
+    border-color: nk.focused ? Theme.focus : selected ? Theme.primary
+        : manual ? Theme.primary.with-alpha(0.45)
+        : ta.has-hover && node.ip != "" ? Theme.border-hover : Theme.border;
+    drop-shadow-blur: selected ? 12px : 0px;
+    drop-shadow-color: Theme.dark ? #00000066 : #1c19171a;
+    drop-shadow-offset-y: 2px;
+    opacity: node.dim ? 0.32 : 1;
+    animate border-color, opacity { duration: 120ms; }
+    accessible-role: button;
+    accessible-label: node.virt != "" ? node.label + " " + node.sub + " " + @tr("виртуальная машина {}", node.virt) : node.label + " " + node.sub;
+    accessible-action-default => { select(); }
+
+    ta := TouchArea {
+        mouse-cursor: root.node.ip != "" ? pointer : default;
+        clicked => { root.select(); }
+        double-clicked => { root.open(); }
+    }
+    nk := KeyFocus {
+        enter-opens: true;
+        removable: root.manual;
+        activate => { root.select(); }
+        open => { root.open(); }
+        remove => { root.ask-remove(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px * root.scale;
+        padding-right: 10px * root.scale;
+        spacing: 10px * root.scale;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 30px * root.scale;
+                height: 30px * root.scale;
+                border-radius: Theme.r-sm * root.scale;
+                background: root.node.role == "vlan" ? Kinds.vlan(root.node.vlan-id).with-alpha(0.2)
+                    : root.is-group ? Theme.card : Kinds.tint(root.node.kind).with-alpha(Theme.dark ? 0.16 : 0.12);
+                Icon {
+                    source: Kinds.icon(root.node.role == "internet" ? "internet" : root.node.role == "network" || root.node.role == "vlan" ? "network" : root.node.kind);
+                    tint: root.node.role == "vlan" ? Kinds.vlan(root.node.vlan-id) : root.is-group ? Theme.ink-2 : Kinds.tint(root.node.kind);
+                    size: 16px * root.scale;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            // Без имени крупно IP, а под ним тип: так одинаковые «Сервер» не повторяются.
+            Text {
+                text: root.node.role == "more" ? @tr("Ещё {}", root.node.label)
+                    : root.node.label != "" ? root.node.label
+                    : root.by-ip ? root.node.ip + (root.node.extra != "" ? " " + root.node.extra : "")
+                    : Kinds.label(root.node.role == "internet" ? "internet" : root.node.kind);
+                font-family: root.by-ip ? Theme.mono : Theme.sans;
+                color: Theme.ink;
+                font-size: 12px * root.scale;
+                font-weight: root.is-group ? 600 : 500;
+                overflow: elide;
+            }
+            if root.node.sub != "" : Text {
+                text: root.by-ip ? Kinds.label(root.node.kind)
+                    : root.node.extra != "" ? root.node.sub + " " + root.node.extra
+                    : root.node.sub;
+                font-family: root.manual || root.by-ip ? Theme.sans : Theme.mono;
+                color: Theme.ink-3;
+                font-size: Theme.t-caption * root.scale;
+                overflow: elide;
+            }
+        }
+        if root.node.virt != "" && !root.manual : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 18px * root.scale;
+                width: vm.preferred-width + 10px * root.scale;
+                border-radius: Theme.r-xs * root.scale;
+                background: Theme.kind-hypervisor.with-alpha(Theme.dark ? 0.16 : 0.12);
+                vm := Text {
+                    text: root.node.virt == "LXC" ? "LXC" : root.node.virt == "Docker" ? "Docker" : @tr("ВМ");
+                    color: Theme.kind-hypervisor;
+                    font-size: 10.5px * root.scale;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.manual : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 22px * root.scale;
+                height: 22px * root.scale;
+                border-radius: Theme.r-xs * root.scale;
+                // Крестик виден не только под мышью: у выбранного узла, в фокусе и когда удаление взведено.
+                background: root.armed ? Theme.danger-subtle : del.has-hover ? Theme.hover : transparent;
+                opacity: ta.has-hover || del.has-hover || root.selected || nk.focused || root.armed ? 1 : 0;
+                animate opacity { duration: 120ms; }
+                accessible-role: button;
+                accessible-label: root.armed ? @tr("Нажмите ещё раз, чтобы удалить узел") : @tr("Удалить узел");
+                accessible-action-default => { root.ask-remove(); }
+                del := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.ask-remove(); }
+                }
+                Icon { source: @image-url("../icons/x.svg"); tint: root.armed ? Theme.danger : Theme.ink-3; size: 12px * root.scale; }
+            }
+        }
+    }
+
+    // Полоска VLAN у левой кромки.
+    if root.node.vlan-id > 0 && root.node.role != "vlan" : Rectangle {
+        x: 0;
+        y: 10px * root.scale;
+        width: 3px * root.scale;
+        height: parent.height - 20px * root.scale;
+        border-radius: 1.5px * root.scale;
+        background: Kinds.vlan(root.node.vlan-id);
+    }
+
+    // Свернуть ветку: кнопка на нижней кромке плитки, у свёрнутой — сколько скрыто.
+    if root.node.fold != 0 : Rectangle {
+        property <length> s: 18px * root.scale;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.s / 2;
+        width: max(self.s, fl.preferred-width + 10px * root.scale);
+        height: self.s;
+        border-radius: self.s / 2;
+        border-width: fk.focused ? 2px : 1px;
+        border-color: fk.focused ? Theme.focus : Theme.border-hover;
+        background: fta.has-hover ? Theme.elevated : Theme.overlay;
+        accessible-role: button;
+        accessible-label: root.node.fold == 2 ? @tr("Развернуть, скрыто {}", root.node.hidden) : @tr("Свернуть ветку");
+        accessible-action-default => { root.fold(); }
+        fta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.fold(); }
+        }
+        fk := KeyFocus {
+            activate => { root.fold(); }
+        }
+        fl := Text {
+            text: root.node.fold == 2 ? "+" + root.node.hidden : "−";
+            color: Theme.ink-2;
+            font-size: 11px * root.scale;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
