@@ -28,6 +28,7 @@ pub(super) fn wire(ui: &AppWindow, ctl: &Rc<Ctl>) {
     on!(on_check, |c| c.check_update(true));
     on!(on_install, |c| c.install_update());
     on!(on_open_page, |c| c.open_release_page());
+    on!(on_open_support, |c| c.open_support_page());
     on!(on_set_auto, |c, on| c.set_update_auto(on));
 }
 
@@ -191,6 +192,12 @@ impl Ctl {
             .map(|r| r.page.clone())
             .unwrap_or_else(|| up::RELEASES_PAGE.to_string());
         if let Err(e) = scanner_actions::web(&page) {
+            self.toast("error", &e.to_string(), true);
+        }
+    }
+
+    fn open_support_page(&self) {
+        if let Err(e) = scanner_actions::web(up::SUPPORT_PAGE) {
             self.toast("error", &e.to_string(), true);
         }
     }

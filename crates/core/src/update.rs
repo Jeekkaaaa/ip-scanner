@@ -12,6 +12,8 @@ use serde_json::Value;
 pub const REPO: &str = "Jeekkaaaa/ip-scanner";
 /// Страница всех выпусков — для тех, кому заменить файл нельзя.
 pub const RELEASES_PAGE: &str = "https://github.com/Jeekkaaaa/ip-scanner/releases";
+/// Страница проекта на Ko-fi — «Поддержать проект» в «Настройки → Обновления».
+pub const SUPPORT_PAGE: &str = "https://ko-fi.com/jeekkaaaa";
 pub const SUMS: &str = "SHA256SUMS";
 pub const SUMS_SIG: &str = "SHA256SUMS.sig";
 /// Окно проверяет само не чаще раза в сутки (с запасом, чтобы ежедневный
