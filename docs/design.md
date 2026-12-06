@@ -1,13 +1,15 @@
-# Оформление
+# Design
 
-Основа — шкала отступов 4 px, радиусы 8/10/12/16 px, Literata для заголовков, Inter для интерфейса, блоки отличаются тоном фона, а не рамками, один акцент на экран.
+[Русский](design.ru.md) · **English**
 
-Цвета под задачу сетевого инструмента — палитра «Ночная смена» (выбрана 17.11.2026 из трёх вариантов: графит и бирюза, ночная смена, сигнал):
+The base is a 4 px spacing scale, radii of 8/10/12/16 px, Literata for headings, Inter for the interface. Blocks differ by background tone, not by borders. One accent per screen.
 
-- тёмная тема: фон #0a101c, карточки #121b2e, текст #e2e9f6, акцент #5b93ff;
-- светлая: фон #f1f4f9, карточки #fbfcfe, текст #0f1830, акцент #2456d6;
-- у каждого типа устройства свой цвет иконки и подложки (`Theme.kind-*`, `Kinds.tint`): маршрутизатор синий, сервер бирюзовый, гипервизор фиолетовый, хранилище янтарный, камера красный, телефон розовый, умный дом зелёный.
+The colours fit a network tool: the "Night shift" palette (chosen on 17.11.2026 from three options: graphite and teal, night shift, signal):
 
-Технические значения (IP, MAC, порты, отклик, подсети) — Geist Mono.
+- dark theme: background #0a101c, cards #121b2e, text #e2e9f6, accent #5b93ff;
+- light theme: background #f1f4f9, cards #fbfcfe, text #0f1830, accent #2456d6;
+- each device type has its own icon and backing colour (`Theme.kind-*`, `Kinds.tint`): router is blue, server teal, hypervisor violet, storage amber, camera red, phone pink, smart home green.
 
-Все значения — в `crates/app/ui/theme.slint`.
+Technical values (IP, MAC, ports, latency, subnets) use Geist Mono.
+
+All values are in `crates/app/ui/theme.slint`.

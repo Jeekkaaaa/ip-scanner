@@ -1,112 +1,114 @@
-# Устройство программы
+# How the program works
 
-## Скан
+[Русский](architecture.ru.md) · **English**
 
-`scanner_core::scan` получает список сетей и реализацию трейта `Probes` и шлёт события в канал:
+## Scan
 
-1. Таблица соседей системы (ARP-кэш) — то, что известно без запросов.
-2. Для каждого адреса сети параллельно ping и ARP-запрос (до 256 одновременно). Ответил хотя бы один — устройство живо, сразу уходит событие `Host`.
-3. Подробности: обратный DNS, NetBIOS, порты; сколько устройств одновременно и с какой паузой между портами, задаёт `PortMode` (тихо — 8 устройств и 150 мс, быстро — 48 и разом, без портов — порты пропускаются); затем заголовок HTTP на открытых портах 80/8080/5000 и баннер SSH на 22.
-4. Классификация `classify` и повторное событие `Host` с `complete = true`.
+`scanner_core::scan` receives a list of networks and an implementation of the `Probes` trait, and sends events into a channel:
 
-Режим «Без следов» (`PortMode::Stealth`, `core/src/pace.rs`): портов нет; адреса перемешаны; запросы идут через очередь по одному с паузой 100–300 мс со случайным разбросом, а ответы ждутся параллельно — /24 около минуты. В своей сети — только ARP (сначала берётся то, что уже есть в таблице соседей, к ним ничего не отправляется), за роутером — только ping. Имя — только у DNS-сервера сети (`Probes::dns_name`), без NetBIOS и mDNS к устройству. На Linux без прав ARP вызывается пустой UDP-датаграммой на порт 9 — одна датаграмма на адрес. Тихий режим тоже больше не пингует всю подсеть разом: 64 адреса одновременно вместо 256.
+1. The system's neighbour table (ARP cache): what is known without any queries.
+2. For every address of the network, ping and an ARP request in parallel (up to 256 at once). If at least one answers, the device is alive and a `Host` event is sent at once.
+3. Details: reverse DNS, NetBIOS, ports. `PortMode` sets how many devices are probed at once and the pause between ports (quiet: 8 devices and 150 ms; fast: 48 and all at once; no ports: ports are skipped). Then the HTTP title on open ports 80/8080/5000 and the SSH banner on 22.
+4. Classification with `classify` and a repeated `Host` event with `complete = true`.
 
-Сеть больше /20 урезается до /20 вокруг своего адреса (`NetworkInfo::scan_targets`).
+The "Stealth" mode (`PortMode::Stealth`, `core/src/pace.rs`): no ports; addresses are shuffled; requests go through a queue one at a time with a 100–300 ms pause with random jitter, while replies are awaited in parallel, so a /24 takes about a minute. On the local network only ARP is used (what is already in the neighbour table is taken first, and nothing is sent to those devices); behind a router only ping. The name comes only from the network's DNS server (`Probes::dns_name`), with no NetBIOS or mDNS to the device. On Linux without privileges, ARP is triggered by an empty UDP datagram to port 9, one datagram per address. The quiet mode also no longer pings the whole subnet at once: 64 addresses at a time instead of 256.
 
-Диапазон за роутером (`NetworkInfo::range`, от /16 до одного адреса) — сеть с `if_index = 0`: ARP и «этот компьютер» для неё пропускаются, устройства находит только ping. В дереве она висит под шлюзом сети по умолчанию.
+A network larger than /20 is cut down to a /20 around its own address (`NetworkInfo::scan_targets`).
 
-Окно забирает события таймером раз в 100 мс и обновляет модели Slint пачкой: новые устройства пересобирают список, обновления меняют строки на месте.
+A range behind a router (`NetworkInfo::range`, from /16 to a single address) is a network with `if_index = 0`: ARP and "this computer" are skipped for it, and devices are found only by ping. In the tree it hangs under the gateway of the default network.
 
-## Пробы по ОС
+The window takes events with a timer every 100 ms and updates the Slint models in a batch: new devices rebuild the list, updates change rows in place.
+
+## Probes by OS
 
 | | Windows | Linux |
 |---|---|---|
-| ping | IcmpSendEcho в пуле блокирующих потоков | ICMP-сокет (surge-ping) |
-| ARP | ResolveIpNetEntry2, GetIpNetTable2 | UDP-датаграмма на порт 9 и чтение /proc/net/arp |
-| имена | свой PTR-запрос к локальному DNS, NetBIOS UDP 137 | то же |
-| порты | TCP connect, 800 мс | то же |
+| ping | IcmpSendEcho in a pool of blocking threads | ICMP socket (surge-ping) |
+| ARP | ResolveIpNetEntry2, GetIpNetTable2 | UDP datagram to port 9 and reading /proc/net/arp |
+| names | own PTR query to the local DNS, NetBIOS UDP 137 | same |
+| ports | TCP connect, 800 ms | same |
 
-Прав администратора и Npcap не нужно.
+No administrator rights and no Npcap needed.
 
-## Карта
+## Map
 
-`scanner_core::topology::build(nets, hosts, wiring)` строит дерево: интернет → шлюз → подсеть → оборудование → устройства. Скан видит сеть по IP и знает только «устройство в этой подсети», глубже дерево собирается из трёх источников:
+`scanner_core::topology::build(nets, hosts, wiring)` builds the tree: internet → gateway → subnet → equipment → devices. The scan sees the network by IP and knows only "a device in this subnet"; the tree goes deeper using three sources:
 
-- сетевое оборудование (`DeviceKind::Switch`, `AccessPoint`, второй `Router`) угадывает `classify` по имени, заголовку веб-страницы и производителю;
-- ВМ и контейнеры узнаются по блоку MAC гипервизора (`core/src/virt.rs`: Proxmox, VMware, Hyper-V, VirtualBox, QEMU/KVM, Xen, Docker). Если гипервизор в подсети один, его ВМ встают под него. У самого гипервизора мост может иметь MAC из того же блока, поэтому гипервизор виртуальным не считается;
-- ручная разводка `Wiring` из настроек: кто к чему подключён и коммутаторы без IP. Устройство в ней — по MAC (переживает смену адреса), сеть — по MAC шлюза или подсети (`NetworkInfo::wiring_key`). Ссылка на пропавший узел или в другую подсеть отбрасывается, кольца разрываются.
+- network equipment (`DeviceKind::Switch`, `AccessPoint`, a second `Router`) is guessed by `classify` from the name, the web page title and the vendor;
+- VMs and containers are recognised by the hypervisor's MAC block (`core/src/virt.rs`: Proxmox, VMware, Hyper-V, VirtualBox, QEMU/KVM, Xen, Docker). If there is one hypervisor in the subnet, its VMs go under it. The hypervisor's own bridge may have a MAC from the same block, so the hypervisor itself is not counted as virtual;
+- manual wiring `Wiring` from the settings: what is connected to what, and switches without an IP. A device in it is identified by MAC (survives an address change), a network by the MAC of its gateway or by the subnet (`NetworkInfo::wiring_key`). A reference to a missing node or to another subnet is dropped, and loops are broken.
 
-Адреса с общим MAC в одной подсети (`topology::shared_mac`, не больше трёх — иначе это прокси-ARP роутера) сливаются в один узел, остальные адреса — в `extra_ips`.
+Addresses with a shared MAC in one subnet (`topology::shared_mac`, at most three, otherwise it is the router's proxy ARP) are merged into one node, and the other addresses go to `extra_ips`.
 
-Свои названия и типы (`core/src/notes.rs`, ключ — `Host::key`, то есть MAC) окно накладывает на каждое пришедшее устройство; снятый ручной тип угадывается заново.
+The window applies custom names and types (`core/src/notes.rs`, key is `Host::key`, that is, the MAC) to every device that arrives; a manual type that was cleared is guessed again.
 
-У каждой связи вид (`Link`): из скана — сплошная, вручную — штрихи, ВМ — точки.
+Every link has a kind (`Link`): from the scan, solid; manual, dashes; VM, dots.
 
-`core/src/layout.rs` раскладывает дерево: подсети рядом, под каждым узлом слева ствол, листья — сеткой по 5 в ряд, ниже — ветки со своими детьми. На узел рисуется не больше 300 листьев, остаток — плашкой «Ещё N». `app/src/map_view.rs` переводит раскладку в модели Slint и собирает список «Подключён к» для карточки (`map_view/choices.rs`): оборудование и гипервизоры той же подсети, кроме самого устройства и того, что висит на нём.
+`core/src/layout.rs` lays out the tree: subnets side by side, under each node a trunk on the left, leaves in a grid of 5 per row, below them branches with their own children. At most 300 leaves are drawn per node, and the rest is shown as an "N more" tile. `app/src/map_view.rs` turns the layout into Slint models and builds the "Connected to" list for the card (`map_view/choices.rs`): the equipment and hypervisors of the same subnet, except the device itself and what hangs under it.
 
-Раскладка живёт в ядре: `core/src/layout.rs` — «Дерево», `core/src/layouts/` — «Вбок» (`left_right.rs`), «Группы» (`groups.rs`, рамки `Frame`) и «Солнце» (`sun/`, наклонные линии `Line`, магистрали между коммутаторами толще; раскладка по месту: кольцо устройств растёт, пока не встанет чисто, вложенные центры ищут ближайшее место без пересечений линий — `place.rs`, геометрия — `geom.rs`). Окно рисует наклонные линии одним контуром `Path` на цвет. Та же раскладка идёт в карту Zabbix.
+Layouts live in the core: `core/src/layout.rs` is "Tree", `core/src/layouts/` holds "Sideways" (`left_right.rs`), "Groups" (`groups.rs`, `Frame` boxes) and "Sun" (`sun/`, slanted `Line` lines, trunks between switches are thicker; layout by place: the ring of devices grows until it fits cleanly, nested centres look for the nearest place without line crossings, `place.rs`, geometry in `geom.rs`). The window draws the slanted lines as one `Path` contour per colour. The same layout goes into the Zabbix map.
 
-Поверх раскладки `map_view::render` сворачивает ветки (потомки свёрнутого узла убираются до раскладки, на узле — сколько скрыто) и приглушает то, что не подходит под поиск. Масштаб считает сам интерфейс: координаты, размеры, отступы и шрифты умножаются на `zoom`, поэтому щелчки попадают в плитки при любом масштабе. `app/src/map_export.rs` собирает из той же раскладки SVG и рисует PNG через resvg со встроенными шрифтами.
+On top of the layout, `map_view::render` collapses branches (descendants of a collapsed node are removed before layout, and the node shows how many are hidden) and dims what does not match the search. The interface computes zoom itself: coordinates, sizes, margins and fonts are multiplied by `zoom`, so clicks hit the tiles at any zoom. `app/src/map_export.rs` builds an SVG from the same layout and draws a PNG through resvg with built-in fonts.
 
 ## SNMP
 
-`probes/src/snmp.rs` — свой небольшой клиент SNMP v2c: кодирование GetBulk и разбор ответа (BER) с проверкой границ, обход поддерева порциями. `core/src/snmp/` знает (`read.rs`), какие таблицы читать (sysName, ifName/ifDescr, dot1dBasePortIfIndex, dot1qTpFdbPort с откатом на dot1dTpFdbPort, lldpRemChassisId), и раскладывает устройства (`infer.rs`): устройство видно у всех коммутаторов на пути, ближайший — тот, у кого оно на порту не в сторону шлюза и ниже по чьим портам нет других кандидатов. Если на том же порту гипервизор, ВМ встают под него; если точка доступа — телефоны и прочие беспроводные. VLAN устройства берётся из ключа Q-BRIDGE (fdbId почти всегда равен номеру VLAN), на старой BRIDGE-MIB — VLAN порта по умолчанию (dot1qPvid). Порт дополняют ifAlias, ifHighSpeed, ifOperStatus и PoE (pethPsePortDetectionStatus); транк — порт с тегами в каком-либо VLAN или в нескольких VLAN (битовые маски dot1qVlanCurrentEgressPorts/UntaggedPorts). Панель порта (`PortInfo`) уходит в `Host::panel` коммутатора: сколько MAC на порту и кто из найденных. Вид «по VLAN» на карте (`map_view::regroup_by_vlan`) перестраивает дерево: под подсетью узел на каждый VLAN. Результат — `Host::uplink`; в дереве порядок такой: ручная разводка → SNMP → ВМ под единственным гипервизором.
+`probes/src/snmp.rs` is a small SNMP v2c client of our own: GetBulk encoding and reply parsing (BER) with bounds checks, walking a subtree in chunks. `core/src/snmp/` knows (`read.rs`) which tables to read (sysName, ifName/ifDescr, dot1dBasePortIfIndex, dot1qTpFdbPort with a fallback to dot1dTpFdbPort, lldpRemChassisId) and places devices (`infer.rs`): a device is seen by all switches on its path, and the nearest one is the switch where it sits on a port that does not face the gateway and where the ports below have no other candidates. If there is a hypervisor on the same port, VMs go under it; if it is an access point, phones and other wireless devices. The device's VLAN is taken from the Q-BRIDGE key (fdbId almost always equals the VLAN number); with the old BRIDGE-MIB it is the port's default VLAN (dot1qPvid). A port is supplemented with ifAlias, ifHighSpeed, ifOperStatus and PoE (pethPsePortDetectionStatus); a trunk is a port with tags in some VLAN or in several VLANs (the bit masks dot1qVlanCurrentEgressPorts/UntaggedPorts). The port panel (`PortInfo`) goes into the switch's `Host::panel`: how many MACs are on the port and which of them were found. The "by VLAN" map view (`map_view::regroup_by_vlan`) rebuilds the tree: under a subnet there is a node per VLAN. The result is `Host::uplink`; in the tree the order is: manual wiring → SNMP → VMs under the single hypervisor.
 
 ## Zabbix
 
-`core/src/zabbix/` решает, что завести в Zabbix по последнему ручному скану, и пишет файл импорта. Исходим из голого Zabbix: группы «Сканер/<категория>» и «Сеть <подсеть>» создаются, шаблоны — только из стандартной поставки и только когда будут работать (Proxmox — если открыт 8006, агент — если открыт 10050). Секретов в плане нет: макросы доступа пустые, тип `SECRET_TEXT`.
+`core/src/zabbix/` decides what to create in Zabbix from the last manual scan and writes the import file. We assume a bare Zabbix: the groups "Сканер/<category>" and "Сеть <subnet>" are created (the program names them in Russian); templates come only from the standard distribution and only when they will work (Proxmox if 8006 is open, agent if 10050 is open). There are no secrets in the plan: the access macros are empty, with type `SECRET_TEXT`.
 
-Версии — `version.rs`: 6.0, 6.2, 6.4, 7.0, 7.2, 7.4, 8.0. Чем они отличаются для нас:
+The versions are in `version.rs`: 6.0, 6.2, 6.4, 7.0, 7.2, 7.4, 8.0. How they differ for us:
 
 | | 6.0 | 6.2 | 6.4–7.0 | 7.2–7.4 | 8.0 |
 |---|---|---|---|---|---|
-| группы в файле импорта | `groups` | `host_groups` | `host_groups` | `host_groups` | `host_groups` |
-| ключ API | поле `auth` | поле `auth` | заголовок `Bearer` (поле ещё принимается) | только заголовок | только заголовок |
-| доступ к API у роли | есть | есть | есть | есть | у новых ролей выключен, нужен список методов |
+| groups in the import file | `groups` | `host_groups` | `host_groups` | `host_groups` | `host_groups` |
+| API key | `auth` field | `auth` field | `Bearer` header (the field is still accepted) | header only | header only |
+| API access in the role | present | present | present | present | off for new roles, a list of methods is needed |
 
-`Version::from_api` сводит ответ `apiinfo.version` к ближайшей известной версии снизу: промежуточные (7.3) и будущие (8.2) выпуски читают формат предыдущей. Ниже 6.0 — не поддерживаем: 5.x сам Zabbix уже не поддерживает, а шаблоны там называются иначе.
+`Version::from_api` reduces the `apiinfo.version` reply to the nearest known version from below: intermediate (7.3) and future (8.2) releases read the format of the previous one. Below 6.0 is not supported: Zabbix itself no longer supports 5.x, and the templates are named differently there.
 
-Файл импорта проверен на живых Zabbix 6.0.49, 7.0.32 и 8.0.0 (`configuration.import`, затем повторно — без дублей): 26 узлов демо-данных с шаблонами и карта. Что пришлось учесть:
+The import file was checked on live Zabbix 6.0.49, 7.0.32 and 8.0.0 (`configuration.import`, then again, with no duplicates): 26 hosts of demo data with templates and a map. What had to be taken into account:
 
-- карта в 6.0–7.2 требует все поля карты, элемента и связи, даже пустые; в 7.4+ у элемента обязательно `zindex`, а связь пишется с типом линии именем (`SINGLE_LINE`) и без `linktriggers`;
-- иконки карта ищет только среди картинок раздела `images` этого же файла — перечисляем стандартные по имени без содержимого; при импорте через интерфейс «Картинки» не отмечать;
-- картинки — только из стандартной поставки (`Router_(64)`, `Switch_(64)`, `Server_(64)`, `Disk_array_2D_(64)`, `Workstation_(64)`, `Printer_(64)`, `Phone_(64)`, `Network_(64)`); камеры в наборе нет;
-- UUID групп — версии 4, иначе «UUIDv4 is expected»;
-- видимое имя узла уникально, как и техническое: повтор получает IP в скобках;
-- SNMP-шаблоны уже содержат `icmpping` — «ICMP Ping» к ним не добавляется;
-- карта Zabbix — иконка 64 и две строки подписи, поэтому клетка раскладки окна растягивается до ~190×150, карта сдвигается к выгруженным узлам, под узлом — число проблем, а не их текст (`expandproblem: 0`); Zabbix проводит прямые линии, лучше всего ему подходит вид «Солнце»; у экрана карты в Zabbix масштаба нет, целиком её показывает виджет «Карта» на дашборде, поэтому для Zabbix «Солнце» складывается под 16:9 (`layouts::arrange_wide`: вложенные центры справа и слева, штраф за лишнюю высоту);
-- шаблону агента нужен интерфейс агента, SNMP-шаблону — SNMP: при обоих у узла два интерфейса.
+- the map in 6.0–7.2 requires all fields of the map, element and link, even empty ones; in 7.4+ the element requires `zindex`, and the link is written with the line type by name (`SINGLE_LINE`) and without `linktriggers`;
+- the map looks for icons only among the pictures of the `images` section of the same file: we list the standard ones by name without content; when importing through the interface, do not tick "Images";
+- the pictures come only from the standard distribution (`Router_(64)`, `Switch_(64)`, `Server_(64)`, `Disk_array_2D_(64)`, `Workstation_(64)`, `Printer_(64)`, `Phone_(64)`, `Network_(64)`); there is no camera in the set;
+- group UUIDs are version 4, otherwise "UUIDv4 is expected";
+- the visible host name is unique, like the technical one: a repeat gets the IP in brackets;
+- SNMP templates already contain `icmpping`, so "ICMP Ping" is not added to them;
+- a Zabbix map has a 64 icon and two lines of label, so the window's layout cell is stretched to ~190×150, the map is shifted to the exported hosts, and under a host there is the number of problems, not their text (`expandproblem: 0`); Zabbix draws straight lines, so the "Sun" view suits it best; the Zabbix map screen has no zoom, and the "Map" widget on a dashboard shows it whole, so for Zabbix "Sun" is laid out for 16:9 (`layouts::arrange_wide`: nested centres to the right and left, a penalty for extra height);
+- the agent template needs an agent interface and the SNMP template needs SNMP: with both, the host has two interfaces.
 
-Проверка: `cargo run -p scanner-core --example zabbix_yaml -- 7.0 sun > zbx.yaml` и импорт через API. Проверялось на Zabbix 7.0.
+Check: `cargo run -p scanner-core --example zabbix_yaml -- 7.0 sun > zbx.yaml` and import through the API. Checked on Zabbix 7.0.
 
-Отправка через API: `zabbix/sync.rs` сравнивает план с тем, что уже есть (`host.get` с тегами): свой узел (тег `source: ip-scanner`) — обновить под его техническим именем, чужой с тем же IP или именем — не трогать и сослаться на него с карты, остальное — добавить; шаблоны, которых нет в этом Zabbix, убираются из файла. Сеть — `probes/src/zabbix.rs` (JSON-RPC поверх `probes/src/https.rs`). В окне — `app/src/controller/zabbix.rs` и `ui/views/zabbix.slint` (глобальный `Zbx`: карточка настроек и окно предпросмотра), в `ipscan` — `--zabbix-api` и `--yes`.
+Sending through the API: `zabbix/sync.rs` compares the plan with what already exists (`host.get` with tags): our own host (tag `source: ip-scanner`) is updated under its technical name, a foreign one with the same IP or name is not touched and is referred to from the map, the rest are added; templates that do not exist in this Zabbix are removed from the file. The network part is `probes/src/zabbix.rs` (JSON-RPC over `probes/src/https.rs`). In the window it is `app/src/controller/zabbix.rs` and `ui/views/zabbix.slint` (global `Zbx`: the settings card and the preview window), in `ipscan` it is `--zabbix-api` and `--yes`.
 
-Остальные разделы: `templates.rs` — шаблоны и иконки карты, `names.rs` — техническое имя латиницей и устойчивые UUID групп, `plan.rs` — узлы, теги, инвентарь, `map.rs` — карта по выбранному виду, `yaml.rs` — файл импорта.
+The other parts: `templates.rs` holds templates and map icons, `names.rs` the technical name in Latin letters and stable group UUIDs, `plan.rs` hosts, tags and inventory, `map.rs` the map for the chosen view, `yaml.rs` the import file.
 
 ## Proxmox
 
-`core/src/pve.rs` разбирает ответы API, `probes/src/pve.rs` их запрашивает (только GET, хватает роли PVEAuditor): версия, узлы, `cluster/resources?type=vm` и конфигурация каждого гостя — из `net0`, `net1`… берутся MAC. Устройство с таким MAC получает `Host::pve` (имя, номер, узел); имя из Proxmox важнее DNS. Узел, который отвечает по адресу API, получает имя узла, если он в кластере один.
+`core/src/pve.rs` parses the API replies, `probes/src/pve.rs` requests them (GET only, the PVEAuditor role is enough): version, nodes, `cluster/resources?type=vm` and the configuration of each guest, from which the MACs are taken (`net0`, `net1`…). A device with such a MAC gets `Host::pve` (name, number, node); the name from Proxmox takes priority over DNS. The node that answers at the API address gets the node name if it is the only one in the cluster.
 
-HTTPS — `probes/src/https.rs`: rustls, сертификат по корням webpki-roots или по закреплённому отпечатку SHA-256 (у Proxmox он самоподписанный). Проверка не отключается никогда; не прошла — ошибка с отпечатком, чтобы человек сверил и задал его.
+HTTPS is `probes/src/https.rs`: rustls, the certificate checked against the webpki-roots roots or a pinned SHA-256 fingerprint (Proxmox's is self-signed). The check is never turned off; if it fails, the error carries the fingerprint so the person can verify and set it.
 
-## История
+## History
 
-`core/src/history.rs`: после законченного (не прерванного) скана окно сверяет найденное с историей. Новым считается устройство, которого не было в сети, где история уже есть (первый скан сети новым не отмечает ничего). Пропавшее — было в просканированной сети и не ответило; оно добавляется бледной строкой, если его последний адрес никто не занял.
+`core/src/history.rs`: after a finished (not interrupted) scan, the window compares what it found with the history. A device is new if it was not on a network that already has history (the first scan of a network marks nothing as new). A gone device was on a scanned network and did not answer; it is added as a pale row if nobody has taken its last address.
 
-## Обновления
+## Updates
 
-`core/src/update.rs` — без сети: какая версия новее, какой файл выпуска нужен программе на этой системе (`ip-scanner.exe`, `ipscan.exe`, `ipscan-linux-x86_64`; окна под Linux и macOS в выпусках нет), разбор ответа GitHub и строки `SHA256SUMS`. `probes/src/update.rs` — запрос `releases/latest`, скачивание с перенаправлениями (`https::get_file`, до 96 МБ), проверка подписи Ed25519 (`ring`) и SHA-256, замена запущенного файла (`replace_self`) и уборка `*.old` при запуске. Окно — `app/src/controller/update.rs` и `ui/views/updates.slint` (глобальный `Upd`: раздел настроек и пометка «Доступна vX» внизу боковой колонки); после замены окно запускает новую копию и закрывается. Терминал — `term/src/update.rs`, `ipscan --update`. Выпуск собирает и подписывает `tools/release.sh`. Что уходит в сеть — [security.md](security.md#обновления).
+`core/src/update.rs` has no network code: which version is newer, which release file this program needs on this system (`ip-scanner.exe`, `ipscan.exe`, `ipscan-linux-x86_64`; there are no window builds for Linux and macOS in the releases), and parsing of the GitHub reply and of the `SHA256SUMS` lines. `probes/src/update.rs` makes the `releases/latest` request, downloads with redirects (`https::get_file`, up to 96 MB), checks the Ed25519 signature (`ring`) and SHA-256, replaces the running file (`replace_self`) and cleans up `*.old` at startup. The window is `app/src/controller/update.rs` and `ui/views/updates.slint` (global `Upd`: the settings section and the "Available: vX" mark at the bottom of the sidebar); after the replacement the window starts the new copy and closes. The terminal is `term/src/update.rs`, `ipscan --update`. A release is built and signed by `tools/release.sh`. What goes over the network: [security.md](security.md#updates).
 
-## Терминал
+## Terminal
 
-`ipscan` (`crates/term`) использует тот же скан, что и окно. В режимах `--cli` и `--json` он ждёт конца скана (ход — в stderr) и печатает результат одним куском. Полноэкранный режим забирает события раз в 100 мс, как окно.
+`ipscan` (`crates/term`) uses the same scan as the window. In the `--cli` and `--json` modes it waits for the scan to finish (progress goes to stderr) and prints the result in one piece. The full-screen mode takes events every 100 ms, like the window.
 
-Карта в терминале — то же дерево без ручной разводки (`ipscan` ничего не хранит): интернет → шлюз → подсеть, под подсетью оборудование и гипервизоры со своими ВМ, этот компьютер и группы по типу устройства. Ветки сворачиваются; поиск прячет пустые группы.
+The map in the terminal is the same tree without manual wiring (`ipscan` stores nothing): internet → gateway → subnet, under the subnet the equipment and hypervisors with their VMs, this computer and groups by device type. Branches collapse; search hides empty groups.
 
-Схема рамками (`term/src/scheme/`) рисуется на холсте из символов (`canvas.rs`): линии сливаются по битам направлений (вверх, вниз, влево, вправо), поэтому стыки и углы получаются сами. Она же печатается `ipscan --scheme`.
+The boxed scheme (`term/src/scheme/`) is drawn on a canvas of characters (`canvas.rs`): lines merge by direction bits (up, down, left, right), so joints and corners come out right on their own. It is also printed by `ipscan --scheme`.
 
-SSH запускается в том же терминале: интерфейс отдаёт экран `ssh` и возвращается после выхода. Внешние программы (браузер, RDP, проводник) запускаются с отключённым вводом-выводом, чтобы их сообщения не ложились поверх интерфейса. На Linux без `DISPLAY` и `WAYLAND_DISPLAY` они не запускаются вовсе: веб-адрес копируется через OSC 52.
+SSH runs in the same terminal: the interface hands over the screen to `ssh` and comes back after it exits. External programs (browser, RDP, file manager) are started with input and output disabled, so their messages do not land on top of the interface. On Linux without `DISPLAY` and `WAYLAND_DISPLAY` they are not started at all: the web address is copied through OSC 52.
 
-## Настройки
+## Settings
 
-`ip-scanner.json` рядом с exe (портативно). Если писать туда нельзя — папка настроек пользователя (`%APPDATA%\IP Scanner\config`). Хранятся тема, вид, пользователь SSH, отключённые сети, диапазоны за роутером, режим портов, ручная разводка карты, свои названия и типы устройств. Результаты скана не сохраняются.
+`ip-scanner.json` next to the exe (portable). If it cannot be written there, the user's settings folder is used (`%APPDATA%\IP Scanner\config`). It stores the theme, view, SSH user, disabled networks, ranges behind a router, port mode, manual map wiring, and custom device names and types. Scan results are not saved.
