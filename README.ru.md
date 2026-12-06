@@ -80,9 +80,9 @@ cargo test --workspace
 
 ## Подпись и выпуск
 
-`tools/sign.sh` собирает exe под Windows и подписывает их сертификатом проекта, `tools/release.sh vX.Y.Z` собирает всё, подписывает список сумм и выкладывает выпуск — порядок в [CONTRIBUTING.md](CONTRIBUTING.md#выпуск). Ключи в репозиторий не входят.
+`tools/sign.sh` собирает exe под Windows и подписывает их сертификатом проекта, `tools/release.sh vX.Y.Z` собирает всё, подписывает список сумм и выкладывает выпуск — порядок в [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md#выпуск). Ключи в репозиторий не входят.
 
-Устройство кода — [docs/architecture.ru.md](docs/architecture.ru.md), правила — [CONTRIBUTING.md](CONTRIBUTING.md).
+Устройство кода — [docs/architecture.ru.md](docs/architecture.ru.md), правила — [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md).
 
 ## Лицензии сторонних данных
 
