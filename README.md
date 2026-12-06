@@ -80,7 +80,7 @@ Code layout: [docs/architecture.md](docs/architecture.md); rules and the release
 
 ## Support
 
-If ip-scanner saved you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/jeekkaaaa).
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/jeekkaaaa)
 
 ## License
 
