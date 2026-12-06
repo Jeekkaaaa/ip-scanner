@@ -1,118 +1,121 @@
-# Изменения
+# Changelog
 
-## Не выкачено
+[Русский](CHANGELOG.ru.md) · **English**
 
-### Изменено
+## Unreleased
 
-- Документы в `docs/` переведены на английский; русские версии лежат рядом как `*.ru.md`, в начале каждого документа переключатель языка.
+### Changed
+
+- The documents in `docs/` are translated into English; the Russian versions sit next to them as `*.ru.md`, and each document starts with a language switch.
+- `CHANGELOG.md` and `CONTRIBUTING.md` are translated into English; the Russian versions sit next to them as `CHANGELOG.ru.md` and `CONTRIBUTING.ru.md`.
 
 ## v0.2.1 — 06.12.2026
 
-### Добавлено
+### Added
 
-- В «Настройки → Обновления» раздел «Поддержать проект» с кнопкой, которая открывает страницу проекта на Ko-fi в браузере. Программа сама никуда не обращается.
+- "Settings → Updates" has a "Support the project" section with a button that opens the project page on Ko-fi in the browser. The program itself contacts nothing.
 
 ## v0.2.0 — 05.12.2026
 
-Первый открытый выпуск: исходники для ознакомления, готовые программы — в выпусках на GitHub.
+First public release: the source is open to read, ready-made programs are in the GitHub releases.
 
-### Добавлено
+### Added
 
-- Обновления. Окно при запуске, не чаще раза в сутки, проверяет выпуски на GitHub; если есть новее — внизу боковой колонки пометка «Доступна vX», в «Настройки → Обновления» — что нового и кнопка «Обновить и перезапустить». Проверку при запуске можно выключить. Новая версия ставится только по кнопке и только если сходится с подписью проекта.
-- `ipscan --update` — проверить и поставить новую версию; `ipscan --version`. Сам `ipscan` в интернет не ходит.
+- Updates. At startup, no more than once a day, the window checks the GitHub releases. If there is a newer one, a note "Available: vX" appears at the bottom of the sidebar, and "Settings → Updates" shows what is new and an "Update and restart" button. The startup check can be turned off. A new version is installed only on the button and only if it matches the project signature.
+- `ipscan --update` checks for and installs a new version; `ipscan --version`. `ipscan` itself does not go to the internet.
 
-### Исправлено
+### Fixed
 
-- Клавиатура: Tab доходит до всех кнопок, флажков, вкладок, карточек сетей, пунктов меню, заголовков столбцов, строк таблицы, портов и узлов карты, у каждого видна обводка. Пробел нажимает, Enter на строке и узле открывает, Delete на своём узле просит удалить.
-- Esc закрывает окна настроек и Zabbix.
-- «Забыть историю» и удаление своего узла карты спрашивают второе нажатие в течение трёх секунд.
-- Статус в таблице различается формой значка (кольцо, квадрат, круг), не только цветом; метка PoE квадратная.
-- Ошибки во всплывающей строке держатся 8 секунд, переносятся и закрываются крестиком.
-- У поля пароля кнопка «Показать»; своё название устройства сохраняется и при уходе из поля.
-- Светлая тема: вторичный текст контрастнее (не ниже 4,5:1), обводка фокуса непрозрачная.
+- Keyboard: Tab reaches all buttons, checkboxes, tabs, network cards, menu items, column headers, table rows, ports and map nodes, and each shows an outline. Space presses, Enter on a row or node opens it, Delete on a custom node asks to delete it.
+- Esc closes the settings and Zabbix windows.
+- "Forget history" and deleting your own map node ask for a second press within three seconds.
+- The status in the table differs by the shape of the icon (ring, square, circle), not only by color; the PoE mark is square.
+- Errors in the toast line stay for 8 seconds, wrap and close with a cross.
+- The password field has a "Show" button; a custom device name is also saved when you leave the field.
+- Light theme: secondary text has more contrast (at least 4.5:1), the focus outline is opaque.
 
-## До v0.2.0
+## Before v0.2.0
 
-### Изменено
+### Changed
 
-- Страницы ошибок («502 Bad Gateway») тоже не становятся именем устройства.
+- Error pages ("502 Bad Gateway") no longer become a device name either.
 
-- Заглушки вместо заголовка страницы («Loading...», «Opening...», «Welcome to nginx!») больше не становятся именем устройства.
+- Placeholders instead of a page title ("Loading...", "Opening...", "Welcome to nginx!") no longer become a device name.
 
-- Карта Zabbix: под узлом имя, ниже IP (`{HOST.NAME}` и `{HOST.IP}`); у узла без имени — только IP.
+- Zabbix map: the name goes under the node, the IP below it (`{HOST.NAME}` and `{HOST.IP}`); a node without a name shows only the IP.
 
-- Zabbix: SNMP-шаблон ставится только тем, кто ответил по SNMP при скане; остальным — «ICMP Ping» (у роутера без SNMP больше нет красной метки).
+- Zabbix: the SNMP template is applied only to devices that answered over SNMP during the scan; the others get "ICMP Ping" (a router without SNMP no longer has a red mark).
 
-- Тихий режим опрашивает до 64 адресов одновременно, а не всю подсеть разом.
+- Quiet mode probes up to 64 addresses at a time instead of the whole subnet at once.
 
-- Большие модули разделены по заботам: связка окна (`app/src/controller/`), Zabbix, SNMP, виды карты, список «Подключён к», холст схемы. Самый длинный файл — 432 строки вместо 1088.
+- Large modules are split by concern: the window glue (`app/src/controller/`), Zabbix, SNMP, map views, the "Connected to" list, the scheme canvas. The longest file is 432 lines instead of 1088.
 
-- Вид карты «Солнце» раскладывается по месту: кольца по числу устройств, вложенные коммутаторы во все стороны на ближайшее свободное место, линии не пересекаются и не идут по карточкам. Он же — вид по умолчанию для карты Zabbix.
+- The "Sun" map layout places things by available room: rings by the number of devices, nested switches go in all directions to the nearest free place, lines do not cross each other or run over cards. It is also the default layout for the Zabbix map.
 
-### Исправлено
+### Fixed
 
-- Выгрузка в Zabbix: файл не импортировался. Карта получила все обязательные поля (и запись 7.4+), иконки — из стандартного набора и в разделе `images`, UUID групп — версии 4, повторяющиеся видимые имена — с IP, без «ICMP Ping» рядом с SNMP-шаблонами, у узла с агентом и SNMP — оба интерфейса. Проверено импортом в Zabbix 6.0, 7.0 и 8.0.
+- Zabbix export: the file did not import. The map now has all required fields (and the 7.4+ entry), icons come from the standard set and sit in the `images` section, group UUIDs are version 4, repeated visible names get the IP, "ICMP Ping" no longer appears next to SNMP templates, a node with both agent and SNMP gets both interfaces. Checked by importing into Zabbix 6.0, 7.0 and 8.0.
 
-### Добавлено
+### Added
 
-- Раздел «Подключения» объясняет каждое поле: формат, пример и где взять токен или ключ (Proxmox, Portainer, Zabbix). Адрес Zabbix можно вставить ссылкой из браузера целиком — остаётся корень веб-интерфейса.
-- Настройки закреплены внизу боковой колонки, рядом с версией (как в Windows 11); шестерёнка из верхней полосы убрана.
-- «Экспорт» — одна кнопка вместо «В Zabbix», значка CSV и кнопки на карте: таблица в CSV, схема (SVG и PNG, можно и из таблицы), Zabbix через API и файл импорта по версиям.
+- The "Connections" section explains every field: format, example and where to get the token or key (Proxmox, Portainer, Zabbix). The Zabbix address can be pasted as a whole link from the browser; only the root of the web interface is kept.
+- Settings are pinned at the bottom of the sidebar, next to the version (as in Windows 11); the gear in the top bar is removed.
+- "Export" is one button instead of "To Zabbix", the CSV icon and the button on the map: table to CSV, scheme (SVG and PNG, also from the table), Zabbix through the API and import files by version.
 
-- Zabbix через API в окне: карточка в настройках («Подключения» — адрес, токен только в памяти, предупреждение для HTTP, отпечаток самоподписанного сертификата) и пункт «Через API…» в меню «В Zabbix». Перед отправкой — окно «добавлю, обновлю свои, не трону» со списком чужих узлов и недостающих шаблонов; кнопка «Отправить» заводит узлы, карту и дашборд. Проверено на Zabbix 7.0.22: 51 устройство, 43 своих обновлены, 3 чужих не тронуты, дублей нет.
-- Сообщение внизу окна — по ширине текста, а не во всю ширину.
+- Zabbix through the API in the window: a card in settings ("Connections" — address, token kept in memory only, a warning for HTTP, fingerprint of a self-signed certificate) and a "Via API…" item in the "To Zabbix" menu. Before sending there is a window "will add, will update my own, will not touch" with the list of foreign hosts and missing templates; the "Send" button creates hosts, the map and the dashboard. Checked on Zabbix 7.0.22: 51 devices, 43 own ones updated, 3 foreign ones not touched, no duplicates.
+- The message at the bottom of the window is as wide as its text, not full width.
 
-- Отправка в Zabbix через API: `ipscan --zabbix-api АДРЕС` (токен в `ZABBIX_TOKEN`) показывает «добавлю, обновлю, не трону», с `--yes` отправляет и создаёт дашборд с картой. Узлы, которые человек завёл в Zabbix сам (тот же IP или имя без тега `source: ip-scanner`), не трогаются и стоят на карте под своим именем; шаблоны, которых нет в этом Zabbix, пропускаются. HTTP — только для адресов в своей сети, с предупреждением. Проверено на Zabbix 7.0.22: 42 узла, повторная отправка — без дублей.
-- Карта Zabbix: подсети — картинками с подписью, узлы подсети лучами от неё (раньше линии тянулись к шлюзу через всю карту).
+- Sending to Zabbix through the API: `ipscan --zabbix-api ADDRESS` (token in `ZABBIX_TOKEN`) shows "will add, will update, will not touch", and with `--yes` sends and creates a dashboard with the map. Hosts that a person created in Zabbix by hand (same IP or name without the `source: ip-scanner` tag) are not touched and appear on the map under their own name; templates missing in this Zabbix are skipped. HTTP only for addresses in your own network, with a warning. Checked on Zabbix 7.0.22: 42 hosts, repeated sending without duplicates.
+- Zabbix map: subnets as pictures with a caption, subnet hosts as rays from it (before, lines ran to the gateway across the whole map).
 
-- Portainer в окне настроек («Подключения»): адрес, ключ API, отпечаток самоподписанного сертификата. После ручного скана сети Docker и контейнеры встают на карте под своим хостом (контейнер в macvlan, найденный сканом, — под своей сетью Docker); остановленные приглушены. Ключ — только в памяти.
-- Proxmox различает контейнеры и ВМ: на карте плашка «LXC» или «ВМ», в карточке — «Proxmox: LXC CT 115 · узел» или «VM 104 · узел».
+- Portainer in the settings window ("Connections"): address, API key, fingerprint of a self-signed certificate. After a manual network scan, Docker networks and containers appear on the map under their host (a container in macvlan found by the scan goes under its Docker network); stopped ones are dimmed. The key is kept in memory only.
+- Proxmox tells containers and VMs apart: the map has a "LXC" or "VM" badge, the card says "Proxmox: LXC CT 115 · node" or "VM 104 · node".
 
-- Окно настроек (шестерёнка сверху и «Настройки» внизу боковой колонки): разделы «Скан» (режим портов, свои порты), «Доступы» (SNMP, пользователь SSH), «Подключения» (Proxmox), «Вид» (тема, язык, вид карты), «Данные» (история). Боковая колонка — только сети, скан и ход скана.
+- Settings window (the gear at the top and "Settings" at the bottom of the sidebar): sections "Scan" (port mode, custom ports), "Access" (SNMP, SSH user), "Connections" (Proxmox), "Appearance" (theme, language, map layout), "Data" (history). The sidebar holds only networks, the scan and scan progress.
 
-- Окно: кнопка «В Zabbix» — файл импорта для версии 6.0–8.0 в «Документы»; поля «Адрес Proxmox» и «Токен Proxmox» в боковой колонке — после ручного скана имена ВМ и контейнеров берутся из Proxmox. Самоподписанный сертификат — отпечаток и кнопка «Доверять» (отпечаток запоминается в настройках, токен — только в памяти).
-- ipscan, полноэкранный режим: имена из Proxmox после скана (`--proxmox`), клавиша `Z` — файл импорта Zabbix 7.0 в текущую папку, режим «Без следов» в переключателе портов (`p`).
+- Window: a "To Zabbix" button — an import file for version 6.0–8.0 in "Documents"; the "Proxmox address" and "Proxmox token" fields in the sidebar — after a manual scan, VM and container names are taken from Proxmox. Self-signed certificate: fingerprint and a "Trust this certificate" button (the fingerprint is remembered in settings, the token in memory only).
+- ipscan, full-screen mode: names from Proxmox after the scan (`--proxmox`), the `Z` key — a Zabbix 7.0 import file in the current folder, the "Stealth" mode in the port switch (`p`).
 
-- Имена ВМ и контейнеров из Proxmox: после скана `ipscan --proxmox https://узел:8006` (токен в `IPSCAN_PVE_TOKEN`, хватает роли PVEAuditor) ставит устройствам имена, номера и узел — по MAC из конфигурации гостей. Самоподписанный сертификат — только по отпечатку (`--proxmox-fingerprint`), первая попытка его показывает. В Zabbix — теги `pve-node` и `vmid`. Окно — вместе с настройками (#14).
+- Names of VMs and containers from Proxmox: after a scan, `ipscan --proxmox https://node:8006` (token in `IPSCAN_PVE_TOKEN`, the PVEAuditor role is enough) sets names, IDs and node on devices, matched by MAC from the guest configuration. A self-signed certificate is accepted only by fingerprint (`--proxmox-fingerprint`); the first attempt shows it. In Zabbix: tags `pve-node` and `vmid`. The window got it together with settings (#14).
 
-- `ipscan --zabbix ВЕРСИЯ`: скан и файл импорта Zabbix в stdout (`ipscan --zabbix 7.0 > zabbix.yaml`), в stderr — сколько узлов и групп. Проверено на настоящей сети: 14 узлов, карта, импорт в Zabbix 7.0.
+- `ipscan --zabbix VERSION`: scan and Zabbix import file to stdout (`ipscan --zabbix 7.0 > zabbix.yaml`), and how many hosts and groups to stderr. Checked on a real network: 14 hosts, the map, import into Zabbix 7.0.
 
-- Режим скана «Без следов»: не вызывает тревог у антивирусов и IDS — без портов, адреса вперемешку по одному с паузой 100–300 мс, в своей сети только ARP, имена только через DNS-сервер сети; /24 около минуты. В окне — четвёртая кнопка режима, в `ipscan` — `--stealth` и переключатель в полноэкранном режиме.
+- The "Stealth" scan mode: does not alarm antivirus or IDS — no ports, addresses shuffled one at a time with a 100–300 ms pause, ARP only in your own network, names only through the network's DNS server; a /24 takes about a minute. In the window it is the fourth mode button; in `ipscan` it is `--stealth` and a switch in full-screen mode.
 
-- Этап 1: скан сетей компьютера (ping, ARP без прав администратора), производитель по MAC, тип устройства, порты, имена (DNS, NetBIOS, веб), баннер SSH.
-- Таблица устройств с поиском и сортировкой, карточка устройства, действия: SSH, веб-интерфейс, RDP, общие папки, Wake-on-LAN, копирование IP.
-- Карта сети по уровням: интернет, шлюз, подсеть, устройства по типам.
-- Оформление из Nailhood (шкалы, шрифты, радиусы) с палитрой «Ночная смена» и цветом по типу устройства.
-- Портативность: настройки в `ip-scanner.json` рядом с exe.
-- Подпись exe своим сертификатом: `tools/sign.sh`, доверие на своих ПК — `trust-cert.ps1`.
-- Демо-режим `--demo N` для проверки скорости таблицы и карты.
-- `ipscan` — сканер в терминале без графики: `--cli` (таблица), `--json`, полноэкранный режим с таблицей, картой сети деревом, карточкой и SSH в том же терминале.
-- Карта: коммутаторы и точки доступа отдельным уровнем, ВМ и контейнеры с плашкой «ВМ» и под своим гипервизором. В карточке устройства — «Подключён к»: к коммутатору, точке, гипервизору или напрямую; коммутатор без IP добавляется там же и удаляется крестиком на карте. Связи: из скана — сплошная, вручную — штрихи, ВМ — точки.
-- Типы устройств «коммутатор» и «точка доступа».
-- На карте у устройства без имени крупно показан IP, под ним тип.
-- Имена по mDNS: если в DNS роутера записи нет, устройство спрашивается само (порт 5353) — так находятся имена Linux с avahi, принтеров, техники Apple.
-- Своё название и тип устройства в карточке; запоминаются по MAC и переживают смену адреса.
-- Виды карты: «Дерево», «Вбок» (дерево лёжа), «Группы» (коммутатор, точка, гипервизор рамкой со своими устройствами), «Солнце» (устройства лучами вокруг своего коммутатора, коммутаторы связаны магистралями). Переключатель на панели карты, выбор запоминается.
-- Карта как на картах: колесо масштабирует к курсору (точка под мышью остаётся на месте), левая кнопка с перетаскиванием двигает карту; кнопки и Ctrl +/− масштабируют к центру видимой области.
-- Порт и VLAN по SNMP: колонки «Порт» и «VLAN» в таблице (и в `ipscan --cli`, CSV, JSON), в карточке — порт с описанием, скоростью и PoE, VLAN с именем; поиск «vlan 20», сортировка по порту и VLAN. У коммутатора в карточке — панель портов как на корпусе: цвет по VLAN, транки, порт к шлюзу, PoE, свободные порты, «много MAC» на порту; щелчок по порту открывает устройство. На карте — цветная полоска VLAN и вид «по VLAN». В `--demo` — два коммутатора с портами и VLAN.
-- SNMP v2c и LLDP: если задать community (поле в боковой колонке, у `ipscan` — `--snmp` или `IPSCAN_SNMP_COMMUNITY`), после скана коммутаторы и роутеры опрашиваются только на чтение. По таблицам MAC и соседям LLDP устройства встают на карте под свой коммутатор, в карточке — «Порт коммутатора». ВМ на порту гипервизора и беспроводные клиенты на порту точки — под ними. Ручная привязка важнее. Community на диск не пишется.
-- Английский интерфейс окна: выбирается по языку системы (русский — для русской, казахской, белорусской и украинской), переключатель RU/EN внизу боковой колонки. Перевод — `crates/app/lang/en/LC_MESSAGES/ip-scanner.po`, проверка — `tools/check-i18n.py`.
-- `ipscan`: схема сети рамками — вкладка «3 схема» в полноэкранном режиме и `ipscan --scheme` текстом.
-- Выгрузка в Zabbix (ядро): план узлов, групп, шаблонов, тегов и инвентаря по последнему ручному скану и файл импорта с картой по выбранному виду. Версии Zabbix 6.0, 6.2, 6.4, 7.0, 7.2, 7.4 и 8.0: формат файла и способ передачи ключа API под каждую, версия сервера определяется по `apiinfo.version`.
-- `tools/check-size.py`: файлы длиннее 450 строк кода.
-- Сборка под Windows: `ip-scanner.exe` и `ipscan.exe`, подписанные.
-- Свои порты сверх стандартных 23: поле в боковой колонке окна, у `ipscan` — `-p 3000,9000` (до 32 портов).
-- Таблица в CSV для Excel (разделитель «;», UTF-8): кнопка рядом с поиском в окне, у `ipscan` — `--csv`. Значения, похожие на формулу, экранируются.
-- История между сканами: отметка «новое», пропавшие устройства бледными строками «не в сети», в сводке «новых N · нет в сети M», в карточке — когда устройство впервые и в последний раз было в сети. Хранится только на этом компьютере (`ip-scanner-history.json`), кнопка «Забыть историю».
-- Карта: масштаб (кнопки, Ctrl + колесо, Ctrl +/−), «вписать в окно» (Ctrl 0, по умолчанию карта вписывается сама), сворачивание веток кнопкой на кромке плитки, подсветка найденного поиском, сохранение схемы в SVG и PNG (в «Изображения», иначе в домашнюю папку).
-- Диапазоны за роутером или VPN: поле «+ диапазон» в боковой колонке окна, у `ipscan` — `-n 10.10.0.0/24`. Такой диапазон проверяется ping и портами без ARP и на карте висит под шлюзом по умолчанию.
-- Адреса с общим MAC (плавающий адрес кластера, второй IP) на карте — одна плитка с пометкой «+1», в карточке — список адресов.
+- Stage 1: scan of the computer's networks (ping, ARP without administrator rights), vendor by MAC, device type, ports, names (DNS, NetBIOS, web), SSH banner.
+- A devices table with search and sorting, a device card, actions: SSH, web interface, RDP, file shares, Wake-on-LAN, copy IP.
+- A network map by levels: internet, gateway, subnet, devices by type.
+- Styling from Nailhood (scales, fonts, radii) with the "Night shift" palette and color by device type.
+- Portability: settings in `ip-scanner.json` next to the exe.
+- Signing the exe with your own certificate: `tools/sign.sh`, trust on your own PCs — `trust-cert.ps1`.
+- Demo mode `--demo N` to check the speed of the table and the map.
+- `ipscan` — a scanner in the terminal without graphics: `--cli` (table), `--json`, a full-screen mode with a table, a network map as a tree, a card and SSH in the same terminal.
+- Map: switches and access points as a separate level, VMs and containers with a "VM" badge and under their hypervisor. The device card has "Connected to": to a switch, an access point, a hypervisor or directly; a switch without an IP is added there and removed with the cross on the map. Links: from the scan — solid, by hand — dashes, VMs — dots.
+- Device types "switch" and "access point".
+- On the map, a device without a name shows the IP in large type, with the type under it.
+- Names over mDNS: if the router's DNS has no record, the device is asked directly (port 5353) — this finds the names of Linux with avahi, printers, Apple devices.
+- A custom name and type of a device in the card; remembered by MAC and survive an address change.
+- Map layouts: "Tree", "Sideways" (the tree lying on its side), "Groups" (a switch, access point or hypervisor in a frame with its devices), "Sun" (devices as rays around their switch, switches linked by trunks). A switch on the map panel, the choice is remembered.
+- The map works like maps do: the wheel zooms to the cursor (the point under the mouse stays in place), the left button with dragging moves the map; the buttons and Ctrl +/− zoom to the center of the visible area.
+- Port and VLAN over SNMP: "Port" and "VLAN" columns in the table (and in `ipscan --cli`, CSV, JSON), in the card — the port with description, speed and PoE, the VLAN with its name; search "vlan 20", sorting by port and VLAN. A switch card has a port panel like on the chassis: color by VLAN, trunks, the port to the gateway, PoE, free ports, "many MACs" on a port; a click on a port opens the device. The map has a colored VLAN strip and a "by VLAN" layout. `--demo` has two switches with ports and VLANs.
+- SNMP v2c and LLDP: if you set a community (a field in the sidebar; in `ipscan` — `--snmp` or `IPSCAN_SNMP_COMMUNITY`), after the scan switches and routers are queried read-only. From MAC tables and LLDP neighbors, devices take their place on the map under their switch, and the card shows "Switch port". VMs on a hypervisor port and wireless clients on an access point port go under them. A manual binding wins. The community is not written to disk.
+- English window interface: chosen by the system language (Russian is used for Russian, Kazakh, Belarusian and Ukrainian), an RU/EN switch at the bottom of the sidebar. The translation is `crates/app/lang/en/LC_MESSAGES/ip-scanner.po`, the check is `tools/check-i18n.py`.
+- `ipscan`: the network scheme in frames — the "3 scheme" tab in full-screen mode and `ipscan --scheme` as text.
+- Export to Zabbix (core): a plan of hosts, groups, templates, tags and inventory from the last manual scan, and an import file with the map for the chosen layout. Zabbix versions 6.0, 6.2, 6.4, 7.0, 7.2, 7.4 and 8.0: the file format and the way to pass the API key for each; the server version is detected by `apiinfo.version`.
+- `tools/check-size.py`: files longer than 450 lines of code.
+- Windows build: `ip-scanner.exe` and `ipscan.exe`, signed.
+- Your own ports on top of the standard 23: a field in the window sidebar, in `ipscan` — `-p 3000,9000` (up to 32 ports).
+- The table to CSV for Excel (separator ";", UTF-8): a button next to search in the window, in `ipscan` — `--csv`. Values that look like a formula are escaped.
+- History between scans: a "new" mark, missing devices as pale "offline" rows, "new N · offline M" in the summary, and in the card — when the device was first and last online. Stored only on this computer (`ip-scanner-history.json`), with a "Forget history" button.
+- Map: zoom (buttons, Ctrl + wheel, Ctrl +/−), "fit to window" (Ctrl 0, by default the map fits itself), collapsing branches with a button on the tile edge, highlighting of search results, saving the scheme as SVG and PNG (to "Images", otherwise to the home folder).
+- Ranges behind a router or VPN: the "+ range" field in the window sidebar, in `ipscan` — `-n 10.10.0.0/24`. Such a range is checked with ping and ports without ARP and hangs under the default gateway on the map.
+- Addresses with a shared MAC (a floating cluster address, a second IP) are one tile with a "+1" mark on the map, and a list of addresses in the card.
 
-### Изменено
+### Changed
 
-- Порты по умолчанию проверяются тихо: по одному с паузой 150 мс, у 8 устройств сразу. Defender на устройствах сети больше не считает скан атакой. Режимы «Быстро» и «Без портов» — в боковой колонке окна, у `ipscan` флаги `--fast`, `--no-ports` и клавиша `p`.
+- Ports are probed quietly by default: one at a time with a 150 ms pause, 8 devices at once. Defender on network devices no longer treats the scan as an attack. The "Fast" and "No ports" modes are in the window sidebar; in `ipscan` they are the flags `--fast`, `--no-ports` and the `p` key.
 
-### Исправлено
+### Fixed
 
-- Имя пользователя SSH, начинающееся с дефиса, больше не принимается.
-- MAC в JSON — строкой `AA:BB:CC:DD:EE:FF`, а не массивом байтов.
+- An SSH user name that starts with a hyphen is no longer accepted.
+- MAC in JSON is a string `AA:BB:CC:DD:EE:FF`, not an array of bytes.
