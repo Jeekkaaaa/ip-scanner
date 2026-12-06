@@ -78,6 +78,10 @@ Code layout: [docs/architecture.md](docs/architecture.md); rules and the release
 - Vendor database — the public IEEE registry (MA-L/MA-M/MA-S), `data/oui.tsv`.
 - The interface is built with Slint under its royalty-free license.
 
+## Support
+
+If ip-scanner saved you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/jeekkaaaa).
+
 ## License
 
 All rights reserved: the source code is published for reference, and the ready-made programs from the releases may be downloaded and used; copying, modifying and redistributing the code is not permitted. See [LICENSE](LICENSE).

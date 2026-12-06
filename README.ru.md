@@ -95,6 +95,10 @@ cargo test --workspace
 
 Разработка, задачи и вики — в GitLab: https://gitlab.jeekkaaaa.com/root/ip-scanner. На GitHub — зеркало и выпуски: https://github.com/Jeekkaaaa/ip-scanner.
 
+## Поддержать проект
+
+Если ip-scanner сэкономил вам время, можно [угостить автора кофе на Ko-fi](https://ko-fi.com/jeekkaaaa).
+
 ## Лицензия
 
 Все права защищены: исходный код открыт для ознакомления, готовые программы из выпусков можно скачивать и пользоваться ими; копировать, изменять и распространять код нельзя. Подробно — [LICENSE](LICENSE).
