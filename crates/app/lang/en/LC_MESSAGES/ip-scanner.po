@@ -831,6 +831,15 @@ msgstr "Update and restart"
 msgid "Страница выпуска"
 msgstr "Release page"
 
+msgid "Поддержать проект"
+msgstr "Support the project"
+
+msgid "Если IP Scanner пригодился, можно угостить автора кофе. Ссылка откроется в браузере."
+msgstr "If IP Scanner is useful to you, you can buy the author a coffee. The link opens in your browser."
+
+msgid "Открыть Ko-fi"
+msgstr "Open Ko-fi"
+
 msgid "Для этой системы готовой сборки окна в выпуске нет — загляните на страницу выпуска."
 msgstr "The release has no ready-made window build for this system — see the release page."
 

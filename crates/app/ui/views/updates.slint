@@ -26,6 +26,8 @@ export global Upd {
     callback check();
     callback install();
     callback open-page();
+    // Открыть страницу проекта на Ko-fi.
+    callback open-support();
     callback set-auto(bool);
 }
 
@@ -158,6 +160,23 @@ export component UpdatesSection inherits VerticalLayout {
 
     Hint {
         text: @tr("Проверка — один запрос к GitHub, где лежат выпуски. Про сеть и устройства туда ничего не уходит. Скачанный файл сверяется с подписью проекта, чужой не встанет.");
+    }
+
+    VerticalLayout {
+        spacing: 8px;
+        padding-top: 6px;
+        Label { text: @tr("Поддержать проект"); }
+        Hint { text: @tr("Если IP Scanner пригодился, можно угостить автора кофе. Ссылка откроется в браузере."); }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("Открыть Ko-fi");
+                small: true;
+                has-icon: true;
+                icon: @image-url("../icons/external-link.svg");
+                clicked => { Upd.open-support(); }
+            }
+        }
     }
 }
 
