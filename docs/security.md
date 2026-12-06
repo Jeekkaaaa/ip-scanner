@@ -1,79 +1,81 @@
-# Безопасность и приватность
+# Security and privacy
 
-## Куда программа ходит в сеть
+[Русский](security.ru.md) · **English**
 
-Сканы запускает только человек — кнопкой «Сканировать» или командой `ipscan`. Автоматических сканов по расписанию и в фоне нет: это решение проекта, их не добавлять.
+## Where the program connects
 
-Только к устройствам сетей, к которым подключён компьютер, и только когда нажат «Сканировать»:
+Scans are started only by a person: with the "Scan" button or the `ipscan` command. There are no automatic scans on a schedule or in the background. This is a project decision; do not add them.
 
-- ping и ARP к адресам выбранных сетей; к диапазонам, добавленным вручную (за роутером, VPN), — только ping;
-- TCP-подключение к 23 портам у найденных устройств (в режиме «без портов» — нет);
-- `GET /` по обычному HTTP на портах 80, 8080, 5000 (заголовок `User-Agent: ip-scanner`, больше ничего);
-- чтение баннера SSH (без входа и без отправки данных);
-- NetBIOS-запрос статуса на UDP 137;
-- только если задан адрес Proxmox: HTTPS GET к его API (версия, узлы, список ВМ и контейнеров, их конфигурация — ради MAC). Токен — заголовком `Authorization`, только по HTTPS; сертификат проверяется по корням или по закреплённому отпечатку, проверку не отключаем. В `ipscan` токен — только через `IPSCAN_PVE_TOKEN`, не в командной строке; хватает роли PVEAuditor (только чтение);
-- только если задан адрес Portainer: HTTPS GET к его API (окружения, сети, контейнеры). Ключ — заголовком `X-API-Key`, только в памяти; записи нет;
-- только по пункту «Экспорт → Отправить через API…» (окно) или `ipscan --zabbix-api` (с `--yes`): JSON-RPC к Zabbix — сначала чтение (`apiinfo.version`, `host.get`, `template.get`), запись (`configuration.import`, дашборд) — лишь после предпросмотра и подтверждения человеком. Узлы без тега `source: ip-scanner` не меняются. Токен — только в памяти окна или в `ZABBIX_TOKEN`;
-- секреты (токены, ключи) уходят только по HTTPS; HTTP разрешён лишь для частных адресов и с предупреждением в окне и в выводе `ipscan`. Самоподписанный сертификат — только по закреплённому отпечатку SHA-256;
-- только если задана community: SNMP v2c GetBulk (UDP 161) к коммутаторам, точкам и роутерам сети — чтение sysName, имён портов, таблицы MAC (BRIDGE-MIB, Q-BRIDGE-MIB) и соседей LLDP. Записи нет. Community — пароль, поэтому окно держит её только в памяти и на диск не пишет; в `ipscan` её лучше передавать через `IPSCAN_SNMP_COMMUNITY`, а не в командной строке. Ответы разбираются своим кодеком с проверкой длин, таблица — не больше 20 000 строк;
-- PTR-запрос имени самому устройству по mDNS (UDP 5353, ответ только от него);
-- PTR-запросы имён — **только к DNS-серверам с частными адресами** (роутер, локальный DNS). Публичные DNS из настроек системы (8.8.8.8, 1.1.1.1 и т.п.) не используются, чтобы список внутренних адресов не уходил наружу.
+Only to devices on the networks the computer is connected to, and only when "Scan" is pressed:
 
-Кроме проверки обновлений (ниже), в интернет программа не обращается: нет телеметрии, загрузки баз, отчётов об ошибках. База производителей встроена в exe.
+- ping and ARP to the addresses of the selected networks; for ranges added by hand (behind a router, VPN) only ping;
+- TCP connections to 23 ports on the devices found (not in the "No ports" mode);
+- `GET /` over plain HTTP on ports 80, 8080, 5000 (header `User-Agent: ip-scanner`, nothing else);
+- reading the SSH banner (no login, no data sent);
+- NetBIOS status query on UDP 137;
+- only if a Proxmox address is set: HTTPS GET to its API (version, nodes, list of VMs and containers, their configuration, for the MAC). The token goes in the `Authorization` header, over HTTPS only; the certificate is checked against the roots or a pinned fingerprint, and the check is never turned off. In `ipscan` the token is passed only through `IPSCAN_PVE_TOKEN`, not on the command line; the PVEAuditor role (read-only) is enough;
+- only if a Portainer address is set: HTTPS GET to its API (environments, networks, containers). The key goes in the `X-API-Key` header and is kept in memory only; nothing is written;
+- only through "Export → Send via API…" (window) or `ipscan --zabbix-api` (with `--yes`): JSON-RPC to Zabbix. First reading (`apiinfo.version`, `host.get`, `template.get`); writing (`configuration.import`, dashboard) only after a preview and confirmation by a person. Hosts without the tag `source: ip-scanner` are not changed. The token is kept only in the window's memory or in `ZABBIX_TOKEN`;
+- secrets (tokens, keys) are sent only over HTTPS; HTTP is allowed only for private addresses, with a warning in the window and in the `ipscan` output. A self-signed certificate is accepted only by a pinned SHA-256 fingerprint;
+- only if a community is set: SNMP v2c GetBulk (UDP 161) to the network's switches, access points and routers. It reads sysName, port names, the MAC table (BRIDGE-MIB, Q-BRIDGE-MIB) and LLDP neighbours. Nothing is written. A community is a password, so the window keeps it in memory only and never writes it to disk; in `ipscan` it is better passed through `IPSCAN_SNMP_COMMUNITY` than on the command line. Replies are parsed by the program's own codec with length checks; a table is limited to 20,000 rows;
+- PTR query for a name sent to the device itself over mDNS (UDP 5353, only its answer is accepted);
+- PTR queries for names go **only to DNS servers with private addresses** (router, local DNS). Public DNS servers from the system settings (8.8.8.8, 1.1.1.1 and so on) are not used, so the list of internal addresses does not leave the network.
 
-## Обновления
+Apart from the update check (below), the program does not go to the internet: no telemetry, no database downloads, no error reports. The vendor database is built into the exe.
 
-Единственный запрос в интернет — к GitHub, где лежат выпуски:
+## Updates
 
-- окно спрашивает `api.github.com/repos/Jeekkaaaa/ip-scanner/releases/latest` при запуске, не чаще раза в сутки; выключается в «Настройки → Обновления» (тогда только по кнопке «Проверить сейчас»). В демо-режиме не проверяет;
-- `ipscan` сам не проверяет никогда — только по команде `ipscan --update`;
-- в запросе только `User-Agent: ip-scanner`: ни адресов, ни имён, ни результатов скана. GitHub видит IP компьютера, как при открытии любой страницы;
-- только HTTPS, сертификат — по корням (webpki-roots), перенаправления — только на HTTPS (файлы выпуска GitHub отдаёт из своего хранилища);
-- новая версия ставится только по кнопке «Обновить и перезапустить» (окно) или командой `ipscan --update`. Порядок: `SHA256SUMS` и его подпись `SHA256SUMS.sig` → проверка подписи Ed25519 открытым ключом, зашитым в программу (`crates/probes/src/update.rs`) → скачивание файла → сверка SHA-256 со списком. Не сошлось хоть что-то — ничего не меняется. Так чужой файл не встанет, даже если подменить выпуск на GitHub без ключа проекта;
-- замена: новый файл пишется рядом (`.ip-scanner.exe.new`), старый на Windows переименовывается в `ip-scanner.old.exe` (запущенный exe нельзя перезаписать, но можно переименовать) и удаляется при следующем запуске. Нет прав на папку (Program Files) — ошибка со ссылкой на страницу выпуска, программа остаётся прежней;
-- закрытый ключ подписи выпусков хранится вне репозитория у того, кто выпускает (`tools/release.sh`).
+The only request to the internet goes to GitHub, where the releases are:
 
-## Скан портов и защита на устройствах
+- the window asks `api.github.com/repos/Jeekkaaaa/ip-scanner/releases/latest` at startup, at most once a day; it can be turned off in "Settings → Updates" (then only with the "Check now" button). Demo mode does not check;
+- `ipscan` never checks on its own, only on the command `ipscan --update`;
+- the request carries only `User-Agent: ip-scanner`: no addresses, names or scan results. GitHub sees the computer's IP, as when opening any page;
+- HTTPS only, the certificate is checked against the roots (webpki-roots), redirects only to HTTPS (GitHub serves release files from its own storage);
+- a new version is installed only with the "Update and restart" button (window) or the command `ipscan --update`. The order: `SHA256SUMS` and its signature `SHA256SUMS.sig` → Ed25519 signature check with the public key built into the program (`crates/probes/src/update.rs`) → file download → SHA-256 comparison with the list. If anything does not match, nothing is changed. So a foreign file cannot get in, even if the release on GitHub is replaced without the project key;
+- replacement: the new file is written next to the old one (`.ip-scanner.exe.new`); on Windows the old one is renamed to `ip-scanner.old.exe` (a running exe cannot be overwritten, but can be renamed) and deleted at the next start. If there are no rights to the folder (Program Files), the result is an error with a link to the release page, and the program stays as it was;
+- the private release signing key is kept outside the repository by whoever makes the release (`tools/release.sh`).
 
-Defender, антивирусы и IDS считают сканом портов, когда к одному компьютеру за долю секунды идут подключения к десятку разных портов. Раньше программа так и делала: 23 подключения разом, у 48 устройств одновременно. На Windows-машинах сети это поднимало тревогу.
+## Port scanning and protection on devices
 
-Теперь режим портов выбирается в окне (боковая колонка, «Порты») или флагом `ipscan`:
+Defender, antivirus software and IDS treat it as a port scan when a single computer gets connections to a dozen different ports within a fraction of a second. The program used to do exactly that: 23 connections at once, to 48 devices at the same time. On the network's Windows machines this raised alarms.
 
-| Режим | Как | /24 из 14 устройств |
+Now the port mode is chosen in the window (sidebar, "Ports") or with an `ipscan` flag:
+
+| Mode | How | /24 with 14 devices |
 |---|---|---|
-| Тихо (по умолчанию) | подключения к портам одного устройства через 150 мс, 8 устройств одновременно | ~7 с |
-| Быстро, `--fast` | все порты разом, 48 устройств | ~1,5 с |
-| Без портов, `--no-ports` | только ping, ARP, DNS, NetBIOS | ~2 с |
-| Без следов, `--stealth` | без портов; адреса вперемешку, по одному с паузой 100–300 мс; в своей сети только ARP (известные по таблице соседей не трогаются), за роутером только ping; имя только у DNS-сервера сети | ~1 мин на /24 |
+| Quiet (default) | connections to one device's ports 150 ms apart, 8 devices at a time | ~7 s |
+| Fast, `--fast` | all ports at once, 48 devices | ~1.5 s |
+| No ports, `--no-ports` | only ping, ARP, DNS, NetBIOS | ~2 s |
+| Stealth, `--stealth` | no ports; addresses in random order, one at a time with a 100–300 ms pause; on the local network only ARP (devices already known from the neighbour table are not touched), behind a router only ping; a name only from the network's DNS server | ~1 min per /24 |
 
-Защита на устройстве видит только подключения к себе, поэтому решает пауза между портами, а не число устройств. Тихий режим не гарантия: строгие правила или сетевой IDS могут заметить и медленный перебор; к тому же он опрашивает до 64 адресов сразу. Чтобы не было тревог — «Без следов»: ни подключений к портам, ни пачек ICMP, ни запросов NetBIOS и mDNS к устройствам. Он медленнее и находит меньше (не видны имена NetBIOS, порты, заголовки веб-страниц). На Linux без прав ARP вызывается пустой UDP-датаграммой на порт 9 — по одной на адрес.
+Protection on a device sees only connections to itself, so what matters is the pause between ports, not the number of devices. Quiet mode is not a guarantee: strict rules or a network IDS can notice a slow sweep too; it also probes up to 64 addresses at once. To avoid alerts, use "Stealth": no port connections, no bursts of ICMP, no NetBIOS or mDNS queries to devices. It is slower and finds less (NetBIOS names, ports and web page titles are not visible). On Linux without privileges, ARP is triggered by an empty UDP datagram to port 9, one per address.
 
-Все режимы запускаются только по кнопке или команде — фоновых и периодических сканов нет.
+All modes start only by a button or a command. There are no background or periodic scans.
 
-## Что хранится
+## What is stored
 
-`ip-scanner.json`: тема, вид, имя пользователя SSH, отключённые сети, режим портов и ручная разводка карты. В разводке лежат MAC-адреса устройств, которые пользователь сам подключил к коммутатору или точке, и MAC шлюза их сети, а также свои названия и типы, которые пользователь задал устройствам (по MAC). Больше ничего о сети в файл не пишется. Результаты скана живут только в памяти, пока открыто окно. `ipscan` ничего не сохраняет.
+`ip-scanner.json`: theme, view, SSH user name, disabled networks, port mode and the manual map wiring. The wiring holds the MAC addresses of devices that the user connected to a switch or access point by hand, the MAC of their network's gateway, and the names and types the user gave to devices (by MAC). Nothing else about the network is written to the file. Scan results live only in memory while the window is open. `ipscan` saves nothing.
 
-## История
+## History
 
-Окно ведёт историю сканов в `ip-scanner-history.json` рядом с настройками: по каждому устройству — MAC, последний IP, имя, производитель, тип, когда впервые и в последний раз было в сети. Файл никуда не отправляется, хранится не больше 5000 устройств, кнопка «Забыть историю» в боковой колонке удаляет его. `ipscan` историю не ведёт.
+The window keeps the scan history in `ip-scanner-history.json` next to the settings: for each device the MAC, last IP, name, vendor, type, and when it was first and last on the network. The file is never sent anywhere, holds at most 5000 devices, and the "Forget history" button in the sidebar deletes it. `ipscan` keeps no history.
 
-## Данные с устройств
+## Data from devices
 
-Имена, заголовки страниц, баннеры, NetBIOS-имена приходят от чужих устройств и считаются недоверенными: только показываются как текст и никогда не подставляются в команды. В команды попадают только IP (разобранный как адрес), порт и имя пользователя SSH, которое проверяется: латиница, цифры, `.`, `_`, `-`. Веб-интерфейс открывается только по `http://` или `https://` на адрес самого устройства. Ответ HTTP ограничен 32 КБ и 1,8 с.
+Names, page titles, banners and NetBIOS names come from foreign devices and are treated as untrusted: they are only shown as text and never put into commands. Only the IP (parsed as an address), the port and the SSH user name go into commands, and the user name is checked: Latin letters, digits, `.`, `_`, `-`. The web interface is opened only by `http://` or `https://` to the device's own address. An HTTP response is limited to 32 KB and 1.8 s.
 
-Имя пользователя SSH не может начинаться с дефиса — иначе `ssh` принял бы его за свой флаг.
+An SSH user name cannot start with a hyphen, otherwise `ssh` would take it for one of its own flags.
 
-В терминале (`ipscan`) строки с устройств очищаются от управляющих символов перед выводом: иначе устройство могло бы прислать escape-последовательность и перенастроить терминал (сменить заголовок, подменить текст на экране). JSON экранирует их сам. Копирование через OSC 52 отправляет в терминал только наши IP, MAC и URL.
+In the terminal (`ipscan`), strings from devices are stripped of control characters before output. Otherwise a device could send an escape sequence and reconfigure the terminal (change the title, replace text on the screen). JSON escapes them itself. Copying through OSC 52 sends the terminal only our own IPs, MACs and URLs.
 
-`unsafe` есть только в вызовах Windows API (ping и ARP), буферы под них считаются по документации.
+`unsafe` appears only in Windows API calls (ping and ARP); the buffers for them are sized according to the documentation.
 
-## Зависимости
+## Dependencies
 
-`cargo audit` (RustSec), 17.11.2026: уязвимостей нет. Есть 7 предупреждений «библиотека не поддерживается» во вложенных зависимостях Slint (bincode, chrono, ttf-parser, zbus для Linux); на работу и безопасность сейчас не влияют, следим при обновлении Slint.
+`cargo audit` (RustSec), 17.11.2026: no vulnerabilities. There are 7 "library is unmaintained" warnings in Slint's nested dependencies (bincode, chrono, ttf-parser, zbus for Linux); they do not affect operation or security now, and we watch them when updating Slint.
 
-## О чём помнить
+## Things to keep in mind
 
-- Скан заметен: системы обнаружения вторжений в корпоративной сети могут поднять тревогу. Сканировать стоит только свои сети или с разрешения владельца.
-- exe подписан своим сертификатом «Jeekkaaaa (IP Scanner)» — доверие к нему есть только на компьютерах, где выполнен `trust-cert.ps1`. Для публичной раздачи нужен сертификат удостоверяющего центра (OV) или Azure Artifact Signing; репутация SmartScreen всё равно набирается со временем.
-- Закрытый ключ подписи в репозиторий не попадает: PFX под паролем лежит на сборочной машине, в `dist/` — только публичный `ip-scanner-codesign.cer`.
+- A scan is noticeable: intrusion detection systems on a corporate network may raise an alarm. Scan only your own networks or with the owner's permission.
+- The exe is signed with its own certificate "Jeekkaaaa (IP Scanner)". It is trusted only on computers where `trust-cert.ps1` has been run. A public release needs a certificate from a certificate authority (OV) or Azure Artifact Signing; SmartScreen reputation still builds up over time.
+- The private signing key never goes into the repository: the password-protected PFX is on the build machine, and `dist/` holds only the public `ip-scanner-codesign.cer`.

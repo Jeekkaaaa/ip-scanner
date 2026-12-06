@@ -1,34 +1,36 @@
-# План
+# Roadmap
 
-## Этап 1 — сделано
+[Русский](roadmap.ru.md) · **English**
 
-Скан сетей ПК, таблица, производитель и тип, действия по клику, базовая карта.
+## Stage 1 — done
 
-## Этап 2 — карта по-настоящему
+Scan of the computer's networks, table, vendor and type, actions on click, basic map.
 
-Сделано: коммутаторы и точки доступа отдельным уровнем, ВМ под гипервизором по MAC, ручная разводка «Подключён к» и коммутаторы без IP, три вида связей.
+## Stage 2 — a real map
 
-- traceroute до внешнего адреса: цепочка маршрутизаторов над шлюзом;
-- зависимости по DNS и DHCP (кто кому раздаёт адреса и имена);
-- масштаб карты, перетаскивание, раскладка под ширину окна;
-- mDNS-имена и типы сервисов (принтеры, AirPlay, Chromecast);
-- окно «О программе» с упоминанием Slint;
-- иконка exe и сведения о версии.
+Done: switches and access points as a separate level, VMs under the hypervisor by MAC, manual "Connected to" wiring and switches without an IP, three kinds of links.
 
-## Этап 3 — SNMP
+- traceroute to an external address: the chain of routers above the gateway;
+- DNS and DHCP dependencies (who hands out addresses and names to whom);
+- map zoom, dragging, layout fitted to the window width;
+- mDNS names and service types (printers, AirPlay, Chromecast);
+- "About" window mentioning Slint;
+- exe icon and version information.
 
-Сделано: таблица MAC по портам, имена портов, соседи LLDP, раскладка устройств по коммутаторам. Сделано и это: VLAN устройства и портов, транки, PoE, панель портов, вид «по VLAN». Осталось: SNMP v3, клиенты Wi-Fi по точкам (нужен SNMP у точек).
+## Stage 3 — SNMP
+
+Done: MAC table by port, port names, LLDP neighbours, placing devices on switches. Also done: VLAN of the device and of ports, trunks, PoE, port panel, "by VLAN" view. Left: SNMP v3, Wi-Fi clients by access point (needs SNMP on the access points).
 
 
-Соседи LLDP/CDP, таблица MAC-адресов портов коммутаторов, VLAN-ы по портам. По этим данным управляемые коммутаторы встают в дерево сами, поверх той же разводки. Пароль SNMP — в диспетчере учётных данных Windows.
+LLDP/CDP neighbours, the MAC address table of switch ports, VLANs by port. From this data managed switches place themselves in the tree, on top of the same wiring. The SNMP password is kept in the Windows Credential Manager.
 
-## Этап 4 — свои системы и история
+## Stage 4 — own systems and history
 
-- API Proxmox: контейнеры и ВМ, мосты, VLAN-теги;
-- API MikroTik/UniFi: VLAN-ы, DHCP;
-- история в локальной SQLite: появилось, пропало, сменился MAC;
-- уведомление о новом устройстве.
+- Proxmox API: containers and VMs, bridges, VLAN tags;
+- MikroTik/UniFi API: VLANs, DHCP;
+- history in a local SQLite: appeared, disappeared, MAC changed;
+- notification about a new device.
 
-## Перед публичной раздачей
+## Before public release
 
-Подпись кода, переводы en/kk, проверка на чистой Windows 10/11.
+Code signing, en/kk translations, testing on a clean Windows 10/11.

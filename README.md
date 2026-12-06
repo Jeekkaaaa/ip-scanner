@@ -6,7 +6,7 @@ A portable network scanner for Windows (it also builds for Linux and macOS). It 
 
 One exe, no installation, no administrator rights. It goes to the internet only to check for updates (once a day, can be turned off) and scans the network only when you press the button. Details are in [docs/security.md](docs/security.md).
 
-> The window is in Russian and English: the language follows the system and can be switched in Settings → View. `ipscan` and the detailed documents in `docs/` are in Russian.
+> The window is in Russian and English: the language follows the system and can be switched in Settings → View. `ipscan` is in Russian. The detailed documents in `docs/` are in English, with Russian versions next to them (`*.ru.md`).
 
 ## Screenshots
 
