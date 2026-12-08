@@ -369,8 +369,8 @@ msgstr "Checked {} of {} · found {}"
 msgid "Уточняю имена и порты · найдено {}"
 msgstr "Probing names and ports · found {}"
 
-msgid "Остановлено · найдено {} · история не обновлена"
-msgstr "Stopped · found {} · history not updated"
+msgid "Остановлено · найдено {} · история и подключения не обновлены"
+msgstr "Stopped · found {} · history and connections not updated"
 
 msgid "Найдено {} за {} с"
 msgstr "Found {} in {} s"
