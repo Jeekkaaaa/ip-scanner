@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Changed
+
+- The large frame in the "Cameras" tab refreshes once a second instead of every 2 s; the snapshot wall stays as before.
+
 ## v0.2.5 — 08.12.2026
 
 ### Added
