@@ -1032,6 +1032,12 @@ msgstr "The map shows only this path now; the \"Path to…\" chip at the top rem
 msgid "Открываю видео {}"
 msgstr "Opening video {}"
 
+msgid "Камера просит пароль открытым текстом (Basic по HTTP)"
+msgstr "The camera asks for the password in plain text (Basic over HTTP)"
+
+msgid "Отправить всё равно"
+msgstr "Send anyway"
+
 msgid "Нужен пароль камеры"
 msgstr "Camera password needed"
 

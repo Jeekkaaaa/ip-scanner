@@ -39,6 +39,8 @@ export global Cams {
     in property <image> big-frame;
     in property <bool> big-has-frame;
     callback login();
+    // Согласие отправить пароль по Basic через обычный HTTP: id плитки.
+    callback allow-plain(string);
     callback open(string);
     callback video(string);
 }
@@ -78,8 +80,16 @@ component Tile inherits Rectangle {
                     font-size: Theme.t-label;
                     wrap: word-wrap;
                     text: t.state == "auth" ? @tr("Нужен пароль камеры")
+                        : t.state == "plain" ? @tr("Камера просит пароль открытым текстом (Basic по HTTP)")
                         : t.state == "none" ? @tr("Кадр не отдаётся")
                         : @tr("Жду кадр…");
+                }
+                if t.state == "plain" : HorizontalLayout {
+                    alignment: center;
+                    Button {
+                        text: @tr("Отправить всё равно");
+                        clicked => { Cams.allow-plain(t.id); }
+                    }
                 }
             }
         }

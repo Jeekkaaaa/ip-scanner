@@ -26,15 +26,33 @@ impl Ctl {
             let asked = self.cams.asked.borrow();
             let busy = self.cams.busy.borrow();
             let failed = self.cams.failed.borrow();
+            let denied = self.cams.denied.borrow();
+            let trusted = self.cams.trusted.borrow();
+            let chans = self.cams.chans.borrow();
+            // Адрес, ещё не отдавший кадр, — по одному запросу: неверный пароль
+            // не должен уйти сразу с нескольких каналов.
+            let mut probing: HashSet<Ipv4Addr> = busy
+                .iter()
+                .map(|k| k.ip)
+                .chain(
+                    chans
+                        .iter()
+                        .filter(|(_, c)| matches!(c, Chans::Asking))
+                        .map(|(ip, _)| *ip),
+                )
+                .filter(|ip| !trusted.contains(ip))
+                .collect();
             (0..self.cams.tiles.row_count())
                 .filter_map(|i| self.cams.tiles.row_data(i))
                 .filter_map(|t| Key::parse(&t.id))
                 .filter(|k| big.is_none_or(|b| b == *k))
                 .filter(|k| !busy.contains(k) && !failed.contains_key(k))
+                .filter(|k| !denied.contains_key(&k.ip))
                 .filter(|k| {
                     let every = if big == Some(*k) { BIG_EVERY } else { EVERY };
                     asked.get(k).is_none_or(|t| t.elapsed() >= every)
                 })
+                .filter(|k| trusted.contains(&k.ip) || probing.insert(k.ip))
                 .collect()
         };
         for key in due {
@@ -60,7 +78,7 @@ impl Ctl {
         }
         self.cams.busy.borrow_mut().insert(key);
         let info = self.cam_info(key.ip);
-        let creds = self.cams.creds.borrow().clone();
+        let creds = self.creds_for(key.ip, &info);
         let known = self.cams.known.borrow().get(&key).cloned();
         let (tx, sem) = (self.cams.tx.clone(), self.cams.sem.clone());
         self.rt.spawn(async move {
@@ -109,6 +127,7 @@ impl Ctl {
     fn put_frame(&self, key: Key, big: bool, got: Result<(Frame, Where), SnapError>) {
         match got {
             Ok((f, w)) => {
+                self.cams.trusted.borrow_mut().insert(key.ip);
                 self.cams.known.borrow_mut().insert(key, w);
                 let img = Image::from_rgb8(SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(
                     &f.rgb, f.w as u32, f.h as u32,
@@ -123,6 +142,9 @@ impl Ctl {
                 self.cams.frames.borrow_mut().insert(key, img);
             }
             Err(e) => {
+                if matches!(e, SnapError::Auth | SnapError::Plain) {
+                    self.cams.denied.borrow_mut().insert(key.ip, e.clone());
+                }
                 self.cams.failed.borrow_mut().insert(key, e);
             }
         }
@@ -146,10 +168,11 @@ impl Ctl {
             t.frame = img.clone();
             t.has_frame = true;
         }
-        t.state = match self.cams.failed.borrow().get(&key) {
-            Some(SnapError::Auth) => "auth".into(),
-            Some(SnapError::NoSnapshot) if !t.has_frame => "none".into(),
-            _ => "".into(),
+        let denied = self.cams.denied.borrow().get(&key.ip).cloned();
+        t.state = match denied.or_else(|| self.cams.failed.borrow().get(&key).cloned()) {
+            Some(SnapError::NoSnapshot) if t.has_frame => "".into(),
+            Some(e) => state_name(&e).into(),
+            None => "".into(),
         };
         self.cams.tiles.set_row_data(i, t);
     }

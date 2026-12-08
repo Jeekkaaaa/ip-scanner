@@ -29,28 +29,48 @@ impl Resp {
     }
 }
 
+/// Пароль для запроса. `basic: false` — на вызов Basic пароль не отправляем:
+/// по обычному HTTP он уходит открытым текстом.
+#[derive(Clone, Copy)]
+pub struct Login<'a> {
+    pub user: &'a str,
+    pub pass: &'a str,
+    pub basic: bool,
+}
+
+/// Устройство просит пароль по Basic (401 с `WWW-Authenticate: Basic`).
+pub fn wants_basic(r: &Resp) -> bool {
+    r.status == 401
+        && r.header("www-authenticate").is_some_and(|c| {
+            c.trim_start()
+                .get(..5)
+                .is_some_and(|s| s.eq_ignore_ascii_case("basic"))
+        })
+}
+
 pub struct Body<'a> {
     pub content_type: &'a str,
     pub data: &'a [u8],
 }
 
-/// Запрос; на 401 — повтор с паролем, если он есть.
+/// Запрос; на 401 — одна попытка с паролем, если он есть (Basic — только с `basic`).
 pub async fn request(
     ip: Ipv4Addr,
     port: u16,
     method: &str,
     path: &str,
-    creds: Option<(&str, &str)>,
+    creds: Option<Login<'_>>,
     body: Option<&Body<'_>>,
 ) -> Option<Resp> {
     let first = send(ip, port, method, path, None, "", body).await?;
-    let Some((user, pass)) = creds else {
+    let Some(login) = creds else {
         return Some(first);
     };
-    if first.status != 401 {
+    if first.status != 401 || (wants_basic(&first) && !login.basic) {
         return Some(first);
     }
-    let auth = authorization(first.header("www-authenticate")?, method, path, user, pass)?;
+    let challenge = first.header("www-authenticate")?;
+    let auth = authorization(challenge, method, path, login.user, login.pass)?;
     send(ip, port, method, path, Some(&auth), "", body).await
 }
 
@@ -87,7 +107,7 @@ pub fn authorization(
     let mut out =
         format!(r#"Digest username="{user}", realm="{realm}", nonce="{nonce}", uri="{uri}""#);
     if qop_auth {
-        let cnonce = md5_hex(&format!("{nonce}:{}", std::process::id()))[..16].to_string();
+        let cnonce = cnonce();
         let resp = md5_hex(&format!("{ha1}:{nonce}:00000001:{cnonce}:auth:{ha2}"));
         out += &format!(r#", qop=auth, nc=00000001, cnonce="{cnonce}", response="{resp}""#);
     } else {
@@ -121,6 +141,21 @@ fn param(params: &str, key: &str) -> Option<String> {
         }
         rest = next;
     }
+}
+
+/// Случайный cnonce: 8 байт в hex.
+fn cnonce() -> String {
+    use ring::rand::{SecureRandom, SystemRandom};
+    let mut b = [0u8; 8];
+    // Без системного генератора — время в наносекундах: хуже, но не повторяется.
+    if SystemRandom::new().fill(&mut b).is_err() {
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos() as u64;
+        b = t.to_le_bytes();
+    }
+    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 fn md5_hex(s: &str) -> String {
@@ -205,6 +240,12 @@ mod tests {
     }
 
     #[test]
+    fn cnonce_is_random() {
+        assert_ne!(cnonce(), cnonce());
+        assert_eq!(cnonce().len(), 16);
+    }
+
+    #[test]
     fn basic_and_unknown() {
         assert_eq!(
             authorization(r#"Basic realm="cam""#, "GET", "/", "admin", "12345").as_deref(),
@@ -236,7 +277,11 @@ mod tests {
             port,
             "GET",
             "/snap",
-            Some(("a", "b")),
+            Some(Login {
+                user: "a",
+                pass: "b",
+                basic: true,
+            }),
             None,
         )
         .await

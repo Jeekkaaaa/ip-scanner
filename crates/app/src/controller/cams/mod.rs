@@ -1,7 +1,12 @@
 //! Вкладка «Камеры»: стена кадров. Кадры спрашиваем, только пока она открыта,
 //! не чаще раза в 2 с на камеру. Пароль — только в памяти. Камеру, которая
 //! отказала в пароле, больше не спрашиваем до нового входа: регистраторы
-//! блокируют учётную запись после нескольких неудачных попыток.
+//! блокируют учётную запись после нескольких неудачных попыток. Отказ — по
+//! адресу, не по плитке: каналы регистратора не дают по попытке каждый, и к
+//! адресу, который ещё не отдал кадр, идёт один запрос за раз.
+//!
+//! Пароль по Basic через обычный HTTP уходит открытым текстом: его получают
+//! только камеры, найденные по ONVIF или RTSP, остальные — по кнопке на плитке.
 //!
 //! У регистратора спрашиваем список каналов: каждый канал — своя плитка, а
 //! камера, которую нашёл скан, встаёт на карте под регистратор.
@@ -78,6 +83,12 @@ pub(super) struct CamState {
     creds: RefCell<Arc<Creds>>,
     known: RefCell<HashMap<Key, Where>>,
     failed: RefCell<HashMap<Key, SnapError>>,
+    /// Отказ в пароле по адресу (`Auth`, `Plain`): до нового входа не спрашиваем.
+    denied: RefCell<HashMap<Ipv4Addr, SnapError>>,
+    /// Адреса, которые уже отдали кадр: им можно несколько запросов сразу.
+    trusted: RefCell<HashSet<Ipv4Addr>>,
+    /// Человек разрешил Basic по HTTP этим адресам.
+    plain_ok: RefCell<HashSet<Ipv4Addr>>,
     busy: RefCell<HashSet<Key>>,
     asked: RefCell<HashMap<Key, Instant>>,
     frames: RefCell<HashMap<Key, Image>>,
@@ -92,12 +103,12 @@ impl CamState {
         let (tx, rx) = mpsc::unbounded_channel();
         Self {
             tiles: Rc::new(VecModel::default()),
-            creds: RefCell::new(Arc::new(Creds {
-                user: String::new(),
-                pass: String::new(),
-            })),
+            creds: RefCell::new(Arc::new(Creds::default())),
             known: RefCell::default(),
             failed: RefCell::default(),
+            denied: RefCell::default(),
+            trusted: RefCell::default(),
+            plain_ok: RefCell::default(),
             busy: RefCell::default(),
             asked: RefCell::default(),
             frames: RefCell::default(),
@@ -129,11 +140,26 @@ pub(super) fn wire(ui: &AppWindow, ctl: &Rc<Ctl>) {
         }
     });
     let w = Rc::downgrade(ctl);
+    g.on_allow_plain(move |id| {
+        if let Some(c) = w.upgrade() {
+            c.cams_allow_plain(&id);
+        }
+    });
+    let w = Rc::downgrade(ctl);
     g.on_video(move |id| {
         if let Some(c) = w.upgrade() {
             c.cams_video(&id);
         }
     });
+}
+
+/// Состояние плитки по ошибке: «auth», «plain», «none».
+fn state_name(e: &SnapError) -> &'static str {
+    match e {
+        SnapError::Auth => "auth",
+        SnapError::Plain => "plain",
+        SnapError::NoSnapshot => "none",
+    }
 }
 
 fn is_cam(h: &Host) -> bool {
@@ -150,6 +176,7 @@ impl Ctl {
         self.apply_links();
         let frames = self.cams.frames.borrow();
         let failed = self.cams.failed.borrow();
+        let denied = self.cams.denied.borrow();
         let tiles: Vec<CamTile> = self
             .cam_tiles()
             .into_iter()
@@ -158,9 +185,9 @@ impl Ctl {
                 let f = key.and_then(|k| frames.get(&k));
                 t.frame = f.cloned().unwrap_or_default();
                 t.has_frame = f.is_some();
-                t.state = match key.and_then(|k| failed.get(&k)) {
-                    Some(SnapError::Auth) => "auth",
-                    Some(SnapError::NoSnapshot) => "none",
+                let err = key.and_then(|k| denied.get(&k.ip).or_else(|| failed.get(&k)));
+                t.state = match err {
+                    Some(e) => state_name(e),
                     None if f.is_some() => "",
                     None => "wait",
                 }
@@ -168,7 +195,7 @@ impl Ctl {
                 t
             })
             .collect();
-        drop((frames, failed));
+        drop((frames, failed, denied));
         let count = tiles.len() as i32;
         self.cams.tiles.set_vec(tiles);
         if let Some(ui) = self.ui() {
@@ -197,8 +224,13 @@ impl Ctl {
             s.save();
         }
         self.remember_key(crate::secrets::Key::Camera, &pass);
-        *self.cams.creds.borrow_mut() = Arc::new(Creds { user, pass });
+        *self.cams.creds.borrow_mut() = Arc::new(Creds {
+            user,
+            pass,
+            basic: false,
+        });
         self.cams.failed.borrow_mut().clear();
+        self.cams.denied.borrow_mut().clear();
         self.cams.asked.borrow_mut().clear();
         self.cams
             .chans
@@ -240,10 +272,39 @@ impl Ctl {
         }
     }
 
+    /// Согласие отправить пароль этой камере по Basic через обычный HTTP.
+    fn cams_allow_plain(&self, id: &str) {
+        let Some(key) = Key::parse(id) else { return };
+        let ip = key.ip;
+        self.cams.plain_ok.borrow_mut().insert(ip);
+        self.cams.denied.borrow_mut().remove(&ip);
+        self.cams.failed.borrow_mut().retain(|k, _| k.ip != ip);
+        self.cams.asked.borrow_mut().retain(|k, _| k.ip != ip);
+        self.cams
+            .chans
+            .borrow_mut()
+            .retain(|k, c| *k != ip || !matches!(c, Chans::Failed));
+        self.sync_cams();
+    }
+
+    /// Пароль для запросов к этой камере: Basic по HTTP — только найденной по
+    /// ONVIF или RTSP или с согласия человека.
+    fn creds_for(&self, ip: Ipv4Addr, info: &CamInfo) -> Arc<Creds> {
+        let creds = self.cams.creds.borrow().clone();
+        let basic = info.onvif.is_some() || info.rtsp || self.cams.plain_ok.borrow().contains(&ip);
+        if basic == creds.basic {
+            return creds;
+        }
+        Arc::new(Creds {
+            basic,
+            ..(*creds).clone()
+        })
+    }
+
     fn cams_video(&self, id: &str) {
         let Some(key) = Key::parse(id) else { return };
         let info = self.cam_info(key.ip);
-        let creds = self.cams.creds.borrow().clone();
+        let creds = self.creds_for(key.ip, &info);
         let ch = self.channel(key);
         if self.is_demo() {
             let url = match &ch {
