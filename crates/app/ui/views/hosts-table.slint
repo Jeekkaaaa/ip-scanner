@@ -220,7 +220,11 @@ export component HostsTable inherits Rectangle {
         padding-right: 16px;
         Rectangle {
             height: 36px;
+            // Своё место, а не размер по колонкам: иначе ширина таблицы зависит
+            // от колонок, а колонки — от ширины (цикл привязок).
             HorizontalLayout {
+                x: 0;
+                width: parent.width;
                 padding-left: 8px;
                 padding-right: 12px;
                 spacing: 12px;

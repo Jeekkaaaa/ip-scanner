@@ -21,6 +21,8 @@ component Spec inherits HorizontalLayout {
     Text {
         text: root.key;
         width: 64px;
+        // Перевод бывает длиннее: «Where to get» — в две строки, а не обрезано.
+        wrap: word-wrap;
         color: Theme.ink-3;
         font-size: Theme.t-caption;
     }
@@ -59,7 +61,7 @@ component Field inherits VerticalLayout {
     }
     if root.where != "" : HorizontalLayout {
         spacing: 8px;
-        Text { text: @tr("Где взять"); width: 64px; color: Theme.ink-3; font-size: Theme.t-caption; }
+        Text { text: @tr("Где взять"); width: 64px; wrap: word-wrap; color: Theme.ink-3; font-size: Theme.t-caption; }
         Hint { text: root.where; horizontal-stretch: 1; }
     }
 }

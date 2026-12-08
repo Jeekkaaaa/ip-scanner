@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Fixed
+
+- Devices table: removed a width binding loop (Slint warned that newer versions may crash the window on it).
+- "Connections" in English: the "Where to get", "Format" and "Example" labels wrap instead of being cut off.
+
 ## v0.2.6 — 08.12.2026
 
 ### Changed
