@@ -2,35 +2,49 @@
 
 [Русский](roadmap.ru.md) · **English**
 
-## Stage 1 — done
+Tasks with checklists live in [GitLab issues](https://gitlab.jeekkaaaa.com/root/ip-scanner/-/issues). This page is the overall picture: what is already there and where we are heading.
 
-Scan of the computer's networks, table, vendor and type, actions on click, basic map.
+## Done
 
-## Stage 2 — a real map
+- Scan of the computer's networks, table, vendor and type, names via mDNS and private DNS servers, custom names and types, history, CSV.
+- Port scan modes: fast, quiet, no ports and "No traces".
+- Map: switches and access points, VMs under the hypervisor by MAC, manual "Connected to" wiring, "Tree", "Sideways", "Groups", "Sun" and "by VLAN" views, zoom, search, SVG and PNG.
+- SNMP v2c: MAC table by port, port names, LLDP neighbours, VLANs, trunks, PoE, port panel.
+- Connections: Proxmox (VM and container names), Portainer (Docker networks and containers), Zabbix 6.0–8.0 by file and via API with a map and a dashboard.
+- `ipscan` in the terminal: `--cli`, `--json`, full-screen mode with a tree map, framed scheme.
+- English UI, update on a button with signature check, public release on GitLab and GitHub.
 
-Done: switches and access points as a separate level, VMs under the hypervisor by MAC, manual "Connected to" wiring and switches without an IP, three kinds of links.
+## Test on real hardware
 
-- traceroute to an external address: the chain of routers above the gateway;
-- DNS and DHCP dependencies (who hands out addresses and names to whom);
-- map zoom, dragging, layout fitted to the window width;
-- mDNS names and service types (printers, AirPlay, Chromecast);
-- "About" window mentioning Slint;
-- exe icon and version information.
+- Windows: exe, antivirus software, exe replacement on update — #1.
+- SNMP on a real switch and router — #2.
 
-## Stage 3 — SNMP
+## Move from the demo into the program
 
-Done: MAC table by port, port names, LLDP neighbours, placing devices on switches. Also done: VLAN of the device and of ports, trunks, PoE, port panel, "by VLAN" view. Left: SNMP v3, Wi-Fi clients by access point (needs SNMP on the access points).
+Demo: `docs/demo/ip-scanner-demo.html`.
 
+- Sidebar: network tree and found devices by type — #3.
+- Map: readable zoom, moving to the selected device, remaining views — #4.
+- Table: own network first — #5.
+- "How to reach": path, jump host, SSH and web — #6.
+- Subnets found on routers — #7.
+- Cameras — #8.
+- Private LTE — #9.
+- `ipscan`: nested switches as frames — #10.
 
-LLDP/CDP neighbours, the MAC address table of switch ports, VLANs by port. From this data managed switches place themselves in the tree, on top of the same wiring. The SNMP password is kept in the Windows Credential Manager.
+## Finish what is started
 
-## Stage 4 — own systems and history
+- Zabbix: map overwrite warning, links coloured by triggers, proxy, Docker containers — #11.
+- "No traces": passive listening — #12.
+- Keys in the OS password store, Portainer in `ipscan` — #13.
 
-- Proxmox API: containers and VMs, bridges, VLAN tags;
-- MikroTik/UniFi API: VLANs, DHCP;
-- history in a local SQLite: appeared, disappeared, MAC changed;
-- notification about a new device.
+## Later, no issues yet
 
-## Before public release
+- traceroute to an external address: the chain of routers above the gateway.
+- Who hands out addresses and names (DHCP, DNS).
+- SNMP v3; Wi-Fi clients by access point.
+- MikroTik and UniFi API: VLANs, DHCP.
+- `ipscan` in English.
+- "About" window mentioning Slint, exe icon and version information.
 
-Code signing, en/kk translations, testing on a clean Windows 10/11.
+Network scans are started only by a person: there will be no timers, background or periodic scans.
