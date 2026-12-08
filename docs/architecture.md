@@ -111,7 +111,7 @@ SSH and tunnels run in the system terminal (`actions`): on Windows, Windows Term
 
 The map in the terminal is the same tree without manual wiring (`ipscan` stores nothing): internet → gateway → subnet, under the subnet the equipment and hypervisors with their VMs, this computer and groups by device type. Branches collapse; search hides empty groups.
 
-The boxed scheme (`term/src/scheme/`) is drawn on a canvas of characters (`canvas.rs`): lines merge by direction bits (up, down, left, right), so joints and corners come out right on their own. It is also printed by `ipscan --scheme`.
+The boxed scheme (`term/src/scheme/`) is drawn on a canvas of characters (`canvas.rs`): lines merge by direction bits (up, down, left, right), so joints and corners come out right on their own. It is also printed by `ipscan --scheme`. Every switch, access point and hypervisor gets its own frame with only its devices; nested equipment follows in a frame of its own marked "на sw-core Gi0/24" ("on" the parent, with the port from SNMP).
 
 SSH runs in the same terminal: the interface hands over the screen to `ssh` and comes back after it exits. External programs (browser, RDP, file manager) are started with input and output disabled, so their messages do not land on top of the interface. On Linux without `DISPLAY` and `WAYLAND_DISPLAY` they are not started at all: the web address is copied through OSC 52.
 

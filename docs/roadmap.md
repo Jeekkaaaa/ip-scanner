@@ -28,7 +28,6 @@ Demo: `docs/demo/ip-scanner-demo.html`.
 - Subnets found on routers — #7.
 - Cameras — #8.
 - Private LTE — #9.
-- `ipscan`: nested switches as frames — #10.
 
 ## Finish what is started
 
