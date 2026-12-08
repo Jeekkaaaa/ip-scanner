@@ -19,6 +19,7 @@ import { Zbx, ZabbixDialog } from "views/zabbix.slint";
 import { Upd } from "views/updates.slint";
 import { ExportMenu } from "views/export-menu.slint";
 import { Kinds } from "components/kinds.slint";
+import { GroupChip } from "views/group-chip.slint";
 
 export { Theme, Zbx, Upd, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
@@ -126,6 +127,11 @@ export component AppWindow inherits Window {
     callback set-map-style(string);
     in property <length> map-width;
     in property <length> map-height;
+    // Подъезд к выбранному и «вписать заново» после фильтра: см. NetworkMap.
+    in property <length> map-focus-x;
+    in property <length> map-focus-y;
+    in property <int> map-focus-seq;
+    in property <int> map-fit-seq;
 
     // 0 — таблица, 1 — карта
     in-out property <int> view: 0;
@@ -254,35 +260,9 @@ export component AppWindow inherits Window {
                     }
                 }
                 // Выбранная слева группа: таблица и карта показывают только её.
-                if root.group != "" : VerticalLayout {
-                    alignment: center;
-                    horizontal-stretch: 0;
-                    Rectangle {
-                        height: 32px;
-                        width: chip-row.preferred-width;
-                        border-radius: 16px;
-                        background: Theme.primary-subtle;
-                        accessible-role: button;
-                        accessible-label: @tr("Снять фильтр: {}", Kinds.group-title(root.group));
-                        accessible-action-default => { root.set-group(""); }
-                        chip-row := HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 4px;
-                            spacing: 4px;
-                            Text {
-                                text: Kinds.group-title(root.group);
-                                color: Theme.primary;
-                                font-size: Theme.t-label;
-                                font-weight: 500;
-                                vertical-alignment: center;
-                            }
-                            IconButton {
-                                icon: @image-url("icons/x.svg");
-                                tooltip: @tr("Снять фильтр группы");
-                                clicked => { root.set-group(""); }
-                            }
-                        }
-                    }
+                if root.group != "" : GroupChip {
+                    group: root.group;
+                    clear => { root.set-group(""); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 SearchField {
@@ -338,6 +318,11 @@ export component AppWindow inherits Window {
                 toggle-vlan-view => { root.toggle-vlan-view(); }
                 vlan-view: root.vlan-view;
                 has-vlans: root.snmp-cols;
+                focus-x: root.map-focus-x;
+                focus-y: root.map-focus-y;
+                focus-seq: root.map-focus-seq;
+                fit-seq: root.map-fit-seq;
+                narrowed: root.filter != "" || root.group != "";
             }
         }
 

@@ -35,6 +35,7 @@ impl Ctl {
             st.rebuild_view();
         }
         self.refresh_hosts();
+        self.map_refit.set(true);
         self.map_dirty.set(true);
         self.map_at.set(None);
         self.maybe_relayout();

@@ -8,6 +8,7 @@ impl Ctl {
         st.filter = text.to_string();
         st.rebuild_view();
         drop(st);
+        self.map_refit.set(true);
         self.refresh_hosts();
         self.map_dirty.set(true);
         self.map_at.set(None);
@@ -40,6 +41,7 @@ impl Ctl {
             ui.set_selected_ip(ip.into());
         }
         self.refresh_detail();
+        self.set_focus(true);
     }
 
     /// Двойной щелчок: веб-интерфейс, если есть, иначе SSH.

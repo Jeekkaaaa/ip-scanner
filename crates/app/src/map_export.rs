@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use slint::Model;
 
-use crate::{MapEdge, MapNode};
+use crate::{MapEdge, MapFrame, MapNode};
 
 struct Palette {
     canvas: &'static str,
@@ -114,7 +114,22 @@ fn fit(s: &str, room: f32, size: f32, mono: bool) -> String {
     }
 }
 
-pub fn svg(nodes: &[MapNode], edges: &[MapEdge], w: f32, h: f32, dark: bool) -> String {
+/// Что лежит под плитками: рамки «Групп» и наклонные линии «Солнца»
+/// (контуры SVG по цветам: обычные, вручную, ВМ, магистрали).
+#[derive(Default)]
+pub struct Under<'a> {
+    pub frames: &'a [MapFrame],
+    pub lines: &'a [String],
+}
+
+pub fn svg(
+    nodes: &[MapNode],
+    edges: &[MapEdge],
+    under: &Under,
+    w: f32,
+    h: f32,
+    dark: bool,
+) -> String {
     let p = if dark { &DARK } else { &LIGHT };
     let mut out = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="Inter, sans-serif">
@@ -122,6 +137,41 @@ pub fn svg(nodes: &[MapNode], edges: &[MapEdge], w: f32, h: f32, dark: bool) -> 
 "#,
         p.canvas
     );
+    for f in under.frames {
+        out.push_str(&format!(
+            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="16" fill="{}" fill-opacity="0.45" stroke="{}"/>
+"#,
+            f.x, f.y, f.w, f.h, p.widget, p.border
+        ));
+        if !f.label.is_empty() {
+            out.push_str(&format!(
+                r#"<text x="{}" y="{}" font-size="11" fill="{}">{}</text>
+"#,
+                f.x + 4.0,
+                f.y - 5.0,
+                p.ink3,
+                esc(&f.label)
+            ));
+        }
+    }
+    for (i, d) in under
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| !d.is_empty())
+    {
+        let (color, width) = match i {
+            1 => (p.primary, 1.5),
+            2 => (p.virt, 1.5),
+            3 => (kind_color("router", dark), 3.0),
+            _ => (p.line, 1.5),
+        };
+        out.push_str(&format!(
+            r#"<path d="{}" fill="none" stroke="{color}" stroke-width="{width}"/>
+"#,
+            d.trim()
+        ));
+    }
     for e in edges {
         let color = match e.tone {
             1 => p.primary,
@@ -173,7 +223,7 @@ pub fn svg(nodes: &[MapNode], edges: &[MapEdge], w: f32, h: f32, dark: bool) -> 
             p.border
         };
         out.push_str(&format!(
-            r#"<g transform="translate({},{})">
+            r#"<g transform="translate({},{})"{}>
 <rect width="{}" height="{}" rx="12" fill="{}" stroke="{border}"/>
 <rect x="10" y="11" width="30" height="30" rx="8" fill="{tint}" fill-opacity="0.16"/>
 <circle cx="25" cy="26" r="5" fill="{tint}"/>
@@ -181,6 +231,7 @@ pub fn svg(nodes: &[MapNode], edges: &[MapEdge], w: f32, h: f32, dark: bool) -> 
 "#,
             n.x,
             n.y,
+            if n.dim { r#" opacity="0.5""# } else { "" },
             n.w,
             n.h,
             if group { p.widget } else { p.card },
@@ -272,6 +323,7 @@ pub fn target_dir() -> Option<PathBuf> {
 pub fn save(
     nodes: &slint::ModelRc<MapNode>,
     edges: &slint::ModelRc<MapEdge>,
+    under: &Under,
     w: f32,
     h: f32,
     dark: bool,
@@ -281,7 +333,7 @@ pub fn save(
     if nodes.is_empty() {
         return Err("карта пустая".into());
     }
-    let svg = svg(&nodes, &edges, w, h, dark);
+    let svg = svg(&nodes, &edges, under, w, h, dark);
     let png = png(&svg)?;
     let dir = target_dir().ok_or("не нашлась папка для сохранения")?;
     let base = dir.join(format!("network-map-{}", stamp()));
@@ -354,10 +406,36 @@ mod tests {
             h: 52.0,
             ..Default::default()
         };
-        let s = svg(&[n], &[], 260.0, 120.0, true);
+        let s = svg(&[n], &[], &Under::default(), 260.0, 120.0, true);
         assert!(s.contains("&lt;script&gt;&amp;"));
         assert!(!s.contains("<script>"));
         let png = png(&s).unwrap();
         assert_eq!(&png[1..4], b"PNG");
+    }
+
+    #[test]
+    fn svg_keeps_frames_and_slanted_lines() {
+        let frames = [MapFrame {
+            x: 10.0,
+            y: 30.0,
+            w: 220.0,
+            h: 80.0,
+            label: "на sw-core".into(),
+        }];
+        let lines = [
+            "M 0.0 0.0 L 50.0 40.0 ".to_string(),
+            String::new(),
+            String::new(),
+            "M 10.0 10.0 L 90.0 10.0 ".to_string(),
+        ];
+        let under = Under {
+            frames: &frames,
+            lines: &lines,
+        };
+        let s = svg(&[], &[], &under, 260.0, 120.0, false);
+        assert!(s.contains("на sw-core"));
+        assert_eq!(s.matches("<path").count(), 2);
+        assert!(s.contains(r#"stroke-width="3""#));
+        assert!(png(&s).is_ok());
     }
 }

@@ -27,7 +27,7 @@ pub struct Rendered {
 pub struct View<'a> {
     pub wiring: &'a Wiring,
     pub collapsed: &'a HashSet<String>,
-    /// `Some` — идёт поиск: остальное приглушаем.
+    /// `Some` — поиск или группа: на карте только они и цепочка до них.
     pub found: Option<&'a HashSet<Ipv4Addr>>,
     /// Вид «по VLAN»: устройства сгруппированы по VLAN, а не по портам.
     pub by_vlan: bool,
@@ -97,6 +97,10 @@ pub fn render(nets: &[NetworkInfo], hosts: &HashMap<Ipv4Addr, Host>, v: &View) -
         regroup_by_vlan(full, hosts)
     } else {
         full
+    };
+    let full = match v.found {
+        Some(found) => only_found(full, found),
+        None => full,
     };
     let (topo, hidden) = fold(&full, v.collapsed);
     let has_kids: HashSet<&str> = full.iter().filter_map(|n| n.parent.as_deref()).collect();
@@ -180,6 +184,7 @@ pub fn render(nets: &[NetworkInfo], hosts: &HashMap<Ipv4Addr, Host>, v: &View) -
                     m.label = name.into();
                     m.sub = ip.clone().into();
                     m.kind = t.kind.key().into();
+                    // Звено цепочки, а не найденное: бледнее.
                     if let (Some(found), Ok(a)) = (v.found, ip.parse::<Ipv4Addr>()) {
                         m.dim = !found.contains(&a);
                     }
@@ -224,7 +229,7 @@ pub fn render(nets: &[NetworkInfo], hosts: &HashMap<Ipv4Addr, Host>, v: &View) -
                 Link::Manual => 1,
                 Link::Virtual => 2,
             },
-            dim: v.found.is_some(),
+            dim: false,
         })
         .collect();
 
@@ -279,6 +284,31 @@ pub fn render(nets: &[NetworkInfo], hosts: &HashMap<Ipv4Addr, Host>, v: &View) -
         width: layout.width,
         height: layout.height,
     }
+}
+
+/// Оставляет найденные устройства и всех их предков: шлюз, подсеть, коммутаторы.
+fn only_found(topo: Vec<TopoNode>, found: &HashSet<Ipv4Addr>) -> Vec<TopoNode> {
+    let parent: HashMap<&str, &str> = topo
+        .iter()
+        .filter_map(|n| Some((n.id.as_str(), n.parent.as_deref()?)))
+        .collect();
+    let hit = |n: &TopoNode| {
+        n.ip.iter()
+            .chain(&n.extra_ips)
+            .filter_map(|ip| ip.parse::<Ipv4Addr>().ok())
+            .any(|ip| found.contains(&ip))
+    };
+    let mut keep: HashSet<String> = HashSet::new();
+    for n in topo.iter().filter(|n| hit(n)) {
+        let mut id = n.id.as_str();
+        while keep.insert(id.to_string()) {
+            match parent.get(id) {
+                Some(p) => id = p,
+                None => break,
+            }
+        }
+    }
+    topo.into_iter().filter(|n| keep.contains(&n.id)).collect()
 }
 
 /// Убирает из дерева потомков свёрнутых узлов; для каждого свёрнутого — сколько скрыто.
@@ -351,5 +381,39 @@ mod tests {
         apply(&[net()], &mut w, &pc, &Choice::NewAccessPoint);
         let c = choices(&[net()], &hosts, &w, &pc);
         assert_eq!(c.labels[c.index], "Точка доступа 1");
+    }
+
+    #[test]
+    fn filter_keeps_found_and_their_chain_only() {
+        let sw = host(2, DeviceKind::Switch);
+        let cam = host(7, DeviceKind::Camera);
+        let pc = host(9, DeviceKind::Pc);
+        let hosts: HashMap<_, _> = [sw.clone(), cam.clone(), pc.clone()]
+            .into_iter()
+            .map(|h| (h.ip, h))
+            .collect();
+        let mut w = Wiring::default();
+        w.parents.insert(host_key(&cam), host_key(&sw));
+        let found: HashSet<Ipv4Addr> = [cam.ip].into();
+        let v = View {
+            wiring: &w,
+            collapsed: &HashSet::new(),
+            found: Some(&found),
+            by_vlan: false,
+            style: Default::default(),
+            docker: &[],
+        };
+        let r = render(&[net()], &hosts, &v);
+        let ips: Vec<&str> = r
+            .nodes
+            .iter()
+            .map(|n| n.ip.as_str())
+            .filter(|s| !s.is_empty())
+            .collect();
+        assert!(ips.contains(&"10.0.0.7") && ips.contains(&"10.0.0.2"));
+        assert!(!ips.contains(&"10.0.0.9"));
+        // Коммутатор — звено цепочки, камера — найденная.
+        let dim = |ip: &str| r.nodes.iter().find(|n| n.ip == ip).unwrap().dim;
+        assert!(dim("10.0.0.2") && !dim("10.0.0.7"));
     }
 }

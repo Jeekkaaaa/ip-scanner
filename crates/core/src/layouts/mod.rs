@@ -168,6 +168,35 @@ mod tests {
     }
 
     #[test]
+    fn left_right_puts_long_columns_into_a_grid() {
+        let net = NetworkInfo {
+            id: "eth0".into(),
+            name: "eth0".into(),
+            addr: Ipv4Addr::new(10, 0, 0, 5),
+            prefix: 24,
+            mac: None,
+            gateway: Some(Ipv4Addr::new(10, 0, 0, 1)),
+            gateway_mac: None,
+            dns: vec![],
+            is_default: true,
+            if_index: 1,
+        };
+        let hosts: Vec<Host> = (2..=33)
+            .map(|i| Host::new(Ipv4Addr::new(10, 0, 0, i), "eth0"))
+            .collect();
+        let t = build(&[net], &hosts, &Wiring::default());
+        let l = arrange(&t, Style::LeftRight);
+        assert_eq!(l.nodes.len(), t.len());
+        for (i, a) in l.nodes.iter().enumerate() {
+            for b in &l.nodes[i + 1..] {
+                assert!(!overlaps(a, b), "{} и {}", a.id, b.id);
+            }
+        }
+        // 32 устройства столбиком — больше 2000 px; сеткой по 4 — восемь рядов.
+        assert!(l.height < 9.0 * (H + GY), "высота {}", l.height);
+    }
+
+    #[test]
     fn groups_have_frames_and_nested_label() {
         let l = arrange(&sample(), Style::Groups);
         assert_eq!(l.frames.len(), 3, "напрямую, первый коммутатор, вложенный");

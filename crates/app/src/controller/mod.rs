@@ -61,6 +61,8 @@ pub struct Ctl {
     toast_timer: Timer,
     map_dirty: Cell<bool>,
     map_at: Cell<Option<Instant>>,
+    /// Фильтр сменился: после раскладки вписать карту заново.
+    map_refit: Cell<bool>,
     /// Пункты «Подключён к» для открытой карточки, по порядку списка.
     link_items: RefCell<Vec<Choice>>,
     /// Свёрнутые ветки карты (id узлов); живут, пока открыто окно.
@@ -126,6 +128,7 @@ pub fn install(
         toast_timer: Timer::default(),
         map_dirty: Cell::new(true),
         map_at: Cell::new(None),
+        map_refit: Cell::new(false),
         link_items: RefCell::new(Vec::new()),
         collapsed: RefCell::new(HashSet::new()),
         by_vlan: Cell::new(false),
