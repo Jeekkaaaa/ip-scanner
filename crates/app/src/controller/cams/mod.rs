@@ -25,6 +25,8 @@ pub(crate) use frames::{Frame, frame};
 /// Номер вкладки в `view`.
 pub(super) const VIEW: i32 = 2;
 const EVERY: Duration = Duration::from_secs(2);
+/// Крупный кадр — чаще: почти живое видео без декодера.
+const BIG_EVERY: Duration = Duration::from_secs(1);
 const PARALLEL: usize = 4;
 
 /// Плитка: устройство (`ch` = 0) или канал регистратора.

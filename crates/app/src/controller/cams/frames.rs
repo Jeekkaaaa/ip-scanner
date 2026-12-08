@@ -31,7 +31,10 @@ impl Ctl {
                 .filter_map(|t| Key::parse(&t.id))
                 .filter(|k| big.is_none_or(|b| b == *k))
                 .filter(|k| !busy.contains(k) && !failed.contains_key(k))
-                .filter(|k| asked.get(k).is_none_or(|t| t.elapsed() >= EVERY))
+                .filter(|k| {
+                    let every = if big == Some(*k) { BIG_EVERY } else { EVERY };
+                    asked.get(k).is_none_or(|t| t.elapsed() >= every)
+                })
                 .collect()
         };
         for key in due {
