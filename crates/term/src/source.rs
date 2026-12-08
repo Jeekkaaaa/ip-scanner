@@ -98,6 +98,43 @@ pub fn proxmox(
     Ok(rx)
 }
 
+pub type PtResult = Result<Vec<scanner_core::docker::Env>, String>;
+
+/// Сети и контейнеры Docker из Portainer. Ключ — только из IPSCAN_PORTAINER_KEY.
+pub fn portainer(
+    rt: &tokio::runtime::Handle,
+    url: &str,
+    pin: Option<[u8; 32]>,
+) -> Result<oneshot::Receiver<PtResult>, String> {
+    let key = std::env::var("IPSCAN_PORTAINER_KEY")
+        .map_err(|_| "Portainer: задайте ключ в IPSCAN_PORTAINER_KEY (ptr_…)")?;
+    let access = scanner_probes::portainer::Access::new(url, &key, pin)?;
+    let (tx, rx) = oneshot::channel();
+    rt.spawn(async move {
+        let _ = tx.send(scanner_probes::portainer::fetch(&access).await);
+    });
+    Ok(rx)
+}
+
+/// Итог Portainer для человека.
+pub fn portainer_summary(r: &PtResult) -> String {
+    match r {
+        Ok(envs) => {
+            let ctrs: usize = envs.iter().map(|e| e.containers.len()).sum();
+            let up: usize = envs
+                .iter()
+                .flat_map(|e| &e.containers)
+                .filter(|c| c.running)
+                .count();
+            format!(
+                "Portainer: окружений {}, контейнеров {ctrs}, запущено {up}",
+                envs.len()
+            )
+        }
+        Err(e) => format!("Portainer: {e}"),
+    }
+}
+
 /// Имена из Proxmox в устройства; сообщение для человека.
 pub fn apply_proxmox<'a>(hosts: impl Iterator<Item = &'a mut Host>, r: PveResult) -> String {
     match r {

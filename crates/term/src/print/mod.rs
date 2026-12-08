@@ -1,6 +1,7 @@
 //! Режимы `--cli` и `--json`: скан до конца, затем вывод одним куском.
 //! Ход скана — в stderr, чтобы stdout оставался чистым для конвейера.
 
+mod docker;
 mod json;
 mod table;
 
@@ -16,6 +17,7 @@ use crate::{labels, source};
 
 pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
     let started = Instant::now();
+    let mut envs = Vec::new();
     let (nets, hosts) = match args.demo {
         Some(n) => source::demo(n),
         None => {
@@ -30,6 +32,16 @@ pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
             if let Some(url) = &args.proxmox {
                 eprintln!("{}", proxmox(rt, url, args.proxmox_pin, &mut hosts));
             }
+            if let Some(url) = &args.portainer {
+                let r = match source::portainer(rt.handle(), url, args.portainer_pin) {
+                    Ok(rx) => rt
+                        .block_on(rx)
+                        .unwrap_or_else(|_| Err("запрос прервался".into())),
+                    Err(e) => Err(e),
+                };
+                eprintln!("{}", source::portainer_summary(&r));
+                envs = r.unwrap_or_default();
+            }
             if let Some(url) = &args.zabbix_api {
                 eprintln!("{}", zabbix_api(rt, url, args.yes, &nets, &hosts));
             }
@@ -43,7 +55,7 @@ pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
         .collect();
 
     let out = match args.mode {
-        Mode::Json => json::render(&nets, &view)?,
+        Mode::Json => json::render(&nets, &view, &envs)?,
         Mode::Zabbix(version) => {
             use scanner_core::zabbix;
             let opts = zabbix::Options {
@@ -81,7 +93,7 @@ pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
                     .unwrap_or_default()
             },
         ),
-        _ => table::render(&nets, &view, args.color),
+        _ => table::render(&nets, &view, args.color) + &docker::render(&envs),
     };
     let mut stdout = std::io::stdout().lock();
     // Закрытый конвейер (`| head`) — не ошибка.

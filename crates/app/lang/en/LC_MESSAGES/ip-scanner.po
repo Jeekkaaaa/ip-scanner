@@ -780,9 +780,6 @@ msgstr "64 characters: 0–9 and a–f"
 msgid "Users → API tokens → Create API token (Zabbix 6.0 и новее). Токен показывается один раз. Пользователю нужны права на запись в группы узлов, проще всего — роль Admin."
 msgstr "Users → API tokens → Create API token (Zabbix 6.0 and newer). The token is shown only once. The user needs write access to host groups; the Admin role is simplest."
 
-msgid "Впишите значение и нажмите Enter. Адреса запоминаются, токены и ключи действуют, пока программа открыта."
-msgstr "Type a value and press Enter. Addresses are remembered; tokens and keys last while the program is open."
-
 msgid "Экспорт"
 msgstr "Export"
 
@@ -1061,3 +1058,54 @@ msgstr "One password for all cameras. Kept in memory only, never written to disk
 
 msgid "Открыть видео в VLC"
 msgstr "Open video in VLC"
+
+msgid "Сохранённые ключи удалены"
+msgstr "Saved keys deleted"
+
+msgid "Диспетчер учётных данных Windows"
+msgstr "Windows Credential Manager"
+
+msgid "Связка ключей macOS"
+msgstr "macOS Keychain"
+
+msgid "связка ключей системы (Secret Service: GNOME Keyring, KWallet)"
+msgstr "the system keyring (Secret Service: GNOME Keyring, KWallet)"
+
+msgid "Запоминать ключи и пароли"
+msgstr "Remember keys and passwords"
+
+msgid "Токены Proxmox и Zabbix, ключ Portainer, community SNMP и пароль камер хранятся в: {}. В файл настроек они не пишутся."
+msgstr "Proxmox and Zabbix tokens, the Portainer key, the SNMP community and the camera password are kept in: {}. They are never written to the settings file."
+
+msgid "Ключи действуют, пока программа открыта, и нигде не сохраняются."
+msgstr "Keys work while the program is open and are not saved anywhere."
+
+msgid "Хранилище не ответило — сейчас ключи только в памяти."
+msgstr "The key store did not respond, so keys are in memory only for now."
+
+msgid "Забыть сохранённые ключи"
+msgstr "Forget saved keys"
+
+msgid "Удалить ключи из хранилища? Нажмите ещё раз"
+msgstr "Delete the keys from the store? Click again"
+
+msgid "Похоже на Portainer: {}"
+msgstr "Looks like Portainer: {}"
+
+msgid "Подставить"
+msgstr "Use it"
+
+msgid "Впишите значение и нажмите Enter. Адреса запоминаются в настройках, ключи — в хранилище системы, если это включено ниже."
+msgstr "Type a value and press Enter. Addresses are saved in the settings, keys in the system key store if that is turned on below."
+
+msgid "Хранение ключей"
+msgstr "Key storage"
+
+msgid "хранилище не ответило"
+msgstr "store did not respond"
+
+msgid "в хранилище системы"
+msgstr "in the system store"
+
+msgid "только в памяти"
+msgstr "memory only"

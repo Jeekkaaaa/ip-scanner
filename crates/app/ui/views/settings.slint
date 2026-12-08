@@ -6,6 +6,7 @@ import { Theme } from "../theme.slint";
 import { Icon, IconButton, KeyFocus } from "../components/controls.slint";
 import { ScanSection, AccessSection, ViewSection, DataSection } from "settings-sections.slint";
 import { ProxmoxCard, PortainerCard, ZabbixCard } from "connections.slint";
+import { KeysCard } from "keys.slint";
 import { UpdatesSection } from "updates.slint";
 
 component NavItem inherits Rectangle {
@@ -166,7 +167,7 @@ export component SettingsDialog inherits Rectangle {
                                 font-weight: 600;
                             }
                             Text {
-                                text: @tr("Впишите значение и нажмите Enter. Адреса запоминаются, токены и ключи действуют, пока программа открыта.");
+                                text: @tr("Впишите значение и нажмите Enter. Адреса запоминаются в настройках, ключи — в хранилище системы, если это включено ниже.");
                                 color: Theme.ink-2;
                                 font-size: Theme.t-caption;
                                 wrap: word-wrap;
@@ -188,6 +189,7 @@ export component SettingsDialog inherits Rectangle {
                                 trust-pt => { root.trust-pt(); }
                             }
                             ZabbixCard { }
+                            KeysCard { }
                         }
                         if root.section == 3 : ViewSection {
                             language: root.language;

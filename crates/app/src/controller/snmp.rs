@@ -9,6 +9,7 @@ impl Ctl {
             return self.toast("error", "community длиннее 64 знаков", true);
         }
         *self.snmp_community.borrow_mut() = text.to_string();
+        self.remember_key(crate::secrets::Key::Snmp, text);
         if let Some(ui) = self.ui() {
             ui.set_snmp_on(!text.is_empty());
         }

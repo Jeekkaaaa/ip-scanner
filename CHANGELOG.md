@@ -6,6 +6,9 @@
 
 ### Added
 
+- Keys and passwords are remembered in the system key store (Windows Credential Manager, Secret Service on Linux, macOS Keychain): Proxmox and Zabbix tokens, the Portainer key, the SNMP community and the camera password no longer have to be typed after every start. They are still never written to `ip-scanner.json`. "Settings → Connections → Key storage" turns it off and can forget the saved keys.
+- `ipscan --portainer URL` with the key in `IPSCAN_PORTAINER_KEY`: Docker containers after the scan, as a table in `--cli`, a `docker` field in `--json` and a summary in the full-screen mode; `--portainer-fingerprint` for a self-signed certificate.
+- Port 9443 (Portainer) is among the scanned ports; when it is open and no Portainer address is set, "Connections" suggests it with a "Use it" button.
 - Cameras and recorders: one ONVIF search at the start of a scan and RTSP `OPTIONS` on port 554 give the brand, the model and the role. A recorder (NVR/DVR) is now its own type with its own icon; the model is used as the name when the device has no other one, and the card shows the model, the ONVIF address and the RTSP server.
 - Brands recognised by ONVIF, RTSP, the web page and the MAC vendor: Hikvision, HiWatch, Ezviz, Dahua, Imou, Uniview, Axis, Reolink, Tapo, Trassir, Beward, Polyvision, Novicam, TVT, Milesight, Hanwha, Vivotek.
 - The "Cameras" tab, shown when cameras or recorders are found: a wall of snapshots refreshed every 2 s while the tab is open, a large frame on click (Esc closes it) and "Open video in VLC". Snapshots come from Hikvision ISAPI, Dahua `snapshot.cgi`, Axis, Uniview or ONVIF `GetSnapshotUri`, with HTTP Digest or Basic. One password for all cameras, kept in memory only; a camera that rejected it is not asked again until a new password is entered.

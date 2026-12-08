@@ -22,44 +22,10 @@ import { Kinds } from "components/kinds.slint";
 import { FilterChip } from "views/group-chip.slint";
 import { Reach, ReachStep, ReachCmd } from "views/reach.slint";
 import { Cams, CamTile, CamerasView } from "views/cameras.slint";
+import { Keys } from "views/keys.slint";
+import { Tab } from "components/tab.slint";
 
-export { Theme, Zbx, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
-
-component Tab inherits Rectangle {
-    border-width: kf.focused ? 2px : 0px;
-    border-color: Theme.focus;
-    in property <string> text;
-    in property <image> icon;
-    in property <bool> active;
-    callback clicked();
-    height: 30px;
-    border-radius: Theme.r-sm;
-    background: active ? Theme.card : ta.has-hover ? Theme.hover : transparent;
-    drop-shadow-blur: active ? 3px : 0px;
-    drop-shadow-color: Theme.dark ? #00000040 : #1c191714;
-    drop-shadow-offset-y: 1px;
-    accessible-role: tab;
-    accessible-label: text;
-    accessible-action-default => { clicked(); }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    kf := KeyFocus { activate => { root.clicked(); } }
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 6px;
-        VerticalLayout {
-            alignment: center;
-            Icon { source: root.icon; tint: root.active ? Theme.ink : Theme.ink-3; size: 14px; }
-        }
-        Text {
-            text: root.text;
-            color: root.active ? Theme.ink : Theme.ink-2;
-            font-size: 13px;
-            font-weight: 500;
-            vertical-alignment: center;
-        }
-    }
-}
+export { Theme, Zbx, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 export component AppWindow inherits Window {
     title: @tr("Обзор сети");

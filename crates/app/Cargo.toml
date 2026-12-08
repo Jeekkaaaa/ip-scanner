@@ -33,6 +33,7 @@ arboard = { version = "3", default-features = false }
 # Кадры камер: JPEG без C-библиотек.
 zune-jpeg = "0.5"
 zune-core = "0.5"
+keyring = "4"
 
 [build-dependencies]
 slint-build = "1.19"

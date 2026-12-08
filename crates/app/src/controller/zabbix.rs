@@ -77,6 +77,7 @@ impl Ctl {
 
     pub(super) fn set_zbx_token(&self, text: &str) {
         *self.zbx_token.borrow_mut() = text.trim().to_string();
+        self.remember_key(crate::secrets::Key::Zabbix, text.trim());
         if let Some(ui) = self.ui() {
             ui.global::<Zbx>().set_on(!text.trim().is_empty());
         }

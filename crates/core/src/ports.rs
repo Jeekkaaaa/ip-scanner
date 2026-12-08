@@ -96,10 +96,17 @@ pub const DEFAULT: &[Service] = &[
         name: "JetDirect",
     },
     Service {
+        port: PORTAINER,
+        name: "Portainer",
+    },
+    Service {
         port: 62078,
         name: "iPhone sync",
     },
 ];
+
+/// Portainer по HTTPS: по нему окно подсказывает адрес в «Подключениях».
+pub const PORTAINER: u16 = 9443;
 
 pub fn default_ports() -> Vec<u16> {
     DEFAULT.iter().map(|s| s.port).collect()

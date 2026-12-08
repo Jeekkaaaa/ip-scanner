@@ -22,7 +22,7 @@ The screenshots were taken in demo mode (`--demo`); all devices and addresses in
 - Device discovery: ping (IcmpSendEcho) and ARP (ResolveIpNetEntry2), so devices that ignore ping are found too.
 - MAC, vendor from the built-in IEEE registry, randomized MAC detection.
 - Names: local DNS (PTR), NetBIOS, mDNS, web page title; SSH banner.
-- 23 ports that reveal the device type and how to connect. By default they are probed quietly so that Defender and antivirus software on the devices do not mistake the scan for an attack; there are also "fast", "no ports" and "no traces" modes.
+- 24 ports that reveal the device type and how to connect. By default they are probed quietly so that Defender and antivirus software on the devices do not mistake the scan for an attack; there are also "fast", "no ports" and "no traces" modes.
 - Device types: router, switch, access point, hypervisor, server, storage, computer, phone, printer, camera, recorder, media, smart home.
 - Cameras and recorders: brand and model over ONVIF and RTSP; the "Cameras" tab shows a wall of snapshots (Hikvision ISAPI, Dahua, ONVIF), a large frame on click and "Open video in VLC". The camera password stays in memory only.
 - Searchable, sortable table (virtual, thousands of rows), device card, actions.
@@ -60,6 +60,7 @@ ipscan --json               # scan and print JSON for scripts
 ipscan --cli -n 10.10.0.0/24  # a range behind a router or VPN
 ipscan --csv -p 3000,9000 > devices.csv  # CSV with extra ports
 ipscan --scheme             # a boxed diagram of the network
+IPSCAN_PORTAINER_KEY=ptr_… ipscan --cli --portainer https://10.0.0.5:9443  # plus Docker containers
 ipscan --demo 300           # made-up devices, no scan
 ipscan --update             # check GitHub and install a newer release
 ```

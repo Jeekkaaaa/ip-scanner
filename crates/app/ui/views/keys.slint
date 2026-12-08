@@ -1,0 +1,96 @@
+// «Подключения»: где хранятся ключи и подсказка «найден Portainer».
+// Состояние — в глобальном Keys, чтобы не тянуть его через окно настроек.
+
+import { Theme } from "../theme.slint";
+import { Button, Checkbox, ConfirmButton } from "../components/controls.slint";
+import { ConnCard } from "settings-sections.slint";
+
+export global Keys {
+    // Запоминать ключи в хранилище системы.
+    in property <bool> remember: true;
+    // windows, macos, linux — какое хранилище назвать.
+    in property <string> store;
+    // Хранилище не ответило: ключи только в памяти.
+    in property <bool> broken;
+    // Адрес Portainer, найденный сканом (порт 9443); пусто — не нашли.
+    in property <string> pt-found;
+    callback set-remember(bool);
+    callback forget();
+    callback use-pt-found();
+}
+
+component Hint inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
+export component KeysCard inherits ConnCard {
+    property <string> store-name: Keys.store == "windows" ? @tr("Диспетчер учётных данных Windows")
+        : Keys.store == "macos" ? @tr("Связка ключей macOS")
+        : @tr("связка ключей системы (Secret Service: GNOME Keyring, KWallet)");
+    mark: "K";
+    mark-color: #5b6b8c;
+    title: @tr("Хранение ключей");
+    state: Keys.broken ? @tr("хранилище не ответило") : Keys.remember ? @tr("в хранилище системы") : @tr("только в памяти");
+    ok: Keys.remember && !Keys.broken;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Checkbox {
+                checked: Keys.remember;
+                label: @tr("Запоминать ключи и пароли");
+                toggled => { Keys.set-remember(!Keys.remember); }
+            }
+        }
+        Text {
+            text: @tr("Запоминать ключи и пароли");
+            color: Theme.ink;
+            font-size: Theme.t-label;
+            vertical-alignment: center;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Keys.set-remember(!Keys.remember); }
+            }
+        }
+    }
+    Hint {
+        text: Keys.remember
+            ? @tr("Токены Proxmox и Zabbix, ключ Portainer, community SNMP и пароль камер хранятся в: {}. В файл настроек они не пишутся.", root.store-name)
+            : @tr("Ключи действуют, пока программа открыта, и нигде не сохраняются.");
+    }
+    if Keys.broken : Text {
+        text: @tr("Хранилище не ответило — сейчас ключи только в памяти.");
+        color: Theme.warning;
+        font-size: Theme.t-caption;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        ConfirmButton {
+            text: @tr("Забыть сохранённые ключи");
+            confirm-text: @tr("Удалить ключи из хранилища? Нажмите ещё раз");
+            small: true;
+            confirmed => { Keys.forget(); }
+        }
+    }
+}
+
+// Под полем адреса Portainer: скан нашёл что-то на 9443.
+export component PortainerFound inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+    Text {
+        text: @tr("Похоже на Portainer: {}", Keys.pt-found);
+        color: Theme.ink-2;
+        font-size: Theme.t-caption;
+        vertical-alignment: center;
+    }
+    Button {
+        text: @tr("Подставить");
+        small: true;
+        clicked => { Keys.use-pt-found(); }
+    }
+}

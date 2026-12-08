@@ -14,7 +14,7 @@ use crate::model::{DeviceKind, Host};
 use crate::topology::{self, Link, Role, TopoNode};
 
 /// Окружение Portainer: один хост с Docker.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct Env {
     pub id: u32,
     pub name: String,
@@ -25,7 +25,7 @@ pub struct Env {
     pub containers: Vec<Container>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Net {
     pub name: String,
     pub driver: String,
@@ -34,7 +34,7 @@ pub struct Net {
     pub internal: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Container {
     pub id: String,
     pub name: String,

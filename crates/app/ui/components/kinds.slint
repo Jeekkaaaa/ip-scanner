@@ -119,6 +119,7 @@ export global Kinds {
     public pure function message(key: string, arg: string) -> string {
         if key == "ssh" { return @tr("Открываю SSH к {}", arg); }
         if key == "web" { return @tr("Открываю {}", arg); }
+        if key == "keys-forgotten" { return @tr("Сохранённые ключи удалены"); }
         if key == "video" { return @tr("Открываю видео {}", arg); }
         if key == "tunnel" { return @tr("Туннель в терминале: {}", arg); }
         if key == "rdp" { return @tr("Запускаю RDP к {}", arg); }

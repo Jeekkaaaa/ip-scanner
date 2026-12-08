@@ -90,6 +90,8 @@ mod tests {
             snmp: None,
             proxmox: None,
             proxmox_pin: None,
+            portainer: None,
+            portainer_pin: None,
             zabbix_api: None,
             yes: false,
         };

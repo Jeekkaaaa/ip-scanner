@@ -64,7 +64,7 @@ pub struct ScanOptions {
     pub pace: Option<Pace>,
 }
 
-/// Пауза тихого режима: 23 порта растягиваются примерно на 3,5 с.
+/// Пауза тихого режима: 24 порта растягиваются примерно на 3,6 с.
 pub const QUIET_PORT_GAP: Duration = Duration::from_millis(150);
 
 impl ScanOptions {
