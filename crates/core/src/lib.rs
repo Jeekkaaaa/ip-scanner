@@ -2,6 +2,7 @@
 //! дерево для карты. Системных вызовов здесь нет — они в `scanner-probes`.
 
 pub mod access;
+pub mod camera;
 pub mod category;
 pub mod classify;
 pub mod csv;

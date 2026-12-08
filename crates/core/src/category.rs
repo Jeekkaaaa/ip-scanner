@@ -82,7 +82,7 @@ pub fn of(h: &Host, behind_ap: bool) -> Category {
         DeviceKind::Router => Category::Routers,
         DeviceKind::Switch => Category::Switches,
         DeviceKind::AccessPoint => Category::AccessPoints,
-        DeviceKind::Camera => Category::Cameras,
+        DeviceKind::Camera | DeviceKind::Recorder => Category::Cameras,
         DeviceKind::Hypervisor | DeviceKind::Server | DeviceKind::Nas => Category::Servers,
         DeviceKind::Pc | DeviceKind::ThisPc => Category::Computers,
         DeviceKind::Printer => Category::Printers,

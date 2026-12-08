@@ -11,6 +11,7 @@ pub mod https;
 mod interfaces;
 mod names;
 mod netbios;
+mod onvif;
 mod ping;
 pub mod portainer;
 mod ports;

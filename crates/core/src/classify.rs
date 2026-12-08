@@ -88,6 +88,9 @@ const CAMERA_VENDORS: &[&str] = &[
     "reolink",
     "hanwha",
     "vivotek",
+    "milesight",
+    "ezviz",
+    "tvt digital",
 ];
 const PHONE_VENDORS: &[&str] = &[
     "apple",
@@ -139,6 +142,14 @@ fn has_any(text: &str, needles: &[&str]) -> bool {
 pub fn classify(h: &Host) -> DeviceKind {
     if h.is_self {
         return DeviceKind::ThisPc;
+    }
+    // Ответила на поиск ONVIF или RTSP — камера или регистратор, не гадаем.
+    if let Some(c) = &h.camera {
+        return if c.recorder {
+            DeviceKind::Recorder
+        } else {
+            DeviceKind::Camera
+        };
     }
 
     let vendor = h.vendor.as_deref().unwrap_or("").to_lowercase();
@@ -200,6 +211,9 @@ pub fn classify(h: &Host) -> DeviceKind {
         || has_any(&vendor, CAMERA_VENDORS)
         || has_any(&web, &["hikvision", "dvr", "nvr", "ipcam", "webcam"])
     {
+        if has_any(&web, &["nvr", "dvr", "xvr"]) {
+            return DeviceKind::Recorder;
+        }
         return DeviceKind::Camera;
     }
     if h.is_gateway || (has_any(&vendor, ROUTER_VENDORS) && (p(80) || p(443) || p(53))) {

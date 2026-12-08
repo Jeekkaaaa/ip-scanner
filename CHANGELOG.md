@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Added
+
+- Cameras and recorders: one ONVIF search at the start of a scan and RTSP `OPTIONS` on port 554 give the brand, the model and the role. A recorder (NVR/DVR) is now its own type with its own icon; the model is used as the name when the device has no other one, and the card shows the model, the ONVIF address and the RTSP server.
+- Brands recognised by ONVIF, RTSP, the web page and the MAC vendor: Hikvision, HiWatch, Ezviz, Dahua, Imou, Uniview, Axis, Reolink, Tapo, Trassir, Beward, Polyvision, Novicam, TVT, Milesight, Hanwha, Vivotek.
+
 ## v0.2.2 — 08.12.2026
 
 ### Added

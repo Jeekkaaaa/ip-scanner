@@ -47,6 +47,18 @@ pub trait Probes: Send + Sync + 'static {
 
     fn ssh_banner(&self, ip: Ipv4Addr) -> impl Future<Output = Option<String>> + Send;
 
+    /// Поиск ONVIF (WS-Discovery): по одному multicast-запросу в каждую свою
+    /// сеть, ответы за пару секунд — адрес отправителя и текст ответа.
+    /// По умолчанию поиска нет.
+    fn onvif_discover(&self) -> impl Future<Output = Vec<(Ipv4Addr, String)>> + Send {
+        async { vec![] }
+    }
+
+    /// RTSP OPTIONS на порт 554: текст ответа или `None`.
+    fn rtsp_options(&self, _ip: Ipv4Addr) -> impl Future<Output = Option<String>> + Send {
+        async { None }
+    }
+
     /// Обход поддерева SNMP v2c (только чтение). `None` — не ответил.
     /// По умолчанию SNMP нет: подставным пробам в тестах он не нужен.
     fn snmp_walk(

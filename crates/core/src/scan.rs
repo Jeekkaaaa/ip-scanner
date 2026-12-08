@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinSet;
 
+use crate::camera::{self, CamInfo};
 use crate::classify::classify;
 use crate::mac::Mac;
 use crate::model::{Host, NetworkInfo};
@@ -150,6 +151,8 @@ struct Ctx<P> {
     gateways: HashSet<Ipv4Addr>,
     dns: HashSet<Ipv4Addr>,
     alive_sem: Semaphore,
+    /// Ответы на поиск ONVIF: запускается в начале скана, подробности ждут его.
+    onvif: tokio::sync::OnceCell<HashMap<Ipv4Addr, CamInfo>>,
     pacer: Option<tokio::sync::Mutex<Pacer>>,
     detail_sem: Semaphore,
     done: AtomicUsize,
@@ -198,6 +201,7 @@ pub async fn scan<P: Probes>(
     });
     let ctx = Arc::new(Ctx {
         alive_sem: Semaphore::new(opts.alive_concurrency.max(1)),
+        onvif: tokio::sync::OnceCell::new(),
         pacer,
         detail_sem: Semaphore::new(opts.detail_concurrency.max(1)),
         probes,
@@ -213,6 +217,13 @@ pub async fn scan<P: Probes>(
     });
 
     let mut tasks = JoinSet::new();
+    {
+        // Поиск камер идёт вместе с проверкой адресов, а не после неё.
+        let ctx = ctx.clone();
+        tasks.spawn(async move {
+            onvif(&ctx).await;
+        });
+    }
     for net in nets.iter().filter(|n| !n.is_routed()) {
         let ctx = ctx.clone();
         let net = net.clone();
@@ -364,9 +375,51 @@ async fn details<P: Probes>(ctx: &Ctx<P>, mut host: Host) {
     let (http, ssh) = tokio::join!(http, ssh);
     host.http = http.into_iter().flatten().collect();
     host.ssh_banner = ssh;
+    host.camera = camera_info(ctx, &host).await;
     host.kind = classify(&host);
     host.complete = true;
     send(ctx, &host);
+}
+
+/// Ответы на поиск ONVIF; первый вызов запускает поиск, остальные ждут его.
+/// В «Без следов» поиска нет: это запрос всей сети.
+async fn onvif<P: Probes>(ctx: &Ctx<P>) -> &HashMap<Ipv4Addr, CamInfo> {
+    ctx.onvif
+        .get_or_init(|| async {
+            if ctx.opts.pace.is_some() || ctx.cancel.is_cancelled() {
+                return HashMap::new();
+            }
+            camera::collect(&ctx.probes.onvif_discover().await)
+        })
+        .await
+}
+
+/// Камера: ответ на поиск ONVIF и RTSP OPTIONS, если открыт 554.
+async fn camera_info<P: Probes>(ctx: &Ctx<P>, host: &Host) -> Option<CamInfo> {
+    let mut info = onvif(ctx).await.get(&host.ip).cloned();
+    if host.has_port(554)
+        && let Some(r) = ctx.probes.rtsp_options(host.ip).await
+        && let Some(rtsp) = camera::parse_rtsp(&r)
+    {
+        match &mut info {
+            Some(i) => i.merge(rtsp),
+            None => info = Some(rtsp),
+        }
+    }
+    if let Some(i) = &mut info
+        && i.brand.is_none()
+    {
+        // Марка по производителю MAC или веб-странице, если устройство о себе молчит.
+        let web: Vec<&str> = host
+            .http
+            .iter()
+            .flat_map(|h| [h.title.as_deref(), h.server.as_deref()])
+            .flatten()
+            .collect();
+        let text = format!("{} {}", host.vendor.as_deref().unwrap_or(""), web.join(" "));
+        i.brand = camera::brand(&text).map(str::to_owned);
+    }
+    info
 }
 
 fn fill_vendor(host: &mut Host) {
@@ -420,6 +473,10 @@ mod tests {
         }
         async fn ssh_banner(&self, _: Ipv4Addr) -> Option<String> {
             None
+        }
+        async fn onvif_discover(&self) -> Vec<(Ipv4Addr, String)> {
+            let xml = "<d:ProbeMatch><d:Scopes>onvif://www.onvif.org/hardware/DS-7608NI-K2</d:Scopes></d:ProbeMatch>";
+            vec![(Ipv4Addr::new(192, 168, 0, 7), xml.into())]
         }
     }
 
@@ -587,7 +644,10 @@ mod tests {
         assert!(gw.is_gateway && gw.complete);
         assert_eq!(gw.kind, DeviceKind::Router);
         assert_eq!(gw.vendor.as_deref(), Some("Synology"));
-        assert_eq!(last[&Ipv4Addr::new(192, 168, 0, 7)].kind, DeviceKind::Nas);
+        // .7 ответил на поиск ONVIF как регистратор — это важнее веб-страницы.
+        let rec = &last[&Ipv4Addr::new(192, 168, 0, 7)];
+        assert_eq!(rec.kind, DeviceKind::Recorder);
+        assert_eq!(rec.display_name(), Some("Synology DiskStation"));
         assert_eq!(
             last[&Ipv4Addr::new(192, 168, 0, 10)].kind,
             DeviceKind::ThisPc

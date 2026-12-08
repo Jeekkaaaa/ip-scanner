@@ -13,6 +13,8 @@ Only to devices on the networks the computer is connected to, and only when "Sca
 - `GET /` over plain HTTP on ports 80, 8080, 5000 (header `User-Agent: ip-scanner`, nothing else);
 - reading the SSH banner (no login, no data sent);
 - NetBIOS status query on UDP 137;
+- camera search: one ONVIF WS-Discovery query (two `Probe` messages, cameras and ONVIF devices) to the multicast group 239.255.255.250:3702 from each of the computer's own networks, TTL 1, so it does not cross a router; replies are collected for 2.5 s. Not sent in "Stealth";
+- `OPTIONS` over RTSP (TCP 554) to devices with port 554 open: one request without a password, the reply is limited to 2 KB and 1.5 s;
 - only if a Proxmox address is set: HTTPS GET to its API (version, nodes, list of VMs and containers, their configuration, for the MAC). The token goes in the `Authorization` header, over HTTPS only; the certificate is checked against the roots or a pinned fingerprint, and the check is never turned off. In `ipscan` the token is passed only through `IPSCAN_PVE_TOKEN`, not on the command line; the PVEAuditor role (read-only) is enough;
 - only if a Portainer address is set: HTTPS GET to its API (environments, networks, containers). The key goes in the `X-API-Key` header and is kept in memory only; nothing is written;
 - only through "Export → Send via API…" (window) or `ipscan --zabbix-api` (with `--yes`): JSON-RPC to Zabbix. First reading (`apiinfo.version`, `host.get`, `template.get`); writing (`configuration.import`, dashboard) only after a preview and confirmation by a person. Hosts without the tag `source: ip-scanner` are not changed. The token is kept only in the window's memory or in `ZABBIX_TOKEN`;
@@ -62,7 +64,7 @@ The window keeps the scan history in `ip-scanner-history.json` next to the setti
 
 ## Data from devices
 
-Names, page titles, banners and NetBIOS names come from foreign devices and are treated as untrusted: they are only shown as text and never put into commands. Only the IP (parsed as an address), the port and the SSH user name go into commands, and the user name is checked: Latin letters, digits, `.`, `_`, `-`. The web interface is opened only by `http://` or `https://` to the device's own address. An HTTP response is limited to 32 KB and 1.8 s.
+Names, page titles, banners, NetBIOS names and ONVIF and RTSP replies (brand, model, service address) come from foreign devices and are treated as untrusted: they are only shown as text and never put into commands. Only the IP (parsed as an address), the port and the SSH user name go into commands, and the user name is checked: Latin letters, digits, `.`, `_`, `-`. The web interface is opened only by `http://` or `https://` to the device's own address. An HTTP response is limited to 32 KB and 1.8 s.
 
 An SSH user name cannot start with a hyphen, otherwise `ssh` would take it for one of its own flags.
 

@@ -2,6 +2,13 @@
 
 **Русский** · [English](CHANGELOG.md)
 
+## Не выкачено
+
+### Добавлено
+
+- Камеры и регистраторы: один поиск ONVIF в начале скана и RTSP `OPTIONS` на порт 554 дают марку, модель и роль. Регистратор (NVR/DVR) — теперь отдельный тип со своей иконкой; модель становится именем, если другого нет, а в карточке — модель, адрес ONVIF и сервер RTSP.
+- Марки по ONVIF, RTSP, веб-странице и производителю MAC: Hikvision, HiWatch, Ezviz, Dahua, Imou, Uniview, Axis, Reolink, Tapo, Trassir, Beward, Polyvision, Novicam, TVT, Milesight, Hanwha, Vivotek.
+
 ## v0.2.2 — 08.12.2026
 
 ### Добавлено

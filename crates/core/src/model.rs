@@ -141,6 +141,8 @@ pub enum DeviceKind {
     Phone,
     Printer,
     Camera,
+    /// Регистратор камер (NVR/DVR).
+    Recorder,
     Media,
     Iot,
     Unknown,
@@ -166,6 +168,7 @@ impl DeviceKind {
             Self::Phone => "phone",
             Self::Printer => "printer",
             Self::Camera => "camera",
+            Self::Recorder => "recorder",
             Self::Media => "media",
             Self::Iot => "iot",
             Self::Unknown => "unknown",
@@ -229,6 +232,9 @@ pub struct Host {
     /// Ответил по SNMP при последнем опросе.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub snmp: bool,
+    /// Камера или регистратор: ONVIF, RTSP, марка и модель.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<crate::camera::CamInfo>,
 }
 
 /// Заголовок страницы, который годится в имя: не заглушка загрузки и не
@@ -283,6 +289,7 @@ impl Host {
             panel: vec![],
             snmp: false,
             pve: None,
+            camera: None,
         }
     }
 
@@ -300,7 +307,8 @@ impl Host {
         }
     }
 
-    /// Имя для таблицы и карты: своё, DNS или mDNS, NetBIOS, заголовок веб-страницы.
+    /// Имя для таблицы и карты: своё, DNS или mDNS, NetBIOS, заголовок веб-страницы,
+    /// модель камеры из ONVIF.
     pub fn display_name(&self) -> Option<&str> {
         // Имя из Proxmox — его дал администратор, оно точнее DNS.
         self.alias
@@ -317,6 +325,7 @@ impl Host {
                     .iter()
                     .find_map(|h| h.title.as_deref().filter(|t| useful_title(t)))
             })
+            .or_else(|| self.camera.as_ref().and_then(|c| c.model.as_deref()))
     }
 
     /// Платформа виртуализации, если MAC из блока гипервизора: Proxmox, VMware…

@@ -12,7 +12,7 @@ export global Kinds {
         if kind == "pc" { return Theme.kind-pc; }
         if kind == "phone" { return Theme.kind-phone; }
         if kind == "printer" { return Theme.kind-printer; }
-        if kind == "camera" { return Theme.kind-camera; }
+        if kind == "camera" || kind == "recorder" { return Theme.kind-camera; }
         if kind == "media" { return Theme.kind-media; }
         if kind == "iot" { return Theme.kind-iot; }
         if kind == "internet" || kind == "network" { return Theme.ink-2; }
@@ -32,6 +32,7 @@ export global Kinds {
         if kind == "phone" { return @image-url("../icons/smartphone.svg"); }
         if kind == "printer" { return @image-url("../icons/printer.svg"); }
         if kind == "camera" { return @image-url("../icons/cctv.svg"); }
+        if kind == "recorder" { return @image-url("../icons/video.svg"); }
         if kind == "media" { return @image-url("../icons/tv.svg"); }
         if kind == "iot" { return @image-url("../icons/cpu.svg"); }
         if kind == "internet" { return @image-url("../icons/globe.svg"); }
@@ -75,6 +76,7 @@ export global Kinds {
         if kind == "phone" { return @tr("Телефон"); }
         if kind == "printer" { return @tr("Принтер"); }
         if kind == "camera" { return @tr("Камера"); }
+        if kind == "recorder" { return @tr("Регистратор"); }
         if kind == "media" { return @tr("ТВ и медиа"); }
         if kind == "iot" { return @tr("Умный дом"); }
         if kind == "internet" { return @tr("Интернет"); }
@@ -90,6 +92,9 @@ export global Kinds {
         if key == "ssh" { return @tr("SSH"); }
         if key == "virt" { return @tr("Виртуальная машина"); }
         if key == "pve" { return "Proxmox"; }
+        if key == "cam" { return @tr("Модель"); }
+        if key == "onvif" { return "ONVIF"; }
+        if key == "rtsp" { return "RTSP"; }
         if key == "first-seen" { return @tr("Впервые замечен"); }
         if key == "last-seen" { return @tr("Последний раз в сети"); }
         if key == "switch-port" { return @tr("Порт коммутатора"); }

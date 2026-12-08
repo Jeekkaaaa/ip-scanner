@@ -99,6 +99,9 @@ pub fn generate(count: usize) -> Demo {
         let (kind, ports) = rng.pick(&kinds);
         h.kind = *kind;
         h.ports = ports.clone();
+        if h.kind == DeviceKind::Camera {
+            demo_camera(&mut h, i);
+        }
         if rng.next().is_multiple_of(3) {
             h.hostname = Some(format!("host-{i:04}.lan"));
         }
@@ -177,7 +180,7 @@ fn switches(hosts: &mut Vec<Host>) {
             DeviceKind::Server | DeviceKind::Nas | DeviceKind::Hypervisor => 10,
             DeviceKind::Pc | DeviceKind::ThisPc => 20,
             DeviceKind::Phone | DeviceKind::Iot => 30,
-            DeviceKind::Camera => 40,
+            DeviceKind::Camera | DeviceKind::Recorder => 40,
             DeviceKind::Printer => 50,
             _ => 1,
         }
@@ -270,4 +273,30 @@ fn switches(hosts: &mut Vec<Host>) {
     for h in hosts.iter_mut() {
         r.apply(h);
     }
+}
+
+/// Камеры демо: марка и модель как из ONVIF, каждая пятая — регистратор.
+fn demo_camera(h: &mut Host, i: usize) {
+    const MODELS: [(&str, &str); 5] = [
+        ("Hikvision", "DS-2CD2043G2-I"),
+        ("Dahua", "IPC-HFW2431S"),
+        ("Hikvision", "DS-7608NI-K2"),
+        ("Uniview", "IPC2124LB"),
+        ("Reolink", "RLC-810A"),
+    ];
+    let (brand, model) = MODELS[i % MODELS.len()];
+    let recorder = crate::camera::recorder_model(model);
+    h.kind = if recorder {
+        DeviceKind::Recorder
+    } else {
+        DeviceKind::Camera
+    };
+    h.camera = Some(crate::camera::CamInfo {
+        brand: Some(brand.into()),
+        model: Some(model.into()),
+        recorder,
+        onvif: Some(format!("http://{}/onvif/device_service", h.ip)),
+        rtsp: true,
+        rtsp_server: None,
+    });
 }

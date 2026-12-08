@@ -50,6 +50,12 @@ msgstr "Printer"
 msgid "Камера"
 msgstr "Camera"
 
+msgid "Регистратор"
+msgstr "Recorder"
+
+msgid "Модель"
+msgstr "Model"
+
 msgid "ТВ и медиа"
 msgstr "TV and media"
 
