@@ -12,6 +12,7 @@
 - The sidebar hides with the button left of the tabs, and the choice is remembered.
 - "How to reach" in the device card: the path from this computer (network, switches with ports, gateway for ranges), a jump host to pick from suggestions (open SSH, addresses in two networks first) and ready commands to copy: `ssh -J`, and `ssh -N -L` tunnels for web and RDP. While it is open, the map shows only that path, and the "Path to…" chip next to the tabs hides it.
 - With a jump host, the SSH button connects through it, and "Start the tunnel" opens `ssh -N -L` in a terminal for the web interface on localhost.
+- `ipscan`: in the framed scheme, a switch on another switch gets its own frame marked "на sw-core Gi0/24" and holds only its devices, instead of being listed inside the upper frame.
 - On Windows without Windows Terminal, SSH opens in PuTTY if it is installed (direct connections only).
 - With a search or a group, the map shows only what matches and the chain to it (gateway, network, switches), and fits itself to them.
 - A device picked in the table or in the sidebar is brought into view on the map.

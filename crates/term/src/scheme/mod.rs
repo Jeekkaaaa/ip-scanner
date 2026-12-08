@@ -155,27 +155,13 @@ pub fn build(
         let mut groups: Vec<(DeviceKind, Vec<&TopoNode>)> = Vec::new();
         for ch in children {
             if kids.contains_key(ch.id.as_str()) {
-                let mut items = Vec::new();
-                collect(ch, &kids, 0, &mut |n, depth| {
-                    if let Some(h) = host(n).filter(|h| visible.contains(&h.ip)) {
-                        let pad = "  ".repeat(depth);
-                        items.push((format!("{pad}{}", short_ip(h.ip, info)), label(h)));
-                    }
-                });
-                let h = host(ch);
-                if items.is_empty() && !h.is_some_and(|h| visible.contains(&h.ip)) {
-                    continue;
-                }
-                let name = h.and_then(|h| h.display_name()).map(labels::clean);
-                let ip = h.map(|h| short_ip(h.ip, info)).unwrap_or_default();
-                blocks.push(Block {
-                    title: match name {
-                        Some(n) => format!("{} {ip} {n} · {}", labels::label(ch.kind), items.len()),
-                        None => format!("{} {ip} · {}", labels::label(ch.kind), items.len()),
-                    },
-                    color: labels::color(ch.kind),
-                    items,
-                });
+                let ctx = Ctx {
+                    kids: &kids,
+                    hosts,
+                    visible,
+                    info,
+                };
+                gear_blocks(ch, None, &ctx, &mut blocks);
             } else if host(ch).is_some_and(|h| visible.contains(&h.ip)) {
                 match groups.iter_mut().find(|(k, _)| *k == ch.kind) {
                     Some((_, v)) => v.push(ch),
@@ -270,16 +256,74 @@ pub fn build(
     c.lines()
 }
 
-fn collect<'a>(
-    n: &'a TopoNode,
-    kids: &HashMap<&str, Vec<&'a TopoNode>>,
-    depth: usize,
-    f: &mut impl FnMut(&'a TopoNode, usize),
-) {
-    for k in kids.get(n.id.as_str()).into_iter().flatten() {
-        f(k, depth);
-        collect(k, kids, depth + 1, f);
+struct Ctx<'a, 'b> {
+    kids: &'b HashMap<&'a str, Vec<&'a TopoNode>>,
+    hosts: &'b HashMap<Ipv4Addr, Host>,
+    visible: &'b HashSet<Ipv4Addr>,
+    info: Option<&'b NetworkInfo>,
+}
+
+impl Ctx<'_, '_> {
+    fn host(&self, n: &TopoNode) -> Option<&Host> {
+        n.ip.as_deref()
+            .and_then(|s| s.parse::<Ipv4Addr>().ok())
+            .and_then(|ip| self.hosts.get(&ip))
     }
+}
+
+/// Рамка коммутатора, точки или гипервизора: внутри только его устройства.
+/// Вложенное оборудование — своими рамками следом, с пометкой «на sw-core Gi0/24».
+/// Возвращает, попало ли что-нибудь на схему.
+fn gear_blocks(n: &TopoNode, on: Option<String>, cx: &Ctx, out: &mut Vec<Block>) -> bool {
+    let kids: Vec<&TopoNode> = cx.kids.get(n.id.as_str()).cloned().unwrap_or_default();
+    let h = cx.host(n);
+    let name = h.and_then(|h| h.display_name()).map(labels::clean);
+    let ip = h.map(|h| short_ip(h.ip, cx.info)).unwrap_or_default();
+    let items: Vec<(String, String)> = kids
+        .iter()
+        .filter(|k| !cx.kids.contains_key(k.id.as_str()))
+        .filter_map(|k| cx.host(k))
+        .filter(|k| cx.visible.contains(&k.ip))
+        .map(|k| {
+            (
+                short_ip(k.ip, cx.info),
+                labels::clean(k.display_name().unwrap_or("—")),
+            )
+        })
+        .collect();
+    let at = out.len();
+    let here = name.clone().unwrap_or_else(|| ip.clone());
+    let mut nested = false;
+    for k in kids.iter().filter(|k| cx.kids.contains_key(k.id.as_str())) {
+        let port = cx
+            .host(k)
+            .and_then(|x| x.uplink.as_ref())
+            .and_then(|u| u.port.as_deref())
+            .map(|p| format!(" {}", labels::clean(p)))
+            .unwrap_or_default();
+        nested |= gear_blocks(k, Some(format!("на {here}{port}")), cx, out);
+    }
+    let shown = h.is_some_and(|h| cx.visible.contains(&h.ip));
+    if items.is_empty() && !shown && !nested {
+        return false;
+    }
+    let mut title = match name {
+        Some(nm) => format!("{} {ip} {nm} · {}", labels::label(n.kind), items.len()),
+        None => format!("{} {ip} · {}", labels::label(n.kind), items.len()),
+    };
+    if let Some(on) = on {
+        title.push_str(&format!(" · {on}"));
+    }
+    // Старшая рамка — перед вложенными.
+    out.insert(
+        at,
+        Block {
+            title,
+            color: labels::color(n.kind),
+            items,
+        },
+    );
+    true
 }
 
 fn fit_chars(s: &str, max: usize) -> String {
@@ -346,5 +390,56 @@ mod tests {
         assert!(joined.contains('╭') && joined.contains('┬'), "{joined}");
         // Ничего не вылезло за ширину.
         assert!(text.iter().all(|l| l.chars().count() <= 100));
+    }
+
+    #[test]
+    fn nested_switch_gets_own_frame() {
+        use scanner_core::snmp::Uplink;
+        let up = |parent: u8, port: &str| Uplink {
+            parent: Ipv4Addr::new(10, 0, 0, parent),
+            port: Some(port.into()),
+            vlan: None,
+            vlan_name: None,
+            alias: None,
+            speed_mbps: None,
+            poe: None,
+        };
+        let mut hosts = HashMap::new();
+        let mut add = |last: u8, kind: DeviceKind, name: &str, uplink: Option<Uplink>| {
+            let mut h = Host::new(Ipv4Addr::new(10, 0, 0, last), "eth0");
+            h.kind = kind;
+            h.hostname = Some(name.into());
+            h.mac = Some(Mac([2, 0, 0, 0, 0, last]));
+            h.uplink = uplink;
+            hosts.insert(h.ip, h);
+        };
+        add(1, DeviceKind::Router, "gw", None);
+        add(2, DeviceKind::Switch, "sw-core", None);
+        add(3, DeviceKind::Switch, "sw-floor", Some(up(2, "Gi0/24")));
+        add(10, DeviceKind::Pc, "pc-a", Some(up(2, "Gi0/1")));
+        add(11, DeviceKind::Printer, "print", Some(up(3, "ge-0/0/1")));
+        add(12, DeviceKind::Pc, "pc-b", Some(up(3, "ge-0/0/2")));
+        let all: HashSet<_> = hosts.keys().copied().collect();
+        let lines = build(&[net()], &hosts, &all, 120);
+        let joined: String = lines
+            .iter()
+            .map(|l| {
+                l.spans
+                    .iter()
+                    .map(|s| s.content.as_ref())
+                    .collect::<String>()
+                    + "\n"
+            })
+            .collect();
+        assert!(joined.contains("коммутатор .2 sw-core · 1"), "{joined}");
+        assert!(
+            joined.contains("коммутатор .3 sw-floor · 2 · на sw-core Gi0/24"),
+            "{joined}"
+        );
+        // Устройства sw-floor — только в его рамке, не в рамке sw-core.
+        let core = joined.find("sw-core · 1").unwrap();
+        let floor = joined.find("sw-floor · 2").unwrap();
+        assert!(core < floor, "старшая рамка раньше");
+        assert_eq!(joined.matches("print").count(), 1, "{joined}");
     }
 }
