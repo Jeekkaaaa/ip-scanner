@@ -18,6 +18,7 @@ impl Ctl {
             for h in st.hosts.values_mut() {
                 h.uplink = None;
             }
+            st.subnets.clear();
             drop(st);
             self.wiring_changed();
         } else {
@@ -65,7 +66,9 @@ impl Ctl {
             for h in st.hosts.values_mut() {
                 r.apply(h);
             }
+            st.subnets = r.subnets.clone();
         }
+        self.refresh_nets();
         if r.answered == 0 {
             self.toast("snmp-none", "", true);
         } else {

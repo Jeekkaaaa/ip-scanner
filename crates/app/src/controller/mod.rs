@@ -114,9 +114,9 @@ pub fn install(
     demo: Option<crate::demo::Demo>,
 ) -> Rc<Ctl> {
     let settings = Settings::load();
-    let (nets, demo_hosts) = match demo {
-        Some(d) => (d.nets, Some(d.hosts)),
-        None => (all_networks(&settings), None),
+    let (nets, demo_hosts, demo_subnets) = match demo {
+        Some(d) => (d.nets, Some(d.hosts), d.subnets),
+        None => (all_networks(&settings), None, Vec::new()),
     };
 
     let ctl = Rc::new(Ctl {
@@ -206,6 +206,7 @@ pub fn install(
         for h in hosts {
             st.upsert(h, &mut ch);
         }
+        st.subnets = demo_subnets;
         st.last = Some(Summary {
             found: st.hosts.len(),
             elapsed_ms: 0,
@@ -275,6 +276,7 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_set_pt_key, |c, t| c.set_pt_key(&t));
     on!(on_trust_pt, |c| c.trust_pt());
     on!(on_remove_range, |c, id| c.remove_range(&id));
+    on!(on_scan_subnet, |c, cidr| c.scan_subnet(&cidr));
     on!(on_set_kind, |c, i| c.set_kind(i as usize));
     on!(on_side_toggle, |c, id| c.side_toggle(&id));
     on!(on_set_group, |c, key| c.set_group(&key));

@@ -123,7 +123,7 @@ fn drain(app: &mut App, scan: &mut Scan, rt: &tokio::runtime::Runtime) -> bool {
     if let Some(rx) = scan.snmp.as_mut()
         && let Ok(r) = rx.try_recv()
     {
-        let text = source::apply_snmp(app.hosts.values_mut(), &r);
+        let text = source::apply_snmp(app.hosts.values_mut(), &r, &app.nets);
         app.say(text, Tone::Info);
         scan.snmp = None;
         changed = true;

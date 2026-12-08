@@ -134,6 +134,7 @@ export component AppWindow inherits Window {
     callback set-link(int);
     callback add-range(string);
     callback remove-range(string);
+    callback scan-subnet(string);
     callback set-alias(string);
     callback set-kind(int);
     callback remove-node(string);
@@ -186,6 +187,7 @@ export component AppWindow inherits Window {
             toggle-network(i) => { root.toggle-network(i); }
             add-range(t) => { root.add-range(t); }
             remove-range(id) => { root.remove-range(id); }
+            scan-subnet(c) => { root.scan-subnet(c); }
             start-scan => { root.start-scan(); }
             stop-scan => { root.stop-scan(); }
         }

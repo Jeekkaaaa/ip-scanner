@@ -39,6 +39,7 @@ export component Sidebar inherits Rectangle {
     callback toggle-network(int);
     callback add-range(string);
     callback remove-range(string);
+    callback scan-subnet(string);
     callback start-scan();
     callback stop-scan();
 
@@ -132,6 +133,7 @@ export component Sidebar inherits Rectangle {
                         toggle-open => { root.side-toggle(r.id); }
                         toggle-check => { root.toggle-network(r.net-index); }
                         remove => { root.remove-range(r.id); }
+                        scan => { root.scan-subnet(r.title); }
                         activate => {
                             if r.net-index >= 0 { root.toggle-network(r.net-index); }
                             else if r.expandable { root.side-toggle(r.id); }

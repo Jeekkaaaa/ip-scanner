@@ -38,6 +38,15 @@ impl Ctl {
         self.refresh_nets();
     }
 
+    /// Подсеть, найденная у роутера: добавить диапазоном и сразу сканировать —
+    /// это и есть команда человека на скан.
+    pub(super) fn scan_subnet(&self, cidr: &str) {
+        self.add_range(cidr);
+        if self.st.borrow().nets.iter().any(|n| n.cidr() == cidr) {
+            self.start_scan();
+        }
+    }
+
     pub(super) fn remove_range(&self, id: &str) {
         // Строки колонки помечены «net:», чтобы не путаться с другими ветками.
         let id = id.strip_prefix("net:").unwrap_or(id);

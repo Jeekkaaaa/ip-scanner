@@ -26,7 +26,7 @@ pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
             if let Some(c) = &args.snmp {
                 let rx = source::snmp(rt.handle(), &nets, hosts.clone(), c.clone());
                 if let Ok(r) = rt.block_on(rx) {
-                    eprintln!("{}", source::apply_snmp(hosts.iter_mut(), &r));
+                    eprintln!("{}", source::apply_snmp(hosts.iter_mut(), &r, &nets));
                 }
             }
             if let Some(url) = &args.proxmox {
