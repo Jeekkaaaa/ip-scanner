@@ -75,6 +75,7 @@ impl Ctl {
         self.take_zabbix();
         self.take_update();
         self.tick_cams();
+        self.take_keys();
         let mut changes = Changes::default();
         let mut finished = false;
         {

@@ -69,7 +69,7 @@ pub fn generate(count: usize) -> Demo {
     let mut rng = Lcg(42);
     let mut hosts = Vec::with_capacity(count);
     let kinds = [
-        (DeviceKind::Server, vec![22u16, 80]),
+        (DeviceKind::Server, vec![22u16, 80, 9443]),
         (DeviceKind::Pc, vec![135, 445, 3389]),
         (DeviceKind::Phone, vec![]),
         (DeviceKind::Printer, vec![80, 631, 9100]),

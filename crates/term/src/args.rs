@@ -38,6 +38,9 @@ pub struct Args {
     /// API Proxmox: адрес и отпечаток сертификата; токен — из IPSCAN_PVE_TOKEN.
     pub proxmox: Option<String>,
     pub proxmox_pin: Option<[u8; 32]>,
+    /// API Portainer: адрес и отпечаток; ключ — из IPSCAN_PORTAINER_KEY.
+    pub portainer: Option<String>,
+    pub portainer_pin: Option<[u8; 32]>,
     /// Отправить в Zabbix через API (токен — ZABBIX_TOKEN); без `yes` — только предпросмотр.
     pub zabbix_api: Option<String>,
     pub yes: bool,
@@ -75,6 +78,11 @@ ipscan — обзор сети в терминале
                          (пользователь@realm!имя=секрет, хватает роли PVEAuditor)
       --proxmox-fingerprint SHA256
                          отпечаток самоподписанного сертификата узла (покажет первая попытка)
+      --portainer АДРЕС  после скана взять сети и контейнеры Docker из API Portainer:
+                         --portainer https://192.168.1.30:9443, ключ — в IPSCAN_PORTAINER_KEY
+                         (My account → Access tokens; только чтение)
+      --portainer-fingerprint SHA256
+                         отпечаток самоподписанного сертификата Portainer
       --zabbix-api АДРЕС после скана сравнить с Zabbix через API (токен — в ZABBIX_TOKEN):
                          что добавлю, обновлю, не трону; с --yes — отправить и создать
                          дашборд с картой. Чужие узлы (без тега source: ip-scanner) не трогаются
@@ -110,6 +118,8 @@ pub fn parse(mut it: impl Iterator<Item = String>, stdout_tty: bool) -> Result<P
             .filter(|c| !c.is_empty()),
         proxmox: None,
         proxmox_pin: None,
+        portainer: None,
+        portainer_pin: None,
         zabbix_api: None,
         yes: false,
     };
@@ -165,6 +175,11 @@ pub fn parse(mut it: impl Iterator<Item = String>, stdout_tty: bool) -> Result<P
                 let v = value(&flag)?;
                 a.proxmox_pin = Some(scanner_probes::https::parse_fingerprint(&v)?);
             }
+            "--portainer" => a.portainer = Some(value(&flag)?),
+            "--portainer-fingerprint" => {
+                let v = value(&flag)?;
+                a.portainer_pin = Some(scanner_probes::https::parse_fingerprint(&v)?);
+            }
             "--zabbix-api" => a.zabbix_api = Some(value(&flag)?),
             "--yes" => a.yes = true,
             "--no-color" => a.color = false,
@@ -192,6 +207,25 @@ mod tests {
             Parsed::Version => Err("version".into()),
             Parsed::Update => Err("update".into()),
         }
+    }
+
+    #[test]
+    fn portainer_address_and_pin() {
+        let fp = ["AB"; 32].join(":");
+        let a = run(
+            &[
+                "--cli",
+                "--portainer",
+                "https://10.0.0.5:9443",
+                "--portainer-fingerprint",
+                &fp,
+            ],
+            true,
+        )
+        .unwrap();
+        assert_eq!(a.portainer.as_deref(), Some("https://10.0.0.5:9443"));
+        assert_eq!(a.portainer_pin, Some([0xab; 32]));
+        assert!(run(&["--portainer-fingerprint", "zz"], true).is_err());
     }
 
     #[test]

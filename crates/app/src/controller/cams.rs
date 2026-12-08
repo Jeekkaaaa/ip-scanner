@@ -71,6 +71,10 @@ impl CamState {
 pub(super) fn wire(ui: &AppWindow, ctl: &Rc<Ctl>) {
     let g = ui.global::<Cams>();
     g.set_tiles(ModelRc::from(ctl.cams.tiles.clone()));
+    let user = ctl.settings.borrow().camera_user.clone();
+    if !user.is_empty() {
+        g.set_user(user.into());
+    }
     let w = Rc::downgrade(ctl);
     g.on_login(move || {
         if let Some(c) = w.upgrade() {
@@ -145,13 +149,29 @@ impl Ctl {
                 true,
             );
         }
-        *self.cams.creds.borrow_mut() = Arc::new(Creds {
-            user,
-            pass: g.get_pass().to_string(),
-        });
+        let pass = g.get_pass().to_string();
+        if self.settings.borrow().camera_user != user {
+            let mut s = self.settings.borrow_mut();
+            s.camera_user = user.clone();
+            s.save();
+        }
+        self.remember_key(crate::secrets::Key::Camera, &pass);
+        *self.cams.creds.borrow_mut() = Arc::new(Creds { user, pass });
         self.cams.failed.borrow_mut().clear();
         self.cams.asked.borrow_mut().clear();
         self.sync_cams();
+    }
+
+    /// Пароль камер из хранилища системы при запуске.
+    pub(super) fn restore_cam_pass(&self, pass: &str) {
+        if let Some(ui) = self.ui() {
+            ui.global::<Cams>().set_pass(pass.into());
+        }
+        self.cams_login();
+    }
+
+    pub(super) fn cam_pass(&self) -> String {
+        self.cams.creds.borrow().pass.clone()
     }
 
     fn cams_open(&self, ip: &str) {

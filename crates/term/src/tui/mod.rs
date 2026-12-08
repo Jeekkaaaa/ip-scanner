@@ -31,6 +31,7 @@ struct Scan {
     cancel: CancelToken,
     snmp: Option<tokio::sync::oneshot::Receiver<source::SnmpResult>>,
     pve: Option<tokio::sync::oneshot::Receiver<source::PveResult>>,
+    pt: Option<tokio::sync::oneshot::Receiver<source::PtResult>>,
 }
 
 pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
@@ -47,6 +48,7 @@ pub fn run(args: &Args, rt: &tokio::runtime::Runtime) -> Result<(), String> {
         cancel: CancelToken::default(),
         snmp: None,
         pve: None,
+        pt: None,
     };
     match demo_hosts {
         Some(hosts) => {
@@ -135,6 +137,14 @@ fn drain(app: &mut App, scan: &mut Scan, rt: &tokio::runtime::Runtime) -> bool {
         app.refresh();
         changed = true;
     }
+    if let Some(rx) = scan.pt.as_mut()
+        && let Ok(r) = rx.try_recv()
+    {
+        let tone = if r.is_ok() { Tone::Info } else { Tone::Error };
+        app.say(source::portainer_summary(&r), tone);
+        scan.pt = None;
+        changed = true;
+    }
     let Some(rx) = scan.rx.as_mut() else {
         return changed;
     };
@@ -154,6 +164,12 @@ fn drain(app: &mut App, scan: &mut Scan, rt: &tokio::runtime::Runtime) -> bool {
             if let Some((url, pin)) = app.proxmox.clone() {
                 match source::proxmox(rt.handle(), &url, pin) {
                     Ok(rx) => scan.pve = Some(rx),
+                    Err(e) => app.say(e, Tone::Error),
+                }
+            }
+            if let Some((url, pin)) = app.portainer.clone() {
+                match source::portainer(rt.handle(), &url, pin) {
+                    Ok(rx) => scan.pt = Some(rx),
                     Err(e) => app.say(e, Tone::Error),
                 }
             }

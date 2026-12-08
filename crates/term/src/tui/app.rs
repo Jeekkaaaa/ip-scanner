@@ -69,6 +69,7 @@ pub struct App {
     pub snmp: Option<String>,
     /// API Proxmox: адрес и отпечаток; токен — из IPSCAN_PVE_TOKEN.
     pub proxmox: Option<(String, Option<[u8; 32]>)>,
+    pub portainer: Option<(String, Option<[u8; 32]>)>,
 }
 
 const MSG_TTL: Duration = Duration::from_secs(5);
@@ -111,6 +112,7 @@ impl App {
             scheme_scroll: 0,
             snmp: args.snmp.clone(),
             proxmox: args.proxmox.clone().map(|u| (u, args.proxmox_pin)),
+            portainer: args.portainer.clone().map(|u| (u, args.portainer_pin)),
         }
     }
 
@@ -335,6 +337,8 @@ mod tests {
             snmp: None,
             proxmox: None,
             proxmox_pin: None,
+            portainer: None,
+            portainer_pin: None,
             zabbix_api: None,
             yes: false,
         };

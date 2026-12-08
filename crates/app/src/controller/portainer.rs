@@ -28,6 +28,7 @@ impl Ctl {
 
     pub(super) fn set_pt_key(&self, text: &str) {
         *self.pt_key.borrow_mut() = text.trim().to_string();
+        self.remember_key(crate::secrets::Key::Portainer, text.trim());
         if let Some(ui) = self.ui() {
             ui.set_pt_on(!text.trim().is_empty());
         }

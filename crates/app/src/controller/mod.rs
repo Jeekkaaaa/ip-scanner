@@ -7,6 +7,7 @@
 mod actions;
 pub(crate) mod cams;
 mod edit;
+mod keys;
 mod map;
 mod portainer;
 mod prefs;
@@ -101,6 +102,8 @@ pub struct Ctl {
     upd_release: RefCell<Option<scanner_core::update::Release>>,
     /// Вкладка «Камеры»: кадры, пароль (только в памяти).
     cams: cams::CamState,
+    /// Хранилище ключей системы: ответы из своего потока.
+    keys: keys::KeyStore,
 }
 
 type SnmpRx = tokio::sync::oneshot::Receiver<scanner_core::snmp::Report>;
@@ -157,6 +160,7 @@ pub fn install(
         upd_install_rx: RefCell::new(None),
         upd_release: RefCell::new(None),
         cams: cams::CamState::new(),
+        keys: keys::KeyStore::new(),
         history: RefCell::new(if demo_hosts.is_some() {
             History::default()
         } else {
@@ -213,6 +217,7 @@ pub fn install(
     ctl.refresh_all();
     wire(&ctl, ui);
     ctl.init_updates();
+    ctl.load_keys();
 
     let weak = Rc::downgrade(&ctl);
     ctl.tick.start(TimerMode::Repeated, TICK, move || {
@@ -277,6 +282,7 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     zabbix::wire(ui, ctl);
     reach::wire(ui, ctl);
     cams::wire(ui, ctl);
+    keys::wire(ui, ctl);
     update::wire(ui, ctl);
 }
 

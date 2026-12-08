@@ -5,6 +5,7 @@ import { Theme } from "../theme.slint";
 import { Button, TextField } from "../components/controls.slint";
 import { ConnCard } from "settings-sections.slint";
 import { Zbx } from "zabbix.slint";
+import { Keys, PortainerFound } from "keys.slint";
 
 component Hint inherits Text {
     color: Theme.ink-3;
@@ -149,6 +150,7 @@ export component PortainerCard inherits ConnCard {
             mono: true;
             accepted(t) => { root.set-pt-url(t); }
         }
+        if Keys.pt-found != "" && root.pt-url == "" : PortainerFound { }
     }
     Field {
         title: @tr("Ключ API");

@@ -91,6 +91,7 @@ impl Ctl {
         drop(st);
         self.refresh_side();
         self.sync_cams();
+        self.portainer_hint();
     }
 
     pub(super) fn refresh_nets(&self) {

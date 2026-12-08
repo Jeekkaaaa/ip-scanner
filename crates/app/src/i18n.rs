@@ -130,6 +130,10 @@ fn error_in(msg: &str, en: bool) -> String {
         ("не найден эмулятор терминала", "no terminal emulator found"),
         ("не найден клиент RDP", "no RDP client found"),
         (
+            "хранилище ключей не ответило: ",
+            "the key store did not respond: ",
+        ),
+        (
             "не найден VLC: поставьте его с videolan.org",
             "VLC not found: install it from videolan.org",
         ),

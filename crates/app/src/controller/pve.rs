@@ -38,6 +38,7 @@ impl Ctl {
 
     pub(super) fn set_pve_token(&self, text: &str) {
         *self.pve_token.borrow_mut() = text.trim().to_string();
+        self.remember_key(crate::secrets::Key::Proxmox, text.trim());
         if let Some(ui) = self.ui() {
             ui.set_pve_on(!text.trim().is_empty());
         }

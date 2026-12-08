@@ -10,6 +10,7 @@ mod map_export;
 mod map_layout;
 mod map_view;
 mod rows;
+mod secrets;
 mod settings;
 mod side;
 mod state;

@@ -46,6 +46,10 @@ pub struct Settings {
     pub updates_off: bool,
     /// Когда окно последний раз спрашивало GitHub (секунды Unix).
     pub update_checked_at: i64,
+    /// Не запоминать ключи в хранилище системы (по умолчанию запоминаем).
+    pub secrets_off: bool,
+    /// Пользователь камер (не секрет; пароль — в хранилище системы).
+    pub camera_user: String,
 }
 
 const FILE: &str = "ip-scanner.json";
