@@ -699,8 +699,8 @@ msgstr "These templates are missing in this Zabbix, hosts go without them: {}"
 msgid "Токен уйдёт по HTTP открытым текстом."
 msgstr "The token goes over HTTP in plain text."
 
-msgid "Будут группы «Сканер/…», узлы с тегом source: ip-scanner, карта «Сеть — ip-scanner» и дашборд с ней."
-msgstr "You get groups «Сканер/…», hosts tagged source: ip-scanner, the map «Сеть — ip-scanner» and a dashboard with it."
+msgid "Будут группы «Сканер/…», узлы с тегом source: ip-scanner, карта «Сеть — ip-scanner» тем видом, что выбран на карте, и дашборд с ней. Связи окрасятся по портам коммутаторов, когда Zabbix найдёт их по SNMP."
+msgstr "You get groups «Сканер/…», hosts tagged source: ip-scanner, the map «Сеть — ip-scanner» in the view chosen on the map, and a dashboard with it. Links turn red by switch port once Zabbix discovers the ports over SNMP."
 
 msgid "Отмена"
 msgstr "Cancel"
@@ -1115,3 +1115,24 @@ msgstr "Channel {}"
 
 msgid "{} · канал {}"
 msgstr "{} · channel {}"
+
+msgid "Карта «{}» уже есть: выгрузка перезапишет её, ручные правки на ней пропадут."
+msgstr "The map «{}» already exists: sending overwrites it, manual edits on it are lost."
+
+msgid "Не трогать карту и дашборд"
+msgstr "Leave the map and dashboard alone"
+
+msgid "Сервер Zabbix ({}) не в этих сетях. Если он до них не достаёт, поставьте там Zabbix proxy или не выгружайте их:"
+msgstr "The Zabbix server ({}) is not in these networks. If it cannot reach them, put a Zabbix proxy there or leave them out:"
+
+msgid "Контейнеры Docker из Portainer ({}) — группой «Контейнеры Docker», без проверок"
+msgstr "Docker containers from Portainer ({}) as the group «Контейнеры Docker», without checks"
+
+msgid "Zabbix: узлы и карта отправлены, дашборд обновлён, связей окрашено по портам: {}"
+msgstr "Zabbix: hosts and map sent, dashboard updated, links tied to switch ports: {}"
+
+msgid "Zabbix: узлы отправлены, карту и дашборд не трогал"
+msgstr "Zabbix: hosts sent, map and dashboard left alone"
+
+msgid "Будут группы «Сканер/…» и узлы с тегом source: ip-scanner; карту и дашборд не трогаю."
+msgstr "You get groups «Сканер/…» and hosts tagged source: ip-scanner; the map and dashboard stay as they are."

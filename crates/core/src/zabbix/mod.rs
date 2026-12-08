@@ -10,11 +10,17 @@
 //! - `names` — техническое имя узла и устойчивые UUID;
 //! - `plan` — какие узлы, группы, теги и инвентарь заводить;
 //! - `map` — карта по выбранной раскладке;
-//! - `yaml` — файл импорта под выбранную версию.
+//! - `yaml` — файл импорта под выбранную версию;
+//! - `docker` — группа «Контейнеры Docker» из Portainer;
+//! - `reach` — до каких сетей сервер Zabbix, похоже, не достаёт;
+//! - `links` — окраска связей карты по триггерам портов коммутатора.
 
+pub mod docker;
+pub mod links;
 mod map;
 mod names;
 mod plan;
+pub mod reach;
 pub mod sync;
 mod templates;
 pub mod version;
@@ -39,6 +45,10 @@ pub struct Options {
     pub map: bool,
     pub map_name: String,
     pub style: Style,
+    /// Окружения Portainer для группы «Контейнеры Docker»; пусто — группы нет.
+    pub docker: Vec<crate::docker::Env>,
+    /// Сети (id), которые не выгружаем: сервер Zabbix до них не достаёт.
+    pub skip_nets: HashSet<String>,
 }
 
 impl Default for Options {
@@ -51,8 +61,11 @@ impl Default for Options {
                 .collect(),
             map: true,
             map_name: "Сеть — ip-scanner".into(),
-            // Zabbix проводит связи прямыми — «Солнце» под это и сделано.
+            // Zabbix проводит связи прямыми — «Солнце» под это и сделано. Окно
+            // передаёт вид, выбранный на карте.
             style: Style::Sun,
+            docker: Vec::new(),
+            skip_nets: HashSet::new(),
         }
     }
 }
@@ -79,6 +92,8 @@ pub struct HostPlan {
     pub interfaces: Vec<Interface>,
     pub tags: Vec<(String, String)>,
     pub inventory: Vec<(&'static str, String)>,
+    /// Контейнер Docker: узел учёта без интерфейса, не на карте; `ip` — его хост.
+    pub container: bool,
 }
 
 #[derive(Clone, Debug)]

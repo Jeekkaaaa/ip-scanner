@@ -2,6 +2,15 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Added
+
+- Zabbix: the preview warns that the map «Сеть — ip-scanner» already exists and manual edits on it will be lost, and can leave the map and dashboard alone. Networks the Zabbix server is not in are listed with checkboxes and a hint about Zabbix proxy.
+- Zabbix: map links turn red by the switch port's "Link down" trigger, from the next send after the SNMP template discovers the ports.
+- Zabbix: the group «Контейнеры Docker» from Portainer, off by default: containers become inventory hosts with image, stack and ports in tags.
+- The Zabbix map (file and API) uses the view chosen on the map in the window, not only "Sun".
+
 ## v0.2.3 — 08.12.2026
 
 ### Added

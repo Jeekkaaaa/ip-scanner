@@ -15,7 +15,7 @@ import { HostsTable } from "views/hosts-table.slint";
 import { DetailsPanel } from "views/details-panel.slint";
 import { NetworkMap } from "views/network-map.slint";
 import { SettingsDialog } from "views/settings.slint";
-import { Zbx, ZabbixDialog } from "views/zabbix.slint";
+import { Zbx, ZbxNet, ZabbixDialog } from "views/zabbix.slint";
 import { Upd } from "views/updates.slint";
 import { ExportMenu } from "views/export-menu.slint";
 import { Kinds } from "components/kinds.slint";
@@ -25,7 +25,7 @@ import { Cams, CamTile, CamerasView } from "views/cameras.slint";
 import { Keys } from "views/keys.slint";
 import { Tab } from "components/tab.slint";
 
-export { Theme, Zbx, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 export component AppWindow inherits Window {
     title: @tr("Обзор сети");

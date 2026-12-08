@@ -127,7 +127,8 @@ fn zabbix_api(
         Ok(a) => a,
         Err(e) => return e,
     };
-    let state = match rt.block_on(api::state(&access)) {
+    let map_name = zabbix::Options::default().map_name;
+    let state = match rt.block_on(api::state(&access, &map_name)) {
         Ok(s) => s,
         Err(e) => return e,
     };
@@ -135,6 +136,10 @@ fn zabbix_api(
         version: state.format,
         ..zabbix::Options::default()
     };
+    let far: Vec<String> = zabbix::reach::far_nets(nets, state.server)
+        .iter()
+        .filter_map(|id| nets.iter().find(|n| &n.id == id).map(|n| n.cidr()))
+        .collect();
     let plan = zabbix::plan(nets, hosts, &Default::default(), &opts);
     let diff = sync::diff(&plan, &state.existing, &state.templates);
     let (add, update, keep) = diff.count();
@@ -154,6 +159,17 @@ fn zabbix_api(
     if access.plain() {
         out.push_str("; внимание: HTTP — токен идёт по сети открытым текстом");
     }
+    if state.map_exists {
+        out.push_str(&format!(
+            "; карта «{map_name}» уже есть и будет перезаписана, ручные правки на ней пропадут"
+        ));
+    }
+    if !far.is_empty() {
+        out.push_str(&format!(
+            "; сервер Zabbix не в сетях {}: если он до них не достаёт, нужен Zabbix proxy",
+            far.join(", ")
+        ));
+    }
     if !yes {
         out.push_str(". Отправить: то же с --yes");
         return out;
@@ -163,9 +179,14 @@ fn zabbix_api(
     if let Err(e) = rt.block_on(api::import(&access, state.format, &yaml)) {
         return format!("{out}. Импорт не прошёл: {e}");
     }
+    let colored = match rt.block_on(api::color_links(&access, state.format, &opts.map_name)) {
+        Ok(0) => String::new(),
+        Ok(n) => format!(", связей с триггером порта: {n}"),
+        Err(e) => format!(", связи не окрашены: {e}"),
+    };
     match rt.block_on(api::dashboard(&access, state.format, &opts.map_name)) {
         Ok(()) => format!(
-            "{out}. Отправлено, дашборд «{}» с картой готов",
+            "{out}. Отправлено, дашборд «{}» с картой готов{colored}",
             opts.map_name
         ),
         Err(e) => format!("{out}. Отправлено, но дашборд не создан: {e}"),

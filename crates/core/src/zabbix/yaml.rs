@@ -27,7 +27,9 @@ fn hosts(y: &mut String, plan: &Plan) {
     let _ = writeln!(y, "  hosts:");
     for h in &plan.hosts {
         let _ = writeln!(y, "    - host: {}\n      name: {}", q(&h.host), q(&h.name));
-        let _ = writeln!(y, "      templates:");
+        if !h.templates.is_empty() {
+            let _ = writeln!(y, "      templates:");
+        }
         for t in &h.templates {
             let _ = writeln!(y, "        - name: {}", q(t.name));
         }
@@ -35,7 +37,9 @@ fn hosts(y: &mut String, plan: &Plan) {
         for g in &h.groups {
             let _ = writeln!(y, "        - name: {}", q(g));
         }
-        let _ = writeln!(y, "      interfaces:");
+        if !h.interfaces.is_empty() {
+            let _ = writeln!(y, "      interfaces:");
+        }
         for (i, iface) in h.interfaces.iter().enumerate() {
             let r = i + 1;
             match iface {

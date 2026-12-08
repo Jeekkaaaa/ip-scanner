@@ -21,7 +21,7 @@ pub fn plan(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring, opts: &Option
     sorted.sort_by_key(|h| h.ip);
     for h in sorted {
         let cat = category::of(h, category::behind_ap(h, |ip| by_ip.get(&ip).copied()));
-        if !opts.categories.contains(&cat) {
+        if !opts.categories.contains(&cat) || opts.skip_nets.contains(&h.network_id) {
             continue;
         }
         let shown = h
@@ -56,6 +56,7 @@ pub fn plan(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring, opts: &Option
             interfaces,
             tags: tags(h, &by_ip),
             inventory: inventory(h, &by_ip),
+            container: false,
         });
     }
     let groups: Vec<String> = out
@@ -65,11 +66,13 @@ pub fn plan(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring, opts: &Option
         .into_iter()
         .collect();
     let map = opts.map.then(|| map_plan(nets, hosts, wiring, &out, opts));
-    Plan {
+    let mut p = Plan {
         groups,
         hosts: out,
         map,
-    }
+    };
+    super::docker::add(&mut p, &opts.docker, &mut used);
+    p
 }
 
 /// SNMP-шаблону нужен SNMP-интерфейс, шаблону агента — интерфейс агента: без него
