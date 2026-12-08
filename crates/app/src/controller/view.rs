@@ -50,6 +50,7 @@ impl Ctl {
         self.refresh_detail();
         self.refresh_reach();
         self.set_focus(true);
+        self.ask_lte();
     }
 
     /// Двойной щелчок: веб-интерфейс, если есть, иначе SSH.
@@ -176,11 +177,13 @@ impl Ctl {
                     facts.push(InfoLine {
                         label: "switch-port".into(),
                         value: parts.join(" · ").into(),
+                        level: 0,
                     });
                     if let Some(v) = u.vlan_text() {
                         facts.push(InfoLine {
                             label: "vlan".into(),
                             value: v.into(),
+                            level: 0,
                         });
                     }
                     d.facts = ModelRc::new(VecModel::from(facts));
@@ -191,11 +194,13 @@ impl Ctl {
                     facts.push(InfoLine {
                         label: "first-seen".into(),
                         value: history::ago(seen.first, now).into(),
+                        level: 0,
                     });
                     if h.offline {
                         facts.push(InfoLine {
                             label: "last-seen".into(),
                             value: history::ago(seen.last, now).into(),
+                            level: 0,
                         });
                     }
                     d.facts = ModelRc::new(VecModel::from(facts));

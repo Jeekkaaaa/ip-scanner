@@ -147,7 +147,7 @@ pub fn generate(count: usize) -> Demo {
     }
 }
 
-/// Частная сеть LTE: ядро Open5GS (подсказывает пул) и станция Baicells.
+/// Частная сеть LTE: ядро Open5GS (подсказывает пул), станция Baicells и абонент Teltonika.
 fn lte(hosts: &mut Vec<Host>, lan: &NetworkInfo) {
     let mut core = Host::new(Ipv4Addr::new(10, 20, 15, 240), lan.id.clone());
     core.kind = DeviceKind::LteCore;
@@ -166,7 +166,25 @@ fn lte(hosts: &mut Vec<Host>, lan: &NetworkInfo) {
     enb.mac = Some(Mac([0x00, 0x0E, 0x8E, 0x5B, 0x21, 0x71]));
     enb.vendor = Some("Baicells".into());
     enb.ports = vec![22, 80, 443];
-    for mut h in [core, enb] {
+    let mut c = crate::lte::Info::new(crate::lte::Origin::Core);
+    (c.ues, c.enbs) = (Some(3), Some(1));
+    core.lte = Some(c);
+    let mut ue = Host::new(Ipv4Addr::new(10, 20, 15, 242), lan.id.clone());
+    ue.kind = DeviceKind::LteUe;
+    ue.hostname = Some("rut955-sklad.lan".into());
+    ue.mac = Some(Mac([0x00, 0x1E, 0x42, 0x2B, 0x7A, 0x02]));
+    ue.vendor = Some("Teltonika".into());
+    ue.ports = vec![22, 80, 443];
+    let mut l = crate::lte::Info::new(crate::lte::Origin::Snmp);
+    l.imsi = Some("001010000012345".into());
+    l.apn = Some("private.lte".into());
+    l.plmn = Some("001-01".into());
+    l.operator = Some("Open5GS".into());
+    l.tech = Some("LTE".into());
+    (l.rsrp, l.rsrq, l.sinr) = (Some(-88), Some(-9.0), Some(17.0));
+    (l.cell, l.pci) = (Some("19".into()), Some(12));
+    ue.lte = Some(l);
+    for mut h in [core, enb, ue] {
         h.rtt_ms = Some(1.1);
         h.complete = true;
         hosts.retain(|x| x.ip != h.ip);

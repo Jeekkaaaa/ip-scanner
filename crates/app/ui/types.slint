@@ -66,6 +66,8 @@ export struct PortChip {
 export struct InfoLine {
     label: string,
     value: string,
+    // Полоски сигнала 1–4; 0 — без полосок.
+    level: int,
 }
 
 // Порт на панели коммутатора. Координаты (колонка, ряд) считает Rust.

@@ -10,9 +10,37 @@ import { Reach, ReachSection } from "reach.slint";
 component Fact inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
+    // Полоски сигнала 1–4; 0 — просто текст.
+    in property <int> level;
     spacing: 2px;
     Text { text: root.label; color: Theme.ink-3; font-size: Theme.t-label; }
-    Text { text: root.value; color: Theme.ink; font-size: 13px; wrap: char-wrap; }
+    if root.level <= 0 : Text { text: root.value; color: Theme.ink; font-size: 13px; wrap: char-wrap; }
+    if root.level > 0 : HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 2px;
+            padding-bottom: 3px;
+            for i in 4 : VerticalLayout {
+                alignment: end;
+                Rectangle {
+                    width: 3px;
+                    height: (i + 1) * 3px + 2px;
+                    border-radius: 1px;
+                    background: i < root.level ? Theme.kind-lte : Theme.border-hover;
+                }
+            }
+        }
+        Text {
+            text: root.value + " · " + (root.level >= 4 ? @tr("отличный") : root.level == 3 ? @tr("хороший")
+                : root.level == 2 ? @tr("так себе") : @tr("слабый"));
+            color: Theme.ink;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        accessible-role: text;
+        accessible-label: root.label + ": " + root.value;
+    }
 }
 
 // Порт на корпусе: цвет — VLAN порта, отметки — транк, аплинк, PoE, «много MAC».
@@ -376,7 +404,7 @@ export component DetailsPanel inherits Rectangle {
                     }
                     Fact { label: @tr("Сеть"); value: root.d.network; }
                     if root.d.rtt != "" : Fact { label: @tr("Отклик"); value: root.d.ttl != "" ? @tr("{} мс · TTL {}", root.d.rtt, root.d.ttl) : @tr("{} мс", root.d.rtt); }
-                    for f in root.d.facts : Fact { label: Kinds.fact(f.label); value: f.value; }
+                    for f in root.d.facts : Fact { label: Kinds.fact(f.label); value: f.value; level: f.level; }
                 }
             }
 

@@ -206,14 +206,36 @@ pub async fn read_switch<P: Probes>(p: &P, host: &Host, community: &str) -> Opti
     Some(d)
 }
 
-/// Кого спрашивать: сетевое оборудование, шлюз и ядро LTE (его пулы).
+/// Модем роутера: таблица Teltonika или MikroTik — по марке, иначе обе.
+async fn read_lte<P: Probes>(p: &P, h: &Host, community: &str) -> Option<crate::lte::Info> {
+    use crate::lte::snmp::{MIKROTIK, TELTONIKA, mikrotik, teltonika};
+    use crate::model::DeviceKind;
+    let vendor = h.vendor.as_deref().unwrap_or("").to_lowercase();
+    let mt = vendor.contains("mikrotik") || vendor.contains("routerboard");
+    let tt = vendor.contains("teltonika");
+    if !(mt || tt || h.kind == DeviceKind::LteUe) {
+        return None;
+    }
+    if !mt && let Some(l) = teltonika(&p.snmp_walk(h.ip, community, &TELTONIKA).await?) {
+        return Some(l);
+    }
+    if tt {
+        return None;
+    }
+    mikrotik(&p.snmp_walk(h.ip, community, &MIKROTIK).await?)
+}
+
+/// Кого спрашивать: сетевое оборудование, шлюз, ядро LTE (его пулы) и
+/// LTE-абоненты (их модем).
 pub fn candidates(hosts: &[Host]) -> Vec<&Host> {
     use crate::model::DeviceKind;
     hosts
         .iter()
         .filter(|h| {
             !h.offline
-                && (h.kind.is_network_gear() || h.is_gateway || h.kind == DeviceKind::LteCore)
+                && (h.kind.is_network_gear()
+                    || h.is_gateway
+                    || matches!(h.kind, DeviceKind::LteCore | DeviceKind::LteUe))
         })
         .collect()
 }
@@ -223,15 +245,20 @@ pub fn candidates(hosts: &[Host]) -> Vec<&Host> {
 pub async fn poll<P: Probes>(p: &P, hosts: &[Host], community: &str) -> Report {
     let mut switches = Vec::new();
     let mut subnets = Vec::new();
+    let mut lte = std::collections::HashMap::new();
     for h in candidates(hosts) {
         if let Some(d) = read_switch(p, h, community).await {
             if super::routes::is_router(h) {
                 subnets.extend(super::routes::read_routes(p, h.ip, community).await);
+            }
+            if let Some(l) = read_lte(p, h, community).await {
+                lte.insert(h.ip, l);
             }
             switches.push(d);
         }
     }
     let mut r = infer(&switches, hosts);
     r.subnets = subnets;
+    r.lte = lte;
     r
 }

@@ -109,6 +109,15 @@ export global Kinds {
         if key == "switch-port" { return @tr("Порт коммутатора"); }
         if key == "vlan" { return @tr("VLAN"); }
         if key == "same-mac" { return @tr("Тот же MAC у адресов"); }
+        if key == "lte-rsrp" { return @tr("Сигнал LTE (RSRP)"); }
+        if key == "lte-sinr" { return "SINR"; }
+        if key == "lte-rsrq" { return "RSRQ"; }
+        if key == "lte-apn" { return "APN"; }
+        if key == "lte-net" { return @tr("Сеть LTE"); }
+        if key == "lte-cell" { return @tr("Сота"); }
+        if key == "lte-imsi" { return "IMSI"; }
+        if key == "lte-ues" { return @tr("Абонентов на связи"); }
+        if key == "lte-enbs" { return @tr("Станций на связи"); }
         return key;
     }
 
