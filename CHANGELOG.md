@@ -18,6 +18,8 @@
 ### Changed
 
 - "Fit" never goes below 75%: smaller labels are unreadable, so a large map scrolls instead. After fitting, "Tree" starts at the top, "Sideways" at the left.
+- Sorting by IP puts the computer's own network first, then its other networks, then added ranges; the order inside a network stays by IP in either direction.
+- While a device card is open, the table hides the "Vendor" and "Ports" columns: both are in the card.
 - In "Sideways", more than eight devices under one node are laid out in up to four columns instead of one tall column.
 - The "Scan" button and the scan summary are at the top of the sidebar; network and group names wrap instead of being cut off.
 
