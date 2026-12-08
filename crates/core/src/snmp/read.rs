@@ -206,11 +206,15 @@ pub async fn read_switch<P: Probes>(p: &P, host: &Host, community: &str) -> Opti
     Some(d)
 }
 
-/// Кого спрашивать: сетевое оборудование и шлюз.
+/// Кого спрашивать: сетевое оборудование, шлюз и ядро LTE (его пулы).
 pub fn candidates(hosts: &[Host]) -> Vec<&Host> {
+    use crate::model::DeviceKind;
     hosts
         .iter()
-        .filter(|h| !h.offline && (h.kind.is_network_gear() || h.is_gateway))
+        .filter(|h| {
+            !h.offline
+                && (h.kind.is_network_gear() || h.is_gateway || h.kind == DeviceKind::LteCore)
+        })
         .collect()
 }
 

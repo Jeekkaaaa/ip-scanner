@@ -143,6 +143,12 @@ pub enum DeviceKind {
     Camera,
     /// Регистратор камер (NVR/DVR).
     Recorder,
+    /// Ядро частной сети LTE (EPC): Open5GS, Magma, Attocore.
+    LteCore,
+    /// Станция LTE (eNodeB).
+    Enb,
+    /// Абонент LTE: роутер или модем с SIM.
+    LteUe,
     Media,
     Iot,
     Unknown,
@@ -152,6 +158,11 @@ impl DeviceKind {
     /// Сетевое оборудование: за ним на карте могут стоять другие устройства.
     pub fn is_network_gear(self) -> bool {
         matches!(self, Self::Router | Self::Switch | Self::AccessPoint)
+    }
+
+    /// Ядро, станция или абонент частной сети LTE.
+    pub fn is_lte(self) -> bool {
+        matches!(self, Self::LteCore | Self::Enb | Self::LteUe)
     }
 
     /// Ключ для интерфейса (иконка, подпись).
@@ -169,6 +180,9 @@ impl DeviceKind {
             Self::Printer => "printer",
             Self::Camera => "camera",
             Self::Recorder => "recorder",
+            Self::LteCore => "lte-core",
+            Self::Enb => "enb",
+            Self::LteUe => "lte",
             Self::Media => "media",
             Self::Iot => "iot",
             Self::Unknown => "unknown",

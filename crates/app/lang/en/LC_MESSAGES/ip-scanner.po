@@ -1148,3 +1148,18 @@ msgstr "in the routes of {} · {} in ARP"
 
 msgid "в маршрутах {}"
 msgstr "in the routes of {}"
+
+msgid "Ядро LTE"
+msgstr "LTE core"
+
+msgid "Станция LTE"
+msgstr "LTE station"
+
+msgid "LTE-абонент"
+msgstr "LTE subscriber"
+
+msgid "пул абонентов ядра {}"
+msgstr "subscriber pool of core {}"
+
+msgid "пул Open5GS по умолчанию · ядро {}"
+msgstr "Open5GS default pool · core {}"

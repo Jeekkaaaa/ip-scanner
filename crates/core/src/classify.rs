@@ -178,6 +178,10 @@ pub fn classify(h: &Host) -> DeviceKind {
     if web.contains("esxi") || web.contains("vmware") {
         return DeviceKind::Hypervisor;
     }
+    // До роутеров: Teltonika отвечает страницей OpenWrt (LuCI).
+    if let Some(k) = crate::lte::kind(h, &vendor, &web, &names) {
+        return k;
+    }
     if !h.is_gateway && has_any(&names, AP_WORDS) {
         return DeviceKind::AccessPoint;
     }

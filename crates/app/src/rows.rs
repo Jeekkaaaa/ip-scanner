@@ -74,7 +74,7 @@ fn line(label: &str, value: impl Into<SharedString>) -> InfoLine {
 }
 
 /// Типы для выбора вручную, в порядке списка «Тип» в карточке (после «как угадано»).
-pub const KIND_CHOICES: [DeviceKind; 14] = [
+pub const KIND_CHOICES: [DeviceKind; 17] = [
     DeviceKind::Router,
     DeviceKind::Switch,
     DeviceKind::AccessPoint,
@@ -86,6 +86,9 @@ pub const KIND_CHOICES: [DeviceKind; 14] = [
     DeviceKind::Printer,
     DeviceKind::Camera,
     DeviceKind::Recorder,
+    DeviceKind::LteCore,
+    DeviceKind::Enb,
+    DeviceKind::LteUe,
     DeviceKind::Media,
     DeviceKind::Iot,
     DeviceKind::Unknown,

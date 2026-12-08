@@ -135,6 +135,7 @@ pub fn generate(count: usize) -> Demo {
             hosts.push(g);
         }
     }
+    lte(&mut hosts, &nets[0]);
     hosts.sort_by_key(|h| h.ip);
     hosts.dedup_by_key(|h| h.ip);
     switches(&mut hosts);
@@ -143,6 +144,33 @@ pub fn generate(count: usize) -> Demo {
         nets,
         hosts,
         subnets,
+    }
+}
+
+/// Частная сеть LTE: ядро Open5GS (подсказывает пул) и станция Baicells.
+fn lte(hosts: &mut Vec<Host>, lan: &NetworkInfo) {
+    let mut core = Host::new(Ipv4Addr::new(10, 20, 15, 240), lan.id.clone());
+    core.kind = DeviceKind::LteCore;
+    core.hostname = Some("epc-01.lan".into());
+    core.mac = Some(Mac([0x3C, 0xEC, 0xEF, 0x12, 0x90, 0x70]));
+    core.vendor = Some("Super Micro Computer".into());
+    core.ports = vec![22, 3000, 9090];
+    core.http = vec![HttpInfo {
+        port: 3000,
+        title: Some("Open5GS WebUI".into()),
+        server: None,
+    }];
+    let mut enb = Host::new(Ipv4Addr::new(10, 20, 15, 241), lan.id.clone());
+    enb.kind = DeviceKind::Enb;
+    enb.hostname = Some("enb-01.lan".into());
+    enb.mac = Some(Mac([0x00, 0x0E, 0x8E, 0x5B, 0x21, 0x71]));
+    enb.vendor = Some("Baicells".into());
+    enb.ports = vec![22, 80, 443];
+    for mut h in [core, enb] {
+        h.rtt_ms = Some(1.1);
+        h.complete = true;
+        hosts.retain(|x| x.ip != h.ip);
+        hosts.push(h);
     }
 }
 

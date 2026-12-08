@@ -27,6 +27,22 @@ pub enum Source {
     Iface,
     /// Маршрут: подсеть дальше, через другой роутер или VPN.
     Route,
+    /// Подсеть у ядра LTE: пул адресов абонентов.
+    Pool,
+    /// Ядро Open5GS не ответило по SNMP: его пул по умолчанию.
+    PoolDefault,
+}
+
+impl Source {
+    /// Откуда подсеть, для людей: «на интерфейсе {роутер}».
+    pub fn why(self) -> &'static str {
+        match self {
+            Self::Iface => "на интерфейсе",
+            Self::Route => "в маршрутах",
+            Self::Pool => "пул абонентов ядра",
+            Self::PoolDefault => "пул Open5GS по умолчанию, ядро",
+        }
+    }
 }
 
 /// Подсеть, найденная у роутера.
@@ -190,7 +206,8 @@ pub fn unknown(found: &[RouterNet], nets: &[NetworkInfo]) -> Vec<RouterNet> {
 
 /// Кого спрашивать о подсетях: роутеры и шлюзы.
 pub fn is_router(h: &Host) -> bool {
-    h.kind == crate::model::DeviceKind::Router || h.is_gateway
+    use crate::model::DeviceKind;
+    matches!(h.kind, DeviceKind::Router | DeviceKind::LteCore) || h.is_gateway
 }
 
 /// Таблицы одного роутера. Пусто — SNMP молчит или таблиц нет.

@@ -13,6 +13,8 @@ pub enum Category {
     AccessPoints,
     Wifi,
     Cameras,
+    /// Частная сеть LTE: ядро, станции, абоненты.
+    Lte,
     Servers,
     Computers,
     Printers,
@@ -20,12 +22,13 @@ pub enum Category {
     Unknown,
 }
 
-pub const ALL: [Category; 10] = [
+pub const ALL: [Category; 11] = [
     Category::Routers,
     Category::Switches,
     Category::AccessPoints,
     Category::Wifi,
     Category::Cameras,
+    Category::Lte,
     Category::Servers,
     Category::Computers,
     Category::Printers,
@@ -41,6 +44,7 @@ impl Category {
             Self::AccessPoints => "access-points",
             Self::Wifi => "wifi",
             Self::Cameras => "cameras",
+            Self::Lte => "lte",
             Self::Servers => "servers",
             Self::Computers => "computers",
             Self::Printers => "printers",
@@ -60,6 +64,7 @@ impl Category {
             Self::AccessPoints => "Точки доступа",
             Self::Wifi => "Wi-Fi устройства",
             Self::Cameras => "Камеры",
+            Self::Lte => "LTE",
             Self::Servers => "Серверы и ВМ",
             Self::Computers => "Компьютеры",
             Self::Printers => "Принтеры",
@@ -83,6 +88,7 @@ pub fn of(h: &Host, behind_ap: bool) -> Category {
         DeviceKind::Switch => Category::Switches,
         DeviceKind::AccessPoint => Category::AccessPoints,
         DeviceKind::Camera | DeviceKind::Recorder => Category::Cameras,
+        DeviceKind::LteCore | DeviceKind::Enb | DeviceKind::LteUe => Category::Lte,
         DeviceKind::Hypervisor | DeviceKind::Server | DeviceKind::Nas => Category::Servers,
         DeviceKind::Pc | DeviceKind::ThisPc => Category::Computers,
         DeviceKind::Printer => Category::Printers,
