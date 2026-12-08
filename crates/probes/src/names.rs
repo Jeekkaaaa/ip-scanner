@@ -10,6 +10,7 @@
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::time::Duration;
 
+use scanner_core::listen::read_name;
 use tokio::net::UdpSocket;
 
 const TIMEOUT: Duration = Duration::from_millis(1200);
@@ -38,29 +39,6 @@ fn query(id: u16, ip: Ipv4Addr) -> Vec<u8> {
     p.extend_from_slice(&TYPE_PTR.to_be_bytes());
     p.extend_from_slice(&1u16.to_be_bytes());
     p
-}
-
-/// Имя по смещению с учётом сжатия; возвращает имя и позицию сразу после него.
-fn read_name(msg: &[u8], mut pos: usize) -> Option<(String, usize)> {
-    let mut labels = Vec::new();
-    let mut end = None;
-    for _ in 0..64 {
-        let len = *msg.get(pos)? as usize;
-        if len == 0 {
-            let after = *end.get_or_insert(pos + 1);
-            return Some((labels.join("."), after));
-        }
-        if len & 0xC0 == 0xC0 {
-            let ptr = ((len & 0x3F) << 8) | *msg.get(pos + 1)? as usize;
-            end.get_or_insert(pos + 2);
-            pos = ptr;
-            continue;
-        }
-        let label = msg.get(pos + 1..pos + 1 + len)?;
-        labels.push(String::from_utf8_lossy(label).into_owned());
-        pos += 1 + len;
-    }
-    None
 }
 
 fn parse(msg: &[u8], id: u16) -> Option<String> {

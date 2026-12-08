@@ -15,6 +15,7 @@ use tokio::task::JoinSet;
 
 use crate::camera::{self, CamInfo};
 use crate::classify::classify;
+use crate::listen::{self, Heard};
 use crate::mac::Mac;
 use crate::model::{Host, NetworkInfo};
 use crate::oui;
@@ -100,7 +101,8 @@ impl ScanOptions {
 
     /// Сколько примерно займёт скан `targets` адресов; `None` — быстро, не о чем говорить.
     pub fn estimate(&self, targets: usize) -> Option<Duration> {
-        self.pace.map(|p| p.estimate(targets))
+        self.pace
+            .map(|p| p.estimate(targets) + listen::QUIET + listen::AFTER_ASK)
     }
 }
 
@@ -148,6 +150,8 @@ struct Ctx<P> {
     tx: mpsc::UnboundedSender<ScanEvent>,
     cancel: CancelToken,
     neighbors: HashMap<Ipv4Addr, Mac>,
+    /// «Без следов»: кто сам объявился по mDNS и SSDP.
+    heard: HashMap<Ipv4Addr, Heard>,
     gateways: HashSet<Ipv4Addr>,
     dns: HashSet<Ipv4Addr>,
     alive_sem: Semaphore,
@@ -188,6 +192,15 @@ pub async fn scan<P: Probes>(
     let _ = tx.send(ScanEvent::Started { total });
 
     let neighbors: HashMap<_, _> = probes.neighbors().await.into_iter().collect();
+    // «Без следов»: сначала слушаем, кто объявится сам, — только в своих сетях.
+    let heard: HashMap<Ipv4Addr, Heard> = if opts.pace.is_some() {
+        listen::collect(&probes.listen().await)
+            .into_iter()
+            .filter(|(ip, _)| seen.contains(ip))
+            .collect()
+    } else {
+        HashMap::new()
+    };
     // «Без следов»: адреса вперемешку; запросы идут через очередь с паузой
     // (честная очередь — в том же порядке, в каком задачи встали в неё).
     let pacer = opts.pace.map(|p| {
@@ -209,6 +222,7 @@ pub async fn scan<P: Probes>(
         tx,
         cancel,
         neighbors,
+        heard,
         gateways: nets.iter().filter_map(|n| n.gateway).collect(),
         dns: nets.iter().flat_map(|n| n.dns.iter().copied()).collect(),
         done: AtomicUsize::new(0),
@@ -306,7 +320,7 @@ async fn probe_one<P: Probes>(ctx: Arc<Ctx<P>>, ip: Ipv4Addr, net: Arc<NetworkIn
             done,
             total: ctx.total,
         });
-        (ping.is_some() || mac.is_some()).then_some((ping, mac))
+        (ping.is_some() || mac.is_some() || ctx.heard.contains_key(&ip)).then_some((ping, mac))
     };
     let Some((ping, mac)) = alive else { return };
 
@@ -335,7 +349,9 @@ async fn details<P: Probes>(ctx: &Ctx<P>, mut host: Host) {
     let p = &ctx.probes;
     if ctx.opts.pace.is_some() {
         // «Без следов»: к самому устройству ничего — имя только у DNS-сервера сети.
-        host.hostname = p.dns_name(ip).await;
+        let heard = ctx.heard.get(&ip).cloned().unwrap_or_default();
+        host.hostname = p.dns_name(ip).await.or(heard.name);
+        host.upnp = heard.upnp;
         host.kind = classify(&host);
         host.complete = true;
         send(ctx, &host);
@@ -509,6 +525,20 @@ mod tests {
         async fn dns_name(&self, _: Ipv4Addr) -> Option<String> {
             None
         }
+        async fn listen(&self) -> Vec<(Ipv4Addr, crate::listen::Packet)> {
+            // .20 объявился по SSDP, на ARP не отвечает; .99 — не из этой сети.
+            let notify = "NOTIFY * HTTP/1.1\r\nSERVER: Linux UPnP/1.0 Sonos/80.1\r\n\r\n";
+            vec![
+                (
+                    Ipv4Addr::new(10, 0, 0, 20),
+                    crate::listen::Packet::Ssdp(notify.into()),
+                ),
+                (
+                    Ipv4Addr::new(10, 9, 9, 99),
+                    crate::listen::Packet::Ssdp(notify.into()),
+                ),
+            ]
+        }
         async fn netbios_name(&self, ip: Ipv4Addr) -> Option<String> {
             self.log("netbios", ip);
             None
@@ -561,12 +591,20 @@ mod tests {
                 .any(|(_, ip, _)| *ip == Ipv4Addr::new(10, 0, 0, 2))
         );
         let mut found = HashSet::new();
+        let mut upnp = None;
         while let Ok(ev) = rx.try_recv() {
             if let ScanEvent::Host(h) = ev {
                 found.insert(h.ip);
+                if h.ip == Ipv4Addr::new(10, 0, 0, 20) && h.complete {
+                    upnp = h.upnp.clone();
+                }
             }
         }
         assert!(found.contains(&Ipv4Addr::new(10, 0, 0, 2)));
+        // Услышан по SSDP — найден без ответа на ARP, с тем, что сказал о себе.
+        assert!(found.contains(&Ipv4Addr::new(10, 0, 0, 20)));
+        assert!(upnp.is_some_and(|u| u.contains("Sonos")));
+        assert!(!found.contains(&Ipv4Addr::new(10, 9, 9, 99)));
         assert!(found.contains(&Ipv4Addr::new(10, 0, 0, 9)));
         // Все остальные адреса — по одному запросу, вперемешку и с паузой.
         assert_eq!(

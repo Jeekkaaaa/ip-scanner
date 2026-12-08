@@ -157,6 +157,7 @@ pub fn classify(h: &Host) -> DeviceKind {
         .http
         .iter()
         .flat_map(|i| [i.title.as_deref(), i.server.as_deref()])
+        .chain([h.upnp.as_deref()])
         .flatten()
         .collect::<Vec<_>>()
         .join(" ")
