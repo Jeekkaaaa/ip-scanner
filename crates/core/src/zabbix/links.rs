@@ -40,20 +40,26 @@ pub fn parse_triggers(v: &Value) -> Vec<Trigger> {
         .unwrap_or_default()
 }
 
-/// Триггер падения порта: в стандартных SNMP-шаблонах он называется
-/// «Interface Gi0/2(описание): Link down».
+/// Триггер падения порта. Имена в шаблонах разные: «Interface Gi0/2(описание):
+/// Link down», «Linux: Interface eth0: Link down», «PFSense: Interface
+/// [ix1(LAN)]: Link down» — ищем «interface », за ним (после «[») имя порта
+/// и сразу «(», «:», «]» или пробел.
 pub fn port_trigger<'a>(
     port: &str,
     hostids: &[&str],
     triggers: &'a [Trigger],
 ) -> Option<&'a Trigger> {
-    let want = format!("interface {}(", port.to_lowercase());
-    let want_colon = format!("interface {}:", port.to_lowercase());
+    let port = port.to_lowercase();
     triggers.iter().find(|t| {
         let d = t.description.to_lowercase();
         d.contains("link down")
-            && (d.starts_with(&want) || d.starts_with(&want_colon))
             && t.hostids.iter().any(|h| hostids.contains(&h.as_str()))
+            && d.match_indices("interface ").any(|(i, m)| {
+                let rest = &d[i + m.len()..];
+                let rest = rest.strip_prefix('[').unwrap_or(rest);
+                rest.strip_prefix(port.as_str())
+                    .is_some_and(|after| after.starts_with(['(', ':', ']', ' ']))
+            })
     })
 }
 
@@ -182,6 +188,30 @@ mod tests {
             {"triggerid": "8", "description": "Interface Gi0/2(каб. 214): Link down", "hosts": [{"hostid": "100"}]},
             {"triggerid": "9", "description": "Interface Gi0/2(): Link down", "hosts": [{"hostid": "999"}]}
         ]))
+    }
+
+    /// Имена из живого Zabbix 7.0: префикс шаблона, порт в скобках.
+    #[test]
+    fn real_template_names() {
+        let t = parse_triggers(&json!([
+            {"triggerid": "1", "description": "PFSense: Interface [ix1(LAN)]: Link down", "hosts": [{"hostid": "5"}]},
+            {"triggerid": "2", "description": "Linux: Interface eth0: Link down", "hosts": [{"hostid": "5"}]},
+            {"triggerid": "3", "description": "Interface ix10(): Link down", "hosts": [{"hostid": "5"}]}
+        ]));
+        assert_eq!(
+            port_trigger("ix1", &["5"], &t).map(|t| t.id.as_str()),
+            Some("1")
+        );
+        assert_eq!(
+            port_trigger("eth0", &["5"], &t).map(|t| t.id.as_str()),
+            Some("2")
+        );
+        assert_eq!(
+            port_trigger("ix10", &["5"], &t).map(|t| t.id.as_str()),
+            Some("3")
+        );
+        assert!(port_trigger("ix", &["5"], &t).is_none());
+        assert!(port_trigger("eth0", &["6"], &t).is_none());
     }
 
     #[test]
