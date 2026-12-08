@@ -70,6 +70,7 @@ impl Ctl {
 
     pub(super) fn on_tick(&self) {
         self.take_snmp();
+        self.take_lte();
         self.take_pve();
         self.take_portainer();
         self.take_zabbix();

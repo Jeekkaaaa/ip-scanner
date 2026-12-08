@@ -252,6 +252,9 @@ pub struct Host {
     /// `SERVER` из объявления SSDP (UPnP): «Linux UPnP/1.0 Sonos/80.1».
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upnp: Option<String>,
+    /// LTE: у абонента — сеть, сигнал, SIM; у ядра — сколько на связи.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lte: Option<crate::lte::Info>,
 }
 
 /// Заголовок страницы, который годится в имя: не заглушка загрузки и не
@@ -308,6 +311,7 @@ impl Host {
             pve: None,
             camera: None,
             upnp: None,
+            lte: None,
         }
     }
 

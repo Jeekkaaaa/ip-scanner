@@ -9,6 +9,11 @@
 - Private LTE: the types "LTE core", "LTE station" and "LTE subscriber" with their own icons and an "LTE" group in "Found". A core is told by its web page and name (Open5GS, Magma, Attocore, Baicells OMC, "epc", "mme"); a station by Baicells and Airspan or by the words eNodeB, AirScale, small cell on Nokia, Huawei, Ericsson; a subscriber is a Teltonika, Sierra, Quectel, Huawei or ZTE modem or LTE router (unless it is the network's gateway).
 - The core suggests its subscriber pool in the left column, like a router's subnet: over SNMP (the core is now polled together with routers), and for Open5GS without SNMP its default pool 10.45.0.0/24. The button next to it adds the pool as a range and scans it.
 - An LTE branch on the map: the station under the core, subscribers and the subscriber range under the station (under the core if there are several stations). The branch is built only when there is one core.
+- LTE subscriber card: RSRP and SINR signal as bars (excellent to weak), RSRQ, APN, network (operator, PLMN, technology), cell and PCI, IMSI with the middle hidden. Sources:
+  - Teltonika and MikroTik SNMP, together with the usual SNMP poll (subscribers are now polled too);
+  - the Huawei HiLink and ZTE web page without a password, when the subscriber's card is open (Huawei does not give the IMSI without logging in);
+  - the modem in this computer on Linux via ModemManager (`mmcli`, read only), in the "This computer" card.
+- Open5GS core card: how many subscribers and stations are online, from the MME metrics on port 9090 if they are reachable.
 
 ## v0.2.4 — 08.12.2026
 

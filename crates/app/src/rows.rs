@@ -70,6 +70,7 @@ fn line(label: &str, value: impl Into<SharedString>) -> InfoLine {
     InfoLine {
         label: label.into(),
         value: value.into(),
+        level: 0,
     }
 }
 
@@ -171,6 +172,45 @@ pub fn panel(
     (out, summary)
 }
 
+/// LTE в карточке: сигнал полосками, сеть, сота, SIM; у ядра — кто на связи.
+fn lte_facts(l: &scanner_core::lte::Info, facts: &mut Vec<InfoLine>) {
+    use scanner_core::lte::info::{mask_imsi, rsrp_bars, sinr_bars};
+    if let Some(r) = l.rsrp {
+        let mut f = line("lte-rsrp", format!("{r} dBm"));
+        f.level = i32::from(rsrp_bars(r));
+        facts.push(f);
+    }
+    if let Some(s) = l.sinr {
+        let mut f = line("lte-sinr", format!("{s:.0} dB"));
+        f.level = i32::from(sinr_bars(s));
+        facts.push(f);
+    }
+    if let Some(q) = l.rsrq {
+        facts.push(line("lte-rsrq", format!("{q:.0} dB")));
+    }
+    if let Some(a) = &l.apn {
+        facts.push(line("lte-apn", a.as_str()));
+    }
+    if let Some(n) = l.network_text() {
+        facts.push(line("lte-net", n));
+    }
+    match (&l.cell, l.pci) {
+        (Some(c), Some(p)) => facts.push(line("lte-cell", format!("{c} · PCI {p}"))),
+        (Some(c), None) => facts.push(line("lte-cell", c.as_str())),
+        (None, Some(p)) => facts.push(line("lte-cell", format!("PCI {p}"))),
+        (None, None) => {}
+    }
+    if let Some(i) = &l.imsi {
+        facts.push(line("lte-imsi", mask_imsi(i)));
+    }
+    if let Some(n) = l.ues {
+        facts.push(line("lte-ues", n.to_string()));
+    }
+    if let Some(n) = l.enbs {
+        facts.push(line("lte-enbs", n.to_string()));
+    }
+}
+
 pub fn detail(h: &Host, nets: &[NetworkInfo], same_mac: &[std::net::Ipv4Addr]) -> HostDetail {
     let mut facts = Vec::new();
     if let Some(n) = &h.hostname {
@@ -204,6 +244,9 @@ pub fn detail(h: &Host, nets: &[NetworkInfo], same_mac: &[std::net::Ipv4Addr]) -
             let s = c.rtsp_server.as_deref().map(|s| format!(" · {s}"));
             facts.push(line("rtsp", format!("554{}", s.unwrap_or_default())));
         }
+    }
+    if let Some(l) = &h.lte {
+        lte_facts(l, &mut facts);
     }
     if !same_mac.is_empty() {
         let list: Vec<String> = same_mac.iter().map(|ip| ip.to_string()).collect();

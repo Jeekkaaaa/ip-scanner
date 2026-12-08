@@ -1163,3 +1163,30 @@ msgstr "subscriber pool of core {}"
 
 msgid "пул Open5GS по умолчанию · ядро {}"
 msgstr "Open5GS default pool · core {}"
+
+msgid "Сигнал LTE (RSRP)"
+msgstr "LTE signal (RSRP)"
+
+msgid "Сеть LTE"
+msgstr "LTE network"
+
+msgid "Сота"
+msgstr "Cell"
+
+msgid "Абонентов на связи"
+msgstr "Subscribers online"
+
+msgid "Станций на связи"
+msgstr "Stations online"
+
+msgid "отличный"
+msgstr "excellent"
+
+msgid "хороший"
+msgstr "good"
+
+msgid "так себе"
+msgstr "fair"
+
+msgid "слабый"
+msgstr "weak"

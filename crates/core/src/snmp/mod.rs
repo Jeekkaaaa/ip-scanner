@@ -140,6 +140,8 @@ pub struct Report {
     pub panels: HashMap<Ipv4Addr, Vec<PortInfo>>,
     /// Подсети, которые знают ответившие роутеры (все, без отбора).
     pub subnets: Vec<routes::RouterNet>,
+    /// LTE у ответивших роутеров с модемом (Teltonika, MikroTik).
+    pub lte: HashMap<Ipv4Addr, crate::lte::Info>,
 }
 
 impl Report {
@@ -148,6 +150,9 @@ impl Report {
         h.uplink = self.uplinks.get(&h.ip).cloned();
         h.panel = self.panels.get(&h.ip).cloned().unwrap_or_default();
         h.snmp = self.responders.contains(&h.ip);
+        if let Some(l) = self.lte.get(&h.ip) {
+            h.lte = Some(l.clone());
+        }
     }
 }
 

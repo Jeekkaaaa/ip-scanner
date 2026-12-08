@@ -4,6 +4,13 @@
 
 use std::net::Ipv4Addr;
 
+pub mod info;
+pub mod modem;
+pub mod snmp;
+pub mod web;
+
+pub use info::{Info, Origin};
+
 use crate::model::{DeviceKind, Host};
 use crate::snmp::routes::{RouterNet, Source};
 

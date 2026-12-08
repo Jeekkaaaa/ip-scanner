@@ -43,7 +43,7 @@ pub async fn request(
     creds: Option<(&str, &str)>,
     body: Option<&Body<'_>>,
 ) -> Option<Resp> {
-    let first = send(ip, port, method, path, None, body).await?;
+    let first = send(ip, port, method, path, None, "", body).await?;
     let Some((user, pass)) = creds else {
         return Some(first);
     };
@@ -51,7 +51,13 @@ pub async fn request(
         return Some(first);
     }
     let auth = authorization(first.header("www-authenticate")?, method, path, user, pass)?;
-    send(ip, port, method, path, Some(&auth), body).await
+    send(ip, port, method, path, Some(&auth), "", body).await
+}
+
+/// GET без пароля со своими заголовками (`Referer`, `Cookie`…): строки
+/// «Имя: значение\r\n».
+pub async fn get_with(ip: Ipv4Addr, port: u16, path: &str, headers: &str) -> Option<Resp> {
+    send(ip, port, "GET", path, None, headers, None).await
 }
 
 /// Заголовок `Authorization` по вызову `WWW-Authenticate`.
@@ -130,6 +136,7 @@ async fn send(
     method: &str,
     path: &str,
     auth: Option<&str>,
+    headers: &str,
     body: Option<&Body<'_>>,
 ) -> Option<Resp> {
     let mut s = connect(ip, port, CONNECT_TIMEOUT).await?;
@@ -139,6 +146,7 @@ async fn send(
     if let Some(a) = auth {
         req += &format!("Authorization: {a}\r\n");
     }
+    req += headers;
     if let Some(b) = body {
         req += &format!(
             "Content-Type: {}\r\nContent-Length: {}\r\n",

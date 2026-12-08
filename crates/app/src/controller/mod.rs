@@ -8,6 +8,7 @@ mod actions;
 pub(crate) mod cams;
 mod edit;
 mod keys;
+mod lte;
 mod map;
 mod portainer;
 mod prefs;
@@ -78,6 +79,8 @@ pub struct Ctl {
     /// Community SNMP: только в памяти, на диск не пишется.
     snmp_community: RefCell<String>,
     snmp_rx: RefCell<Option<SnmpRx>>,
+    /// LTE по открытой карточке.
+    lte: RefCell<lte::LteAsk>,
     /// Токен Proxmox: только в памяти, на диск не пишется.
     pve_token: RefCell<String>,
     pve_rx: RefCell<Option<pve::PveRx>>,
@@ -144,6 +147,7 @@ pub fn install(
         by_vlan: Cell::new(false),
         snmp_community: RefCell::new(String::new()),
         snmp_rx: RefCell::new(None),
+        lte: RefCell::default(),
         pve_token: RefCell::new(String::new()),
         pve_rx: RefCell::new(None),
         pve_fp: RefCell::new(None),

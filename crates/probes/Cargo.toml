@@ -8,7 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 scanner-core = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["process"] }
 netdev = "0.47"
 # Поиск ONVIF: multicast с нужного интерфейса (IP_MULTICAST_IF).
 socket2 = "0.6"
