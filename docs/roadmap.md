@@ -24,7 +24,6 @@ Tasks with checklists live in [GitLab issues](https://gitlab.jeekkaaaa.com/root/
 
 Demo: `docs/demo/ip-scanner-demo.html`.
 
-- Table: own network first — #5.
 - "How to reach": path, jump host, SSH and web — #6.
 - Subnets found on routers — #7.
 - Cameras — #8.

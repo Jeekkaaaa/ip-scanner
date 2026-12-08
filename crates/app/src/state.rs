@@ -105,6 +105,32 @@ impl State {
             .values()
             .filter(|h| group.is_none_or(|g| g.contains(h, hosts)));
         self.view = query::view(shown, &self.filter, self.sort, self.asc);
+        // По IP сначала сеть этого компьютера, за ней другие его сети, потом диапазоны.
+        // Сортировка устойчивая: внутри сети порядок по IP сохраняется.
+        if self.sort == SortKey::Ip {
+            let rank: HashMap<&str, u8> = self
+                .nets
+                .iter()
+                .map(|n| {
+                    let r = if n.is_routed() {
+                        2
+                    } else if n.is_default {
+                        0
+                    } else {
+                        1
+                    };
+                    (n.id.as_str(), r)
+                })
+                .collect();
+            let hosts = &self.hosts;
+            self.view.sort_by_key(|ip| {
+                hosts
+                    .get(ip)
+                    .and_then(|h| rank.get(h.network_id.as_str()))
+                    .copied()
+                    .unwrap_or(3)
+            });
+        }
         self.index = self
             .view
             .iter()
@@ -178,6 +204,30 @@ mod tests {
         s.rebuild_view();
         assert_eq!(s.view.len(), 1);
         assert!(c.inserted);
+    }
+
+    #[test]
+    fn own_network_goes_first_by_ip() {
+        let mut lan = NetworkInfo::range("192.168.1.0/24").unwrap();
+        lan.id = "eth0".into();
+        lan.if_index = 2;
+        lan.is_default = true;
+        let mut lab = NetworkInfo::range("10.0.0.0/24").unwrap();
+        lab.id = "eth1".into();
+        lab.if_index = 3;
+        let mut s = State::new(vec![lab, lan], HashSet::new());
+        let mut c = Changes::default();
+        s.upsert(Host::new(Ipv4Addr::new(10, 0, 0, 2), "eth1"), &mut c);
+        s.upsert(Host::new(Ipv4Addr::new(192, 168, 1, 9), "eth0"), &mut c);
+        s.upsert(Host::new(Ipv4Addr::new(192, 168, 1, 3), "eth0"), &mut c);
+        s.rebuild_view();
+        let last: Vec<u8> = s.view.iter().map(|ip| ip.octets()[3]).collect();
+        assert_eq!(last, vec![3, 9, 2]);
+        // По убыванию своя сеть всё равно первая, внутри — наоборот.
+        s.asc = false;
+        s.rebuild_view();
+        let last: Vec<u8> = s.view.iter().map(|ip| ip.octets()[3]).collect();
+        assert_eq!(last, vec![9, 3, 2]);
     }
 
     #[test]
