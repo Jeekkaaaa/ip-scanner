@@ -11,6 +11,7 @@ mod map_layout;
 mod map_view;
 mod rows;
 mod settings;
+mod side;
 mod state;
 
 slint::include_modules!();

@@ -6,6 +6,7 @@ pub mod classify;
 pub mod csv;
 pub mod demo;
 pub mod docker;
+pub mod groups;
 pub mod history;
 pub mod layout;
 pub mod layouts;

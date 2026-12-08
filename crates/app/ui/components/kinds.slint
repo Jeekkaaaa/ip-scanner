@@ -39,6 +39,30 @@ export global Kinds {
         return @image-url("../icons/circle-help.svg");
     }
 
+    // Группы «Найдено» в боковой колонке: ключи из core::groups.
+    public pure function group-title(key: string) -> string {
+        if key == "routers" { return @tr("Маршрутизаторы"); }
+        if key == "switches" { return @tr("Коммутаторы"); }
+        if key == "access-points" { return @tr("Точки доступа"); }
+        if key == "wifi" { return @tr("Wi-Fi устройства"); }
+        if key == "cameras" { return @tr("Камеры"); }
+        if key == "servers" { return @tr("Серверы и ВМ"); }
+        if key == "computers" { return @tr("Компьютеры"); }
+        if key == "printers" { return @tr("Принтеры"); }
+        if key == "home" { return @tr("Умный дом и ТВ"); }
+        if key == "new" { return @tr("Новые"); }
+        if key == "gone" { return @tr("Не в сети"); }
+        return @tr("Неизвестные");
+    }
+
+    public pure function group-tint(key: string) -> color {
+        if key == "new" { return Theme.success; }
+        if key == "gone" { return Theme.ink-3; }
+        return tint(key == "routers" ? "router" : key == "switches" ? "switch" : key == "access-points" ? "ap"
+            : key == "wifi" ? "phone" : key == "cameras" ? "camera" : key == "servers" ? "server"
+            : key == "computers" ? "pc" : key == "printers" ? "printer" : key == "home" ? "iot" : "unknown");
+    }
+
     public pure function label(kind: string) -> string {
         if kind == "this-pc" { return @tr("Этот компьютер"); }
         if kind == "router" { return @tr("Маршрутизатор"); }

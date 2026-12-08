@@ -14,6 +14,8 @@ use std::path::PathBuf;
 pub struct Settings {
     pub theme: i32,
     pub view: i32,
+    /// Боковая колонка скрыта кнопкой слева вверху.
+    pub sidebar_hidden: bool,
     pub ssh_user: Option<String>,
     pub disabled_networks: HashSet<String>,
     pub port_mode: scanner_core::PortMode,

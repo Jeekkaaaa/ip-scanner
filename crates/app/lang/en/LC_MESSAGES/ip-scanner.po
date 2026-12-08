@@ -869,3 +869,78 @@ msgstr "At most once a day. A new version is installed only when you press the b
 
 msgid "Проверка — один запрос к GitHub, где лежат выпуски. Про сеть и устройства туда ничего не уходит. Скачанный файл сверяется с подписью проекта, чужой не встанет."
 msgstr "A check is a single request to GitHub, where the releases live. Nothing about your network or devices is sent. The downloaded file is verified against the project signature, so a foreign file will not be installed."
+
+msgid "Показать боковую колонку"
+msgstr "Show the sidebar"
+
+msgid "Скрыть боковую колонку"
+msgstr "Hide the sidebar"
+
+msgid "Снять фильтр: {}"
+msgstr "Clear filter: {}"
+
+msgid "Снять фильтр группы"
+msgstr "Clear the group filter"
+
+msgid "Маршрутизаторы"
+msgstr "Routers"
+
+msgid "Коммутаторы"
+msgstr "Switches"
+
+msgid "Точки доступа"
+msgstr "Access points"
+
+msgid "Wi-Fi устройства"
+msgstr "Wi-Fi devices"
+
+msgid "Камеры"
+msgstr "Cameras"
+
+msgid "Серверы и ВМ"
+msgstr "Servers and VMs"
+
+msgid "Компьютеры"
+msgstr "Computers"
+
+msgid "Принтеры"
+msgstr "Printers"
+
+msgid "Умный дом и ТВ"
+msgstr "Smart home and TV"
+
+msgid "Новые"
+msgstr "New"
+
+msgid "Не в сети"
+msgstr "Offline"
+
+msgid "Неизвестные"
+msgstr "Unknown"
+
+msgid "шлюз {}"
+msgstr "gateway {}"
+
+msgid "{} · это ПК {}"
+msgstr "{} · this PC {}"
+
+msgid "по таблицам MAC коммутаторов"
+msgstr "from switch MAC tables"
+
+msgid "{} · за ним:"
+msgstr "{} · behind it:"
+
+msgid "из Portainer · окружений: {}"
+msgstr "from Portainer · environments: {}"
+
+msgid "{} · без выхода наружу"
+msgstr "{} · no outside access"
+
+msgid "Сканировать {}"
+msgstr "Scan {}"
+
+msgid "Сети"
+msgstr "Networks"
+
+msgid "Найдено · {}"
+msgstr "Found · {}"
