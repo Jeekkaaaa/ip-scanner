@@ -102,6 +102,7 @@ impl Ctl {
             let hosts: Vec<Host> = st.hosts.values().cloned().collect();
             let opts = zabbix::Options {
                 version,
+                style: self.settings.borrow().map_style,
                 ..zabbix::Options::default()
             };
             let plan = zabbix::plan(&st.nets, &hosts, &self.settings.borrow().wiring, &opts);

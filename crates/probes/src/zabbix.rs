@@ -4,6 +4,9 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use std::net::Ipv4Addr;
+
+use scanner_core::zabbix::links;
 use scanner_core::zabbix::sync::{self, Existing};
 use scanner_core::zabbix::{Auth, Version};
 use serde_json::{Value, json};
@@ -61,6 +64,10 @@ pub struct State {
     pub format: Version,
     pub existing: Vec<Existing>,
     pub templates: HashSet<String>,
+    /// Карта с таким именем уже есть: выгрузка её перезапишет.
+    pub map_exists: bool,
+    /// Адрес сервера Zabbix (по адресу веб-интерфейса), если удалось узнать.
+    pub server: Option<Ipv4Addr>,
 }
 
 async fn call(
@@ -95,8 +102,8 @@ async fn call(
     Ok(v["result"].clone())
 }
 
-/// Версия (без токена), узлы и шаблоны.
-pub async fn state(a: &Access) -> Result<State, String> {
+/// Версия (без токена), узлы, шаблоны и есть ли карта `map_name`.
+pub async fn state(a: &Access, map_name: &str) -> Result<State, String> {
     let version = call(a, None, "apiinfo.version", json!({}), false)
         .await?
         .as_str()
@@ -122,12 +129,85 @@ pub async fn state(a: &Access) -> Result<State, String> {
                 .collect()
         })
         .unwrap_or_default();
+    let maps = call(
+        a,
+        auth,
+        "map.get",
+        json!({"output": ["sysmapid"], "filter": {"name": map_name}}),
+        false,
+    )
+    .await?;
     Ok(State {
         version,
         format,
         existing: sync::parse_hosts(&hosts),
         templates,
+        map_exists: maps.as_array().is_some_and(|l| !l.is_empty()),
+        server: server_ip(&a.endpoint).await,
     })
+}
+
+/// Адрес сервера: из адреса веб-интерфейса, имя — через DNS (2 с).
+async fn server_ip(e: &Endpoint) -> Option<Ipv4Addr> {
+    if let Ok(ip) = e.host.parse() {
+        return Some(ip);
+    }
+    let lookup = tokio::net::lookup_host((e.host.as_str(), e.port));
+    let addrs = tokio::time::timeout(Duration::from_secs(2), lookup)
+        .await
+        .ok()?
+        .ok()?;
+    addrs.into_iter().find_map(|a| match a.ip() {
+        std::net::IpAddr::V4(v4) => Some(v4),
+        _ => None,
+    })
+}
+
+/// Окрасить связи карты по триггерам «Link down» портов коммутатора: сколько
+/// связей получили триггер. Триггеров ещё нет (Zabbix не нашёл порты) — ноль.
+pub async fn color_links(a: &Access, format: Version, map_name: &str) -> Result<usize, String> {
+    let auth = Some(format.auth());
+    let maps = call(
+        a,
+        auth,
+        "map.get",
+        json!({"output": ["sysmapid"], "filter": {"name": map_name},
+            "selectSelements": ["selementid", "elementtype", "elements"],
+            "selectLinks": "extend"}),
+        false,
+    )
+    .await?;
+    let Some(map) = maps.get(0) else {
+        return Ok(0);
+    };
+    let hosts = links::link_hosts(map);
+    if hosts.is_empty() {
+        return Ok(0);
+    }
+    let found = call(
+        a,
+        auth,
+        "trigger.get",
+        json!({"output": ["triggerid", "description"], "hostids": hosts,
+            "selectHosts": ["hostid"], "search": {"description": "Link down"},
+            "expandDescription": true}),
+        false,
+    )
+    .await?;
+    let triggers = links::parse_triggers(&found);
+    let Some((links, n)) = links::colored(map, &triggers) else {
+        return Ok(0);
+    };
+    let id = map.get("sysmapid").cloned().unwrap_or_default();
+    call(
+        a,
+        auth,
+        "map.update",
+        json!({"sysmapid": id, "links": links}),
+        false,
+    )
+    .await?;
+    Ok(n)
 }
 
 /// Импорт файла: группы, узлы (новые и свои), карта.

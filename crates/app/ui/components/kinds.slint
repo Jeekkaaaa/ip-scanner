@@ -138,6 +138,8 @@ export global Kinds {
         if key == "zbx-asking" { return @tr("Спрашиваю Zabbix…"); }
         if key == "zbx-sending" { return @tr("Отправляю в Zabbix…"); }
         if key == "zbx-sent" { return @tr("Zabbix: узлы и карта отправлены, дашборд «Сеть — ip-scanner» обновлён"); }
+        if key == "zbx-sent-links" { return @tr("Zabbix: узлы и карта отправлены, дашборд обновлён, связей окрашено по портам: {}", arg); }
+        if key == "zbx-sent-hosts" { return @tr("Zabbix: узлы отправлены, карту и дашборд не трогал"); }
         if key == "pve-done" { return @tr("Proxmox: имена у устройств: {}", arg); }
         if key == "saved" { return @tr("Схема сохранена: {}", arg); }
         if key == "no-networks" { return @tr("Отметьте хотя бы одну сеть"); }

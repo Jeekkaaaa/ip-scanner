@@ -113,7 +113,8 @@ pub fn diff(plan: &Plan, existing: &[Existing], templates: &HashSet<String>) -> 
         .map(|p| {
             let same = existing
                 .iter()
-                .filter(|e| e.ips.contains(&p.ip) || e.host == p.host)
+                // У контейнера адрес — его хоста: сверяем только по имени.
+                .filter(|e| (!p.container && e.ips.contains(&p.ip)) || e.host == p.host)
                 // Свой — важнее: обновим его, а не оставим чужой.
                 .max_by_key(|e| (e.ours, e.ips.contains(&p.ip)));
             match same {

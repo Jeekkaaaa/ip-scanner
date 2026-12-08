@@ -6,14 +6,15 @@ use scanner_core::zabbix::{self, sync};
 use scanner_probes::{https, zabbix as api};
 
 pub(super) type StateRx = tokio::sync::oneshot::Receiver<Result<api::State, String>>;
-pub(super) type SendRx = tokio::sync::oneshot::Receiver<Result<(), String>>;
+pub(super) type SendRx = tokio::sync::oneshot::Receiver<Result<Option<usize>, String>>;
 
-/// Что покажем в предпросмотре и отправим по кнопке.
+/// Что знаем о Zabbix для предпросмотра; план строится по флажкам заново.
 pub(super) struct Pending {
     access: api::Access,
-    format: zabbix::Version,
-    yaml: String,
-    map_name: String,
+    state: api::State,
+    /// Сети под вопросом (id) — по порядку строк `Zbx.far`.
+    far: Vec<String>,
+    far_rows: Rc<VecModel<crate::ZbxNet>>,
 }
 
 /// Обработчики глобального `Zbx` (карточка в настройках и предпросмотр).
@@ -34,6 +35,8 @@ pub(super) fn wire(ui: &AppWindow, ctl: &Rc<Ctl>) {
     on!(on_trust, |c| c.trust_zbx());
     on!(on_preview, |c| c.zabbix_preview());
     on!(on_send, |c| c.zabbix_send());
+    on!(on_changed, |c| c.zabbix_counts());
+    on!(on_toggle_net, |c, i| c.zabbix_toggle_net(i));
 }
 
 impl Ctl {
@@ -111,8 +114,9 @@ impl Ctl {
             }
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
+        let map_name = zabbix::Options::default().map_name;
         self.rt.spawn(async move {
-            let _ = tx.send(api::state(&access).await);
+            let _ = tx.send(api::state(&access, &map_name).await);
         });
         *self.zbx_rx.borrow_mut() = Some(rx);
         self.toast("zbx-asking", "", false);
@@ -136,7 +140,9 @@ impl Ctl {
             }
         };
         match r {
-            Ok(()) => self.toast("zbx-sent", "", false),
+            Ok(None) => self.toast("zbx-sent-hosts", "", false),
+            Ok(Some(0)) => self.toast("zbx-sent", "", false),
+            Ok(Some(n)) => self.toast("zbx-sent-links", &n.to_string(), false),
             Err(e) => self.toast("error", &e, true),
         }
     }
@@ -178,36 +184,114 @@ impl Ctl {
         let Ok(access) = self.zbx_access() else {
             return;
         };
-        let opts = zabbix::Options {
-            version: state.format,
-            ..zabbix::Options::default()
-        };
-        let (plan, diff) = {
+        let far = {
             let st = self.st.borrow();
-            let hosts: Vec<Host> = st.hosts.values().cloned().collect();
-            let plan = zabbix::plan(&st.nets, &hosts, &self.settings.borrow().wiring, &opts);
-            let diff = sync::diff(&plan, &state.existing, &state.templates);
-            (plan, diff)
+            zabbix::reach::far_nets(&st.enabled_nets(), state.server)
         };
-        let (add, update, keep) = diff.count();
+        let rows: Vec<crate::ZbxNet> = {
+            let st = self.st.borrow();
+            far.iter()
+                .filter_map(|id| st.nets.iter().find(|n| &n.id == id))
+                .map(|n| crate::ZbxNet {
+                    label: if n.name == n.cidr() {
+                        n.cidr().into()
+                    } else {
+                        format!("{} {}", n.name, n.cidr()).into()
+                    },
+                    on: true,
+                })
+                .collect()
+        };
+        let far_rows = Rc::new(VecModel::from(rows));
+        let containers = zabbix::docker::count(&self.st.borrow().docker);
         if let Some(ui) = self.ui() {
-            ui.global::<Zbx>().set_version(state.version.clone().into());
-            ui.global::<Zbx>().set_add(add as i32);
-            ui.global::<Zbx>().set_update(update as i32);
-            ui.global::<Zbx>().set_keep(keep as i32);
-            ui.global::<Zbx>().set_kept(diff.kept().join(", ").into());
-            ui.global::<Zbx>()
-                .set_missing(diff.missing_templates.join(", ").into());
-            ui.global::<Zbx>().set_plain(access.plain());
+            let z = ui.global::<Zbx>();
+            z.set_version(state.version.clone().into());
+            z.set_map_exists(state.map_exists);
+            z.set_map_name(zabbix::Options::default().map_name.into());
+            z.set_keep_map(false);
+            z.set_server(
+                state
+                    .server
+                    .map(|ip| ip.to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
+            z.set_far(ModelRc::from(far_rows.clone()));
+            z.set_containers(containers as i32);
+            z.set_docker(false);
+            z.set_plain(access.plain());
+        }
+        *self.zbx_pending.borrow_mut() = Some(Pending {
+            access,
+            state,
+            far,
+            far_rows,
+        });
+        self.zabbix_counts();
+        if let Some(ui) = self.ui() {
             ui.global::<Zbx>().set_dialog(true);
         }
-        let to_send = sync::for_import(&plan, &diff);
-        *self.zbx_pending.borrow_mut() = Some(Pending {
-            yaml: zabbix::yaml(&to_send, state.format),
-            format: state.format,
-            map_name: opts.map_name,
-            access,
-        });
+    }
+
+    /// Выгрузка по флажкам предпросмотра: вид карты — как в окне.
+    fn zabbix_options(&self, p: &Pending) -> zabbix::Options {
+        let mut opts = zabbix::Options {
+            version: p.state.format,
+            style: self.settings.borrow().map_style,
+            ..zabbix::Options::default()
+        };
+        if let Some(ui) = self.ui() {
+            let z = ui.global::<Zbx>();
+            opts.map = !z.get_keep_map();
+            if z.get_docker() {
+                opts.docker = self.st.borrow().docker.clone();
+            }
+        }
+        for (i, id) in p.far.iter().enumerate() {
+            if p.far_rows.row_data(i).is_some_and(|r| !r.on) {
+                opts.skip_nets.insert(id.clone());
+            }
+        }
+        opts
+    }
+
+    /// План и сравнение с Zabbix по текущим флажкам.
+    fn zabbix_plan(&self, p: &Pending) -> (zabbix::Plan, sync::Diff, zabbix::Options) {
+        let opts = self.zabbix_options(p);
+        let st = self.st.borrow();
+        let hosts: Vec<Host> = st.hosts.values().cloned().collect();
+        let plan = zabbix::plan(&st.nets, &hosts, &self.settings.borrow().wiring, &opts);
+        let diff = sync::diff(&plan, &p.state.existing, &p.state.templates);
+        (plan, diff, opts)
+    }
+
+    fn zabbix_counts(&self) {
+        let pending = self.zbx_pending.borrow();
+        let Some(p) = pending.as_ref() else { return };
+        let (_, diff, _) = self.zabbix_plan(p);
+        let (add, update, keep) = diff.count();
+        if let Some(ui) = self.ui() {
+            let z = ui.global::<Zbx>();
+            z.set_add(add as i32);
+            z.set_update(update as i32);
+            z.set_keep(keep as i32);
+            z.set_kept(diff.kept().join(", ").into());
+            z.set_missing(diff.missing_templates.join(", ").into());
+        }
+    }
+
+    fn zabbix_toggle_net(&self, i: i32) {
+        {
+            let pending = self.zbx_pending.borrow();
+            let Some(p) = pending.as_ref() else { return };
+            let i = i as usize;
+            if let Some(mut r) = p.far_rows.row_data(i) {
+                r.on = !r.on;
+                p.far_rows.set_row_data(i, r);
+            }
+        }
+        self.zabbix_counts();
     }
 
     /// Отправить то, что показали в предпросмотре: импорт и дашборд с картой.
@@ -218,12 +302,25 @@ impl Ctl {
         let Some(p) = self.zbx_pending.borrow_mut().take() else {
             return;
         };
+        let (plan, diff, opts) = self.zabbix_plan(&p);
+        let format = p.state.format;
+        let yaml = zabbix::yaml(&sync::for_import(&plan, &diff), format);
+        let access = p.access;
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.rt.spawn(async move {
-            let r = match api::import(&p.access, p.format, &p.yaml).await {
-                Ok(()) => api::dashboard(&p.access, p.format, &p.map_name).await,
-                Err(e) => Err(e),
-            };
+            let r = async {
+                api::import(&access, format, &yaml).await?;
+                if !opts.map {
+                    return Ok(None);
+                }
+                // Окраска — не повод считать выгрузку неудачной.
+                let n = api::color_links(&access, format, &opts.map_name)
+                    .await
+                    .unwrap_or(0);
+                api::dashboard(&access, format, &opts.map_name).await?;
+                Ok(Some(n))
+            }
+            .await;
             let _ = tx.send(r);
         });
         *self.zbx_send_rx.borrow_mut() = Some(rx);
