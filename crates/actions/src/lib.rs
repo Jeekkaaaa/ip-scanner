@@ -53,9 +53,33 @@ pub fn ssh_args(ip: Ipv4Addr, user: &str, port: u16) -> Result<[String; 4]> {
 }
 
 pub fn ssh(ip: Ipv4Addr, user: &str, port: u16) -> Result {
-    let args = ssh_args(ip, user, port)?;
+    ssh_via(ip, user, port, None)
+}
+
+/// SSH в новом терминале; с `jump` — через промежуточный узел (`ssh -J`) тем же пользователем.
+pub fn ssh_via(ip: Ipv4Addr, user: &str, port: u16, jump: Option<Ipv4Addr>) -> Result {
+    let mut args: Vec<String> = ssh_args(ip, user, port)?.into();
+    if let Some(j) = jump {
+        args.insert(1, "-J".into());
+        args.insert(2, format!("{user}@{j}"));
+    }
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    launch::terminal(&args)
+    // PuTTY не умеет -J: ему только прямое подключение.
+    let plain = jump.is_none().then(|| (format!("{user}@{ip}"), port));
+    launch::ssh(&args, plain.as_ref().map(|(t, p)| (t.as_str(), *p)))
+}
+
+/// Туннель через промежуточный узел в новом терминале: человек вводит там пароль,
+/// пока окно открыто — `localhost:local` ведёт на `ip:remote`.
+pub fn tunnel(ip: Ipv4Addr, remote: u16, local: u16, user: &str, jump: Ipv4Addr) -> Result {
+    if !valid_user(user) {
+        return Err(ActionError::BadInput(
+            "имя пользователя: латиница, цифры, точка, дефис",
+        ));
+    }
+    let fwd = format!("{local}:{ip}:{remote}");
+    let to = format!("{user}@{jump}");
+    launch::terminal(&["ssh", "-N", "-L", &fwd, &to])
 }
 
 pub fn web(url: &str) -> Result {
@@ -86,6 +110,12 @@ mod tests {
         assert!(!valid_user("root & calc"));
         assert!(!valid_user(""));
         assert!(!valid_user("-oProxyCommand"));
+    }
+
+    #[test]
+    fn tunnel_checks_user_before_launch() {
+        let ip = Ipv4Addr::new(10, 0, 0, 5);
+        assert!(tunnel(ip, 443, 8443, "-oProxyCommand=x", ip).is_err());
     }
 
     #[test]

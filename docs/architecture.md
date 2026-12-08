@@ -91,6 +91,12 @@ The other parts: `templates.rs` holds templates and map icons, `names.rs` the te
 
 HTTPS is `probes/src/https.rs`: rustls, the certificate checked against the webpki-roots roots or a pinned SHA-256 fingerprint (Proxmox's is self-signed). The check is never turned off; if it fails, the error carries the fingerprint so the person can verify and set it.
 
+## How to reach
+
+`core/src/access.rs`: the path from this computer to a device over the same tree as the map (network → switches → device, ports from SNMP); for a network behind a router, through the gateway. A scan finds only what answered this computer, so the program cannot tell when a jump host is needed: the person picks one in the card, and the suggestions are devices with open SSH, those with addresses in two networks first (the same MAC in another network). The choice is kept in `ip-scanner.json` by MAC (`jumps`). The ready commands live there too: `ssh -J`, and `ssh -N -L` tunnels for web and RDP. The window side is `app/src/controller/reach.rs` and `ui/views/reach.slint` (global `Reach`); while "How to reach" is open, the map shows only that path.
+
+SSH and tunnels run in the system terminal (`actions`): on Windows, Windows Terminal, otherwise PuTTY (direct only, it cannot do `-J`), otherwise `ssh` in a console window; on Linux, a terminal emulator. There is no built-in terminal in the window: the system one already handles keys, the agent and known hosts, and a custom one would have to redo all of that.
+
 ## History
 
 `core/src/history.rs`: after a finished (not interrupted) scan, the window compares what it found with the history. A device is new if it was not on a network that already has history (the first scan of a network marks nothing as new). A gone device was on a scanned network and did not answer; it is added as a pale row if nobody has taken its last address.

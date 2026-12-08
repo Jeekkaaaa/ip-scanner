@@ -30,6 +30,8 @@ pub struct State {
     pub filter: String,
     /// Группа «Найдено», выбранная в боковой колонке: сужает таблицу и карту.
     pub group: Option<Group>,
+    /// Открыт «Как попасть»: на карте только этот путь.
+    pub path: Option<HashSet<Ipv4Addr>>,
     pub sort: SortKey,
     pub asc: bool,
     pub selected: Option<Ipv4Addr>,
@@ -60,6 +62,7 @@ impl State {
             index: HashMap::new(),
             filter: String::new(),
             group: None,
+            path: None,
             sort: SortKey::Ip,
             asc: true,
             selected: None,
@@ -145,7 +148,7 @@ impl State {
 
     /// Таблица и карта показывают не всё: поиск или группа.
     pub fn narrowed(&self) -> bool {
-        !self.filter.trim().is_empty() || self.group.is_some()
+        !self.filter.trim().is_empty() || self.group.is_some() || self.path.is_some()
     }
 
     pub fn found_in(&self, net_id: &str) -> usize {

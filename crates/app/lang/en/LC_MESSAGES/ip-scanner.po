@@ -965,3 +965,60 @@ msgstr "A pale tile is an offline device or a link in the chain to what was foun
 
 msgid "Что значат линии"
 msgstr "What the lines mean"
+
+msgid "Путь до {}"
+msgstr "Path to {}"
+
+msgid "Туннель в терминале: {}"
+msgstr "Tunnel in the terminal: {}"
+
+msgid "Как попасть"
+msgstr "How to reach"
+
+msgid "Скрыть путь"
+msgstr "Hide the path"
+
+msgid "сеть {}"
+msgstr "network {}"
+
+msgid "{} — промежуточный узел"
+msgstr "{} — jump host"
+
+msgid "{} · порт {}"
+msgstr "{} · port {}"
+
+msgid "Веб"
+msgstr "Web"
+
+msgid "Копировать команду"
+msgstr "Copy the command"
+
+msgid "Как попасть: через узел"
+msgstr "How to reach: through a jump host"
+
+msgid "Как попасть: напрямую"
+msgstr "How to reach: directly"
+
+msgid "Через узел"
+msgstr "Through a jump host"
+
+msgid "Если из вашей сети порты закрыты, выберите узел, у которого есть доступ: первыми идут устройства с адресами в двух сетях. Пользователь — тот же, что для SSH."
+msgstr "If the ports are closed from your network, pick a host that has access: devices with addresses in two networks come first. The user is the same as for SSH."
+
+msgid "Узлов с открытым SSH не нашлось."
+msgstr "No hosts with open SSH were found."
+
+msgid "Открытых портов для входа не нашлось."
+msgstr "No open ports to log in were found."
+
+msgid "Поднять туннель"
+msgstr "Start the tunnel"
+
+msgid "Открыть в браузере"
+msgstr "Open in the browser"
+
+msgid "Туннель открывается в терминале: войдите на узел и не закрывайте окно, пока работаете с {}."
+msgstr "The tunnel opens in a terminal: log in to the jump host and keep the window open while you work with {}."
+
+msgid "На карте сейчас только этот путь; плашка «Путь до…» сверху его снимает."
+msgstr "The map shows only this path now; the \"Path to…\" chip at the top removes it."

@@ -10,6 +10,7 @@ mod map;
 mod portainer;
 mod prefs;
 mod pve;
+mod reach;
 mod scan;
 mod side;
 mod snmp;
@@ -65,6 +66,8 @@ pub struct Ctl {
     map_refit: Cell<bool>,
     /// Пункты «Подключён к» для открытой карточки, по порядку списка.
     link_items: RefCell<Vec<Choice>>,
+    /// Подсказанные промежуточные узлы для открытой карточки, по порядку списка.
+    jump_items: RefCell<Vec<Ipv4Addr>>,
     /// Свёрнутые ветки карты (id узлов); живут, пока открыто окно.
     collapsed: RefCell<HashSet<String>>,
     /// Карта «по VLAN» вместо «по коммутаторам».
@@ -130,6 +133,7 @@ pub fn install(
         map_at: Cell::new(None),
         map_refit: Cell::new(false),
         link_items: RefCell::new(Vec::new()),
+        jump_items: RefCell::new(Vec::new()),
         collapsed: RefCell::new(HashSet::new()),
         by_vlan: Cell::new(false),
         snmp_community: RefCell::new(String::new()),
@@ -234,7 +238,10 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_filter_changed, |c, text| c.set_filter(&text));
     on!(on_sort_by, |c, key| c.sort_by(&key));
     on!(on_action, |c, kind| c.action(&kind));
-    on!(on_ssh_user_edited, |c, user| c.remember_user(&user));
+    on!(on_ssh_user_edited, |c, user| {
+        c.remember_user(&user);
+        c.refresh_reach();
+    });
     on!(on_set_theme, |c, mode| c.set_theme(mode));
     on!(on_set_view, |c, view| c.set_view(view));
     on!(on_set_language, |c, lang| c.set_language(&lang));
@@ -264,6 +271,7 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_set_group, |c, key| c.set_group(&key));
     on!(on_toggle_sidebar, |c| c.toggle_sidebar());
     zabbix::wire(ui, ctl);
+    reach::wire(ui, ctl);
     update::wire(ui, ctl);
 }
 
