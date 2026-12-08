@@ -235,6 +235,9 @@ pub struct Host {
     /// Камера или регистратор: ONVIF, RTSP, марка и модель.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera: Option<crate::camera::CamInfo>,
+    /// `SERVER` из объявления SSDP (UPnP): «Linux UPnP/1.0 Sonos/80.1».
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upnp: Option<String>,
 }
 
 /// Заголовок страницы, который годится в имя: не заглушка загрузки и не
@@ -290,6 +293,7 @@ impl Host {
             snmp: false,
             pve: None,
             camera: None,
+            upnp: None,
         }
     }
 

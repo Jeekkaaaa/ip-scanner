@@ -54,6 +54,12 @@ pub trait Probes: Send + Sync + 'static {
         async { vec![] }
     }
 
+    /// «Без следов»: что слышно в своих сетях — mDNS и SSDP, затем по одному
+    /// multicast-запросу в каждую группу. Пакеты по отправителю. По умолчанию — ничего.
+    fn listen(&self) -> impl Future<Output = Vec<(Ipv4Addr, crate::listen::Packet)>> + Send {
+        async { vec![] }
+    }
+
     /// RTSP OPTIONS на порт 554: текст ответа или `None`.
     fn rtsp_options(&self, _ip: Ipv4Addr) -> impl Future<Output = Option<String>> + Send {
         async { None }

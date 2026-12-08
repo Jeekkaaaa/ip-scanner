@@ -187,6 +187,9 @@ pub fn detail(h: &Host, nets: &[NetworkInfo], same_mac: &[std::net::Ipv4Addr]) -
     if let Some(b) = &h.ssh_banner {
         facts.push(line("ssh", b.as_str()));
     }
+    if let Some(u) = &h.upnp {
+        facts.push(line("upnp", u.as_str()));
+    }
     if let Some(c) = &h.camera {
         if let Some(t) = c.title().or_else(|| c.brand.clone()) {
             facts.push(line("cam", t));

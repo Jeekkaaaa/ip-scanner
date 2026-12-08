@@ -6,6 +6,7 @@
 
 ### Added
 
+- "Stealth" listens before it asks: 3 s of mDNS and SSDP announcements, then one mDNS query and one SSDP M-SEARCH per own network and 3 s more. Devices heard this way are found even if they ignore ARP, with their mDNS name and UPnP server in the card. No administrator rights needed.
 - Keys and passwords are remembered in the system key store (Windows Credential Manager, Secret Service on Linux, macOS Keychain): Proxmox and Zabbix tokens, the Portainer key, the SNMP community and the camera password no longer have to be typed after every start. They are still never written to `ip-scanner.json`. "Settings → Connections → Key storage" turns it off and can forget the saved keys.
 - `ipscan --portainer URL` with the key in `IPSCAN_PORTAINER_KEY`: Docker containers after the scan, as a table in `--cli`, a `docker` field in `--json` and a summary in the full-screen mode; `--portainer-fingerprint` for a self-signed certificate.
 - Port 9443 (Portainer) is among the scanned ports; when it is open and no Portainer address is set, "Connections" suggests it with a "Use it" button.
