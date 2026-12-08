@@ -10,9 +10,15 @@
 - "Found" by type in the sidebar: routers, switches, access points, Wi-Fi devices, cameras, servers, computers, printers, smart home, unknown, new and offline. A group shows up only when it has devices, expands into a list, and a click on a device opens its card.
 - A click on a group narrows the table and the map to it; the chip next to the tabs clears the filter.
 - The sidebar hides with the button left of the tabs, and the choice is remembered.
+- With a search or a group, the map shows only what matches and the chain to it (gateway, network, switches), and fits itself to them.
+- A device picked in the table or in the sidebar is brought into view on the map.
+- The "?" button next to the zoom explains the kinds of lines on the map.
+- The exported SVG and PNG keep the "Groups" frames, the slanted "Sun" lines and pale tiles.
 
 ### Changed
 
+- "Fit" never goes below 75%: smaller labels are unreadable, so a large map scrolls instead. After fitting, "Tree" starts at the top, "Sideways" at the left.
+- In "Sideways", more than eight devices under one node are laid out in up to four columns instead of one tall column.
 - The "Scan" button and the scan summary are at the top of the sidebar; network and group names wrap instead of being cut off.
 
 - The documents in `docs/` are translated into English; the Russian versions sit next to them as `*.ru.md`, and each document starts with a language switch.

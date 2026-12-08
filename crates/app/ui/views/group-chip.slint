@@ -1,0 +1,38 @@
+// Плашка рядом с вкладками: выбранная слева группа и крестик, который снимает фильтр.
+
+import { Theme } from "../theme.slint";
+import { Kinds } from "../components/kinds.slint";
+import { IconButton } from "../components/controls.slint";
+
+export component GroupChip inherits VerticalLayout {
+    in property <string> group;
+    callback clear();
+    alignment: center;
+    horizontal-stretch: 0;
+    Rectangle {
+        height: 32px;
+        width: chip-row.preferred-width;
+        border-radius: 16px;
+        background: Theme.primary-subtle;
+        accessible-role: button;
+        accessible-label: @tr("Снять фильтр: {}", Kinds.group-title(root.group));
+        accessible-action-default => { root.clear(); }
+        chip-row := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
+            spacing: 4px;
+            Text {
+                text: Kinds.group-title(root.group);
+                color: Theme.primary;
+                font-size: Theme.t-label;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: @image-url("../icons/x.svg");
+                tooltip: @tr("Снять фильтр группы");
+                clicked => { root.clear(); }
+            }
+        }
+    }
+}

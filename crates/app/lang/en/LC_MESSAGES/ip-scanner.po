@@ -944,3 +944,24 @@ msgstr "Networks"
 
 msgid "Найдено · {}"
 msgstr "Found · {}"
+
+msgid "Под фильтр ничего не попало"
+msgstr "Nothing matches the filter"
+
+msgid "Связь видна из скана или SNMP"
+msgstr "Link seen by the scan or SNMP"
+
+msgid "Указано вручную: «Подключён к»"
+msgstr "Set by hand: \"Connected to\""
+
+msgid "Виртуальная машина или контейнер на хосте"
+msgstr "Virtual machine or container on its host"
+
+msgid "Магистраль между коммутаторами (вид «Солнце»)"
+msgstr "Trunk between switches (\"Sun\" view)"
+
+msgid "Бледная плитка — устройство не в сети или звено цепочки до найденного"
+msgstr "A pale tile is an offline device or a link in the chain to what was found"
+
+msgid "Что значат линии"
+msgstr "What the lines mean"

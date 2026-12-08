@@ -13,6 +13,7 @@ impl Ctl {
         if let Some(ui) = self.ui() {
             ui.set_map_style(style.key().into());
         }
+        self.map_refit.set(true);
         self.wiring_changed();
     }
 
@@ -21,6 +22,7 @@ impl Ctl {
         if let Some(ui) = self.ui() {
             ui.set_vlan_view(self.by_vlan.get());
         }
+        self.map_refit.set(true);
         self.wiring_changed();
     }
 
@@ -93,5 +95,26 @@ impl Ctl {
         ])));
         ui.set_map_width(r.width);
         ui.set_map_height(r.height);
+        drop(st);
+        if self.map_refit.replace(false) {
+            ui.set_map_fit_seq(ui.get_map_fit_seq() + 1);
+        }
+        self.set_focus(false);
+    }
+
+    /// Центр плитки выбранного устройства для подъезда карты. `go` — подъехать сейчас;
+    /// без него только обновить место (после раскладки карта сама не едет).
+    pub(super) fn set_focus(&self, go: bool) {
+        let Some(ui) = self.ui() else { return };
+        let ip = self.st.borrow().selected.map(|a| a.to_string());
+        let Some(ip) = ip else { return };
+        let Some(n) = self.map_nodes.iter().find(|n| n.ip.as_str() == ip) else {
+            return;
+        };
+        ui.set_map_focus_x(n.x + n.w / 2.0);
+        ui.set_map_focus_y(n.y + n.h / 2.0);
+        if go {
+            ui.set_map_focus_seq(ui.get_map_focus_seq() + 1);
+        }
     }
 }

@@ -121,9 +121,15 @@ impl Ctl {
         }
         let Some(ui) = self.ui() else { return };
         let dark = ui.global::<Theme>().get_dark();
+        let frames: Vec<crate::MapFrame> = ui.get_map_frames().iter().collect();
+        let lines: Vec<String> = ui.get_map_lines().iter().map(|l| l.to_string()).collect();
         let r = crate::map_export::save(
             &ui.get_map_nodes(),
             &ui.get_map_edges(),
+            &crate::map_export::Under {
+                frames: &frames,
+                lines: &lines,
+            },
             ui.get_map_width(),
             ui.get_map_height(),
             dark,

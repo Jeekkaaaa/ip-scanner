@@ -27,14 +27,62 @@ export component NetworkMap inherits Rectangle {
     // Есть ли вообще VLAN (по SNMP): иначе переключатель не нужен.
     in property <bool> has-vlans;
 
-    // Масштаб. Пока его не трогали, карта вписывается в окно сама.
+    // Подъезд к устройству: Rust кладёт центр плитки и увеличивает номер.
+    in property <length> focus-x;
+    in property <length> focus-y;
+    in property <int> focus-seq;
+    // Вписать заново (сменился фильтр): Rust увеличивает номер после раскладки.
+    in property <int> fit-seq;
+
+    // Масштаб. Пока его не трогали, карта вписывается в окно сама, но не мельче 75%:
+    // мельче подписи не читаются, дальше карта прокручивается.
     in-out property <float> zoom: 1;
     property <bool> auto-fit: true;
     property <float> fit-zoom: root.map-w > 0 && root.map-h > 0
-        ? max(0.3, min(1, min((root.width - 48px) / root.map-w, (root.height - 48px) / root.map-h)))
+        ? max(0.75, min(1, min((root.width - 48px) / root.map-w, (root.height - 48px) / root.map-h)))
         : 1;
-    changed fit-zoom => { if root.auto-fit { root.zoom = root.fit-zoom; } }
-    init => { if root.auto-fit { root.zoom = root.fit-zoom; } }
+    // Выбор щелчком по самой карте: её не двигаем.
+    property <bool> own-select;
+    property <bool> legend;
+    changed fit-zoom => { if root.auto-fit { root.zoom = root.fit-zoom; root.place(); } }
+    changed fit-seq => { root.fit(); }
+    // Окно получило размер или его поменяли: пока масштаб не трогали, ставим карту заново.
+    changed width => { if root.auto-fit { root.place(); } }
+    changed height => { if root.auto-fit { root.place(); } }
+    changed focus-seq => {
+        if root.own-select { root.own-select = false; } else { root.reveal(); }
+    }
+    init => {
+        if root.auto-fit { root.zoom = root.fit-zoom; root.place(); }
+        if root.selected-ip != "" { root.reveal(); }
+    }
+
+    // Где стоит карта внутри прокрутки: она меньше окна — по центру.
+    function cw() -> length { max(sv.visible-width, root.map-w * root.zoom) }
+    function ch() -> length { max(sv.visible-height, root.map-h * root.zoom) }
+    function clamp-x(x: length) -> length { max(sv.visible-width - root.cw(), min(0px, x)) }
+    function clamp-y(y: length) -> length { max(sv.visible-height - root.ch(), min(0px, y)) }
+    // После «вписать»: «Дерево» и «Группы» начинаются сверху посередине,
+    // «Вбок» — слева посередине, «Солнце» — от центра.
+    function place() {
+        let mx = (sv.visible-width - root.cw()) / 2;
+        let my = (sv.visible-height - root.ch()) / 2;
+        sv.content-x = root.map-style == "left-right" ? 0px : root.clamp-x(mx);
+        sv.content-y = root.map-style == "tree" || root.map-style == "groups" ? 0px : root.clamp-y(my);
+    }
+    // Плитка выбранного устройства не видна целиком — карта едет так, чтобы она была в центре.
+    function reveal() {
+        if root.focus-x <= 0 && root.focus-y <= 0 { return; }
+        let ox = max(0px, (root.cw() - root.map-w * root.zoom) / 2);
+        let oy = max(0px, (root.ch() - root.map-h * root.zoom) / 2);
+        let px = ox + root.focus-x * root.zoom + sv.content-x;
+        let py = oy + root.focus-y * root.zoom + sv.content-y;
+        let hw = 110px * root.zoom;
+        let hh = 34px * root.zoom;
+        if px - hw >= 0 && px + hw <= sv.visible-width && py - hh >= 0 && py + hh <= sv.visible-height { return; }
+        sv.content-x = root.clamp-x(sv.visible-width / 2 - ox - root.focus-x * root.zoom);
+        sv.content-y = root.clamp-y(sv.visible-height / 2 - oy - root.focus-y * root.zoom);
+    }
 
     // Масштаб к точке (vx, vy) видимой области: то, что под ней, остаётся на месте.
     function zoom-at(z: float, vx: length, vy: length) {
@@ -60,8 +108,7 @@ export component NetworkMap inherits Rectangle {
     function fit() {
         root.auto-fit = true;
         root.zoom = root.fit-zoom;
-        sv.content-x = 0;
-        sv.content-y = 0;
+        root.place();
     }
 
     background: Theme.canvas;
@@ -75,7 +122,17 @@ export component NetworkMap inherits Rectangle {
         }
     }
 
-    if nodes.length == 0 : VerticalLayout {
+    // Фильтр, под который никто не попал.
+    in property <bool> narrowed;
+
+    if nodes.length == 0 && narrowed : Text {
+        text: @tr("Под фильтр ничего не попало");
+        font-size: Theme.t-body;
+        color: Theme.ink-2;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if nodes.length == 0 && !narrowed : VerticalLayout {
         alignment: center;
         spacing: 8px;
         Text {
@@ -173,10 +230,68 @@ export component NetworkMap inherits Rectangle {
                 node: n;
                 scale: root.zoom;
                 selected: n.ip != "" && n.ip == root.selected-ip;
-                select => { if n.ip != "" { root.select(n.ip); } keys.focus(); }
+                select => {
+                    if n.ip != "" { root.own-select = true; root.select(n.ip); }
+                    keys.focus();
+                }
                 open => { if n.ip != "" { root.open(n.ip); } }
                 remove => { root.remove-node(n.id); }
                 fold => { root.fold(n.id); }
+            }
+        }
+    }
+
+    // Легенда линий — над панелью масштаба, по кнопке «?».
+    if root.legend && root.nodes.length > 0 : Rectangle {
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 16px - 48px;
+        width: 260px;
+        height: leg.preferred-height;
+        border-radius: Theme.r-md;
+        background: Theme.overlay;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: Theme.dark ? #00000055 : #1c191714;
+        leg := VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            for it[i] in [
+                { title: @tr("Связь видна из скана или SNMP") },
+                { title: @tr("Указано вручную: «Подключён к»") },
+                { title: @tr("Виртуальная машина или контейнер на хосте") },
+                { title: @tr("Магистраль между коммутаторами (вид «Солнце»)") },
+            ] : HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        width: 28px;
+                        height: i == 3 ? 3px : 2px;
+                        spacing: i == 1 ? 3px : i == 2 ? 3px : 0px;
+                        // Штрихи и точки как на карте.
+                        for k in i == 1 ? 4 : i == 2 ? 7 : 1 : Rectangle {
+                            width: i == 1 ? 5px : i == 2 ? 2px : 28px;
+                            background: i == 1 ? Theme.primary.with-alpha(0.7)
+                                : i == 2 ? Theme.kind-hypervisor.with-alpha(0.8)
+                                : i == 3 ? Theme.kind-router.with-alpha(0.85)
+                                : Theme.border-hover;
+                        }
+                    }
+                }
+                Text {
+                    text: it.title;
+                    color: Theme.ink-2;
+                    font-size: Theme.t-label;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+            Text {
+                text: @tr("Бледная плитка — устройство не в сети или звено цепочки до найденного");
+                color: Theme.ink-3;
+                font-size: Theme.t-caption;
+                wrap: word-wrap;
             }
         }
     }
@@ -220,6 +335,12 @@ export component NetworkMap inherits Rectangle {
                 tooltip: @tr("Вписать в окно (Ctrl 0)");
                 active: root.auto-fit;
                 clicked => { root.fit(); }
+            }
+            IconButton {
+                icon: @image-url("../icons/circle-help.svg");
+                tooltip: @tr("Что значат линии");
+                active: root.legend;
+                clicked => { root.legend = !root.legend; }
             }
             // Вид раскладки.
             for st[i] in [
