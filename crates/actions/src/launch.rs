@@ -147,3 +147,27 @@ pub fn ssh(args: &[&str], _plain: Option<(&str, u16)>) -> Result {
 #[cfg(windows)]
 pub use os::ssh;
 pub use os::{rdp, shares, terminal};
+
+/// VLC: из обычных мест установки или из PATH; без него — системный
+/// обработчик ссылок `rtsp://`, если он назначен.
+pub fn vlc(url: &str) -> Result {
+    let mut places: Vec<std::path::PathBuf> = Vec::new();
+    if cfg!(windows) {
+        for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Some(dir) = std::env::var_os(var) {
+                places.push(std::path::Path::new(&dir).join("VideoLAN/VLC/vlc.exe"));
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        places.push("/Applications/VLC.app/Contents/MacOS/VLC".into());
+    }
+    let exe = if cfg!(windows) { "vlc.exe" } else { "vlc" };
+    if let Some(path) = std::env::var_os("PATH") {
+        places.extend(std::env::split_paths(&path).map(|d| d.join(exe)));
+    }
+    match places.into_iter().find(|p| p.is_file()) {
+        Some(p) => spawn(Command::new(p).arg(url)),
+        None => opener::open(url)
+            .map_err(|_| ActionError::Launch("не найден VLC: поставьте его с videolan.org".into())),
+    }
+}

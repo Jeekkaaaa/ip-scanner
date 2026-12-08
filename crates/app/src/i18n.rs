@@ -130,6 +130,14 @@ fn error_in(msg: &str, en: bool) -> String {
         ("не найден эмулятор терминала", "no terminal emulator found"),
         ("не найден клиент RDP", "no RDP client found"),
         (
+            "не найден VLC: поставьте его с videolan.org",
+            "VLC not found: install it from videolan.org",
+        ),
+        (
+            "ссылка на видео должна начинаться с rtsp://",
+            "a video link must start with rtsp://",
+        ),
+        (
             "задайте адрес и токен Zabbix в настройках → Подключения",
             "set the Zabbix address and token in Settings → Connections",
         ),

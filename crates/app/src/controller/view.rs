@@ -90,6 +90,7 @@ impl Ctl {
         }
         drop(st);
         self.refresh_side();
+        self.sync_cams();
     }
 
     pub(super) fn refresh_nets(&self) {

@@ -23,7 +23,8 @@ The screenshots were taken in demo mode (`--demo`); all devices and addresses in
 - MAC, vendor from the built-in IEEE registry, randomized MAC detection.
 - Names: local DNS (PTR), NetBIOS, mDNS, web page title; SSH banner.
 - 23 ports that reveal the device type and how to connect. By default they are probed quietly so that Defender and antivirus software on the devices do not mistake the scan for an attack; there are also "fast", "no ports" and "no traces" modes.
-- Device types: router, switch, access point, hypervisor, server, storage, computer, phone, printer, camera, media, smart home.
+- Device types: router, switch, access point, hypervisor, server, storage, computer, phone, printer, camera, recorder, media, smart home.
+- Cameras and recorders: brand and model over ONVIF and RTSP; the "Cameras" tab shows a wall of snapshots (Hikvision ISAPI, Dahua, ONVIF), a large frame on click and "Open video in VLC". The camera password stays in memory only.
 - Searchable, sortable table (virtual, thousands of rows), device card, actions.
 - Map: internet → gateway → subnet → equipment → devices, in four layouts. VMs and containers are recognised by MAC and placed under their hypervisor; Proxmox and Portainer can name them through their APIs. Managed switches answer over SNMP and place devices on their ports. Export to SVG, PNG, CSV and Zabbix (import file or straight through the API after a preview).
 - Scan history: new and gone devices since the last scan.

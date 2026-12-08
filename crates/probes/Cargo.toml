@@ -12,6 +12,8 @@ tokio = { workspace = true }
 netdev = "0.47"
 # Поиск ONVIF: multicast с нужного интерфейса (IP_MULTICAST_IF).
 socket2 = "0.6"
+# Пароль камер по HTTP Digest (RFC 2617 требует MD5).
+md-5 = "0.10"
 serde_json = { workspace = true }
 # HTTPS к API (Proxmox): свой минимальный клиент, сертификат — по корням или по отпечатку.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }

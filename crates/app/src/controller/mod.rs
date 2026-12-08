@@ -5,6 +5,7 @@
 //! перерисовывается пачками, а не на каждое устройство.
 
 mod actions;
+pub(crate) mod cams;
 mod edit;
 mod map;
 mod portainer;
@@ -98,6 +99,8 @@ pub struct Ctl {
     upd_install_rx: RefCell<Option<update::InstallRx>>,
     /// Новее установленной: её ставит кнопка.
     upd_release: RefCell<Option<scanner_core::update::Release>>,
+    /// Вкладка «Камеры»: кадры, пароль (только в памяти).
+    cams: cams::CamState,
 }
 
 type SnmpRx = tokio::sync::oneshot::Receiver<scanner_core::snmp::Report>;
@@ -153,6 +156,7 @@ pub fn install(
         upd_by_hand: Cell::new(false),
         upd_install_rx: RefCell::new(None),
         upd_release: RefCell::new(None),
+        cams: cams::CamState::new(),
         history: RefCell::new(if demo_hosts.is_some() {
             History::default()
         } else {
@@ -272,6 +276,7 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_toggle_sidebar, |c| c.toggle_sidebar());
     zabbix::wire(ui, ctl);
     reach::wire(ui, ctl);
+    cams::wire(ui, ctl);
     update::wire(ui, ctl);
 }
 

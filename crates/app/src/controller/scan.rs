@@ -74,6 +74,7 @@ impl Ctl {
         self.take_portainer();
         self.take_zabbix();
         self.take_update();
+        self.tick_cams();
         let mut changes = Changes::default();
         let mut finished = false;
         {

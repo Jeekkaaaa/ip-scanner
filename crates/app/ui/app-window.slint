@@ -21,8 +21,9 @@ import { ExportMenu } from "views/export-menu.slint";
 import { Kinds } from "components/kinds.slint";
 import { FilterChip } from "views/group-chip.slint";
 import { Reach, ReachStep, ReachCmd } from "views/reach.slint";
+import { Cams, CamTile, CamerasView } from "views/cameras.slint";
 
-export { Theme, Zbx, Upd, Reach, ReachStep, ReachCmd, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, Zbx, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 component Tab inherits Rectangle {
     border-width: kf.focused ? 2px : 0px;
@@ -136,6 +137,8 @@ export component AppWindow inherits Window {
 
     // 0 — таблица, 1 — карта
     in-out property <int> view: 0;
+    // Найдено камер и регистраторов: без них вкладки «Камеры» нет.
+    in property <int> cam-count: 0;
     // «ru» или «en»: выбран при запуске по системе или переключателем.
     in property <string> language: "ru";
     in-out property <int> port-mode: 0;
@@ -258,6 +261,12 @@ export component AppWindow inherits Window {
                             active: root.view == 1;
                             clicked => { root.set-view(1); }
                         }
+                        if root.cam-count > 0 : Tab {
+                            text: @tr("Камеры");
+                            icon: @image-url("icons/cctv.svg");
+                            active: root.view == 2;
+                            clicked => { root.set-view(2); }
+                        }
                     }
                 }
                 // Выбранная слева группа: таблица и карта показывают только её.
@@ -302,6 +311,12 @@ export component AppWindow inherits Window {
                 open(ip) => { root.open-host(ip); }
                 sort(k) => { root.sort-by(k); }
                 start-scan => { root.start-scan(); }
+            }
+
+            if root.view == 2 : CamerasView {
+                vertical-stretch: 1;
+                min-width: 400px;
+                clip: true;
             }
 
             if root.view == 1 : NetworkMap {

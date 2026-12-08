@@ -1,0 +1,256 @@
+//! Кадр с камеры: родной путь марки (Hikvision ISAPI, Dahua snapshot.cgi…),
+//! затем ONVIF GetSnapshotUri. Пароль — только в памяти у вызывающего.
+
+use std::net::Ipv4Addr;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use ring::digest::{SHA1_FOR_LEGACY_USE_ONLY, digest};
+use ring::rand::{SecureRandom, SystemRandom};
+use scanner_core::camera::CamInfo;
+use scanner_core::camera::media::{self, Token, base64};
+
+use crate::http_auth::{Body, request};
+
+pub struct Creds {
+    pub user: String,
+    pub pass: String,
+}
+
+impl Creds {
+    fn pair(&self) -> Option<(&str, &str)> {
+        (!self.user.is_empty()).then_some((self.user.as_str(), self.pass.as_str()))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SnapError {
+    /// Камера просит пароль, а его нет или он не подошёл.
+    Auth,
+    /// Ни один способ не дал кадра.
+    NoSnapshot,
+}
+
+/// Где кадр нашёлся в прошлый раз: туда и идём первым.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Where {
+    pub port: u16,
+    pub path: String,
+}
+
+/// Кадр JPEG и где он взят.
+pub async fn snapshot(
+    ip: Ipv4Addr,
+    info: &CamInfo,
+    creds: &Creds,
+    known: Option<&Where>,
+) -> Result<(Vec<u8>, Where), SnapError> {
+    let mut auth = false;
+    let mut tried = Vec::new();
+    if let Some(w) = known {
+        match fetch(ip, w.port, &w.path, creds).await {
+            Ok(jpeg) => return Ok((jpeg, w.clone())),
+            Err(SnapError::Auth) => return Err(SnapError::Auth),
+            Err(_) => tried.push(w.clone()),
+        }
+    }
+    for path in media::snapshot_paths(info.brand.as_deref()) {
+        let w = Where {
+            port: 80,
+            path: path.to_string(),
+        };
+        if tried.contains(&w) {
+            continue;
+        }
+        match fetch(ip, 80, path, creds).await {
+            Ok(jpeg) => return Ok((jpeg, w)),
+            Err(SnapError::Auth) => auth = true,
+            Err(_) => {}
+        }
+    }
+    if let Some(xaddr) = &info.onvif {
+        match onvif_uri(ip, xaddr, creds, false).await {
+            Ok(url) => {
+                if let Some((port, path)) = media::own_url(&url, ip, "http") {
+                    match fetch(ip, port, &path, creds).await {
+                        Ok(jpeg) => return Ok((jpeg, Where { port, path })),
+                        Err(SnapError::Auth) => auth = true,
+                        Err(_) => {}
+                    }
+                }
+            }
+            Err(SnapError::Auth) => auth = true,
+            Err(_) => {}
+        }
+    }
+    Err(if auth {
+        SnapError::Auth
+    } else {
+        SnapError::NoSnapshot
+    })
+}
+
+/// Поток для VLC: ONVIF GetStreamUri, без него — путь марки. Пароля в ссылке нет.
+pub async fn stream(ip: Ipv4Addr, info: &CamInfo, creds: &Creds) -> String {
+    if let Some(xaddr) = &info.onvif
+        && let Ok(url) = onvif_uri(ip, xaddr, creds, true).await
+        && media::own_url(&url, ip, "rtsp").is_some()
+    {
+        let bare = match url.split_once("://").and_then(|(_, r)| r.rsplit_once('@')) {
+            Some((_, r)) => format!("rtsp://{r}"),
+            None => url,
+        };
+        return media::with_user(&bare, &creds.user);
+    }
+    media::stream_url(info, ip, &creds.user)
+}
+
+async fn fetch(ip: Ipv4Addr, port: u16, path: &str, creds: &Creds) -> Result<Vec<u8>, SnapError> {
+    let r = request(ip, port, "GET", path, creds.pair(), None)
+        .await
+        .ok_or(SnapError::NoSnapshot)?;
+    match r.status {
+        200 if r.body.starts_with(&[0xff, 0xd8]) => Ok(r.body),
+        401 | 403 => Err(SnapError::Auth),
+        _ => Err(SnapError::NoSnapshot),
+    }
+}
+
+/// Адрес снимка или потока по ONVIF: GetProfiles → GetSnapshotUri/GetStreamUri.
+async fn onvif_uri(
+    ip: Ipv4Addr,
+    xaddr: &str,
+    creds: &Creds,
+    stream: bool,
+) -> Result<String, SnapError> {
+    let (port, path) = media::own_url(xaddr, ip, "http").ok_or(SnapError::NoSnapshot)?;
+    let profiles = soap(ip, port, &path, creds, media::get_profiles).await?;
+    let profile = media::parse_profile(&profiles).ok_or(SnapError::NoSnapshot)?;
+    let reply = soap(ip, port, &path, creds, |t| {
+        if stream {
+            media::get_stream_uri(t, &profile)
+        } else {
+            media::get_snapshot_uri(t, &profile)
+        }
+    })
+    .await?;
+    media::parse_uri(&reply).ok_or(SnapError::NoSnapshot)
+}
+
+async fn soap(
+    ip: Ipv4Addr,
+    port: u16,
+    path: &str,
+    creds: &Creds,
+    build: impl Fn(Option<&Token>) -> String,
+) -> Result<String, SnapError> {
+    let signed = ws_token(creds);
+    let token = signed.as_ref().map(|(d, n, c)| Token {
+        user: &creds.user,
+        digest: d,
+        nonce: n,
+        created: c,
+    });
+    let body = build(token.as_ref());
+    let body = Body {
+        content_type: "application/soap+xml; charset=utf-8",
+        data: body.as_bytes(),
+    };
+    let r = request(ip, port, "POST", path, creds.pair(), Some(&body))
+        .await
+        .ok_or(SnapError::NoSnapshot)?;
+    let text = String::from_utf8_lossy(&r.body).into_owned();
+    if r.status == 401 || media::soap_denied(&text) {
+        return Err(SnapError::Auth);
+    }
+    if r.status != 200 {
+        return Err(SnapError::NoSnapshot);
+    }
+    Ok(text)
+}
+
+/// Подпись UsernameToken: (digest, nonce, created).
+fn ws_token(creds: &Creds) -> Option<(String, String, String)> {
+    if !media::valid_user(&creds.user) {
+        return None;
+    }
+    let mut nonce = [0u8; 16];
+    SystemRandom::new().fill(&mut nonce).ok()?;
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let created = media::utc_stamp(secs);
+    let mut data = nonce.to_vec();
+    data.extend_from_slice(created.as_bytes());
+    data.extend_from_slice(creds.pass.as_bytes());
+    let d = digest(&SHA1_FOR_LEGACY_USE_ONLY, &data);
+    Some((base64(d.as_ref()), base64(&nonce), created))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn token_only_for_valid_user() {
+        let ok = Creds {
+            user: "admin".into(),
+            pass: "x".into(),
+        };
+        let (d, n, c) = ws_token(&ok).unwrap();
+        assert_eq!((d.len(), n.len()), (28, 24));
+        assert!(c.ends_with('Z'));
+        let bad = Creds {
+            user: "a\"b".into(),
+            pass: "x".into(),
+        };
+        assert!(ws_token(&bad).is_none());
+    }
+
+    /// Камера на 127.0.0.1: ISAPI отвечает 404, ONVIF даёт адрес снимка.
+    #[tokio::test]
+    async fn falls_back_to_onvif_snapshot() {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            loop {
+                let (mut c, _) = l.accept().await.unwrap();
+                let mut b = vec![0u8; 8192];
+                let n = c.read(&mut b).await.unwrap();
+                let req = String::from_utf8_lossy(&b[..n]).to_string();
+                let reply = if req.contains("GetProfiles") {
+                    r#"HTTP/1.0 200 OK
+
+<trt:Profiles token="P1"/>"#
+                        .replace('\n', "\r\n")
+                } else if req.contains("GetSnapshotUri") {
+                    format!(
+                        "HTTP/1.0 200 OK\r\n\r\n<tt:Uri>http://127.0.0.1:{port}/onvif/snap.jpg</tt:Uri>"
+                    )
+                } else if req.starts_with("GET /onvif/snap.jpg") {
+                    "HTTP/1.0 200 OK\r\n\r\n\u{0}".into()
+                } else {
+                    "HTTP/1.0 404 Not Found\r\n\r\n".into()
+                };
+                let mut bytes = reply.into_bytes();
+                if req.starts_with("GET /onvif/snap.jpg") {
+                    bytes.pop();
+                    bytes.extend_from_slice(&[0xff, 0xd8, 0xff, 0xd9]);
+                }
+                let _ = c.write_all(&bytes).await;
+            }
+        });
+        let info = CamInfo {
+            onvif: Some(format!("http://127.0.0.1:{port}/onvif/device_service")),
+            brand: Some("Tapo".into()),
+            ..CamInfo::default()
+        };
+        let creds = Creds {
+            user: "admin".into(),
+            pass: "x".into(),
+        };
+        let (jpeg, at) = snapshot(Ipv4Addr::LOCALHOST, &info, &creds, None)
+            .await
+            .unwrap();
+        assert_eq!(jpeg, [0xff, 0xd8, 0xff, 0xd9]);
+        assert_eq!(at.path, "/onvif/snap.jpg");
+    }
+}
