@@ -134,6 +134,10 @@ fn error_in(msg: &str, en: bool) -> String {
             "the key store did not respond: ",
         ),
         (
+            "регистратор не дал ссылку на поток",
+            "the recorder gave no stream link",
+        ),
+        (
             "не найден VLC: поставьте его с videolan.org",
             "VLC not found: install it from videolan.org",
         ),

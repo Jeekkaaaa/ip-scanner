@@ -19,6 +19,7 @@ mod ping;
 pub mod portainer;
 mod ports;
 pub mod pve;
+pub mod recorder;
 mod snmp;
 mod system;
 pub mod update;

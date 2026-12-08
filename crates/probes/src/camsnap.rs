@@ -68,7 +68,7 @@ pub async fn snapshot(
         }
     }
     if let Some(xaddr) = &info.onvif {
-        match onvif_uri(ip, xaddr, creds, false).await {
+        match onvif_uri(ip, xaddr, creds, false, None).await {
             Ok(url) => {
                 if let Some((port, path)) = media::own_url(&url, ip, "http") {
                     match fetch(ip, port, &path, creds).await {
@@ -92,19 +92,30 @@ pub async fn snapshot(
 /// Поток для VLC: ONVIF GetStreamUri, без него — путь марки. Пароля в ссылке нет.
 pub async fn stream(ip: Ipv4Addr, info: &CamInfo, creds: &Creds) -> String {
     if let Some(xaddr) = &info.onvif
-        && let Ok(url) = onvif_uri(ip, xaddr, creds, true).await
-        && media::own_url(&url, ip, "rtsp").is_some()
+        && let Ok(url) = onvif_uri(ip, xaddr, creds, true, None).await
+        && let Some(url) = bare_stream(url, ip, creds)
     {
-        let bare = match url.split_once("://").and_then(|(_, r)| r.rsplit_once('@')) {
-            Some((_, r)) => format!("rtsp://{r}"),
-            None => url,
-        };
-        return media::with_user(&bare, &creds.user);
+        return url;
     }
     media::stream_url(info, ip, &creds.user)
 }
 
-async fn fetch(ip: Ipv4Addr, port: u16, path: &str, creds: &Creds) -> Result<Vec<u8>, SnapError> {
+/// Ссылка RTSP от камеры — только на неё саму, пароль из ссылки убран.
+pub(crate) fn bare_stream(url: String, ip: Ipv4Addr, creds: &Creds) -> Option<String> {
+    media::own_url(&url, ip, "rtsp")?;
+    let bare = match url.split_once("://").and_then(|(_, r)| r.rsplit_once('@')) {
+        Some((_, r)) => format!("rtsp://{r}"),
+        None => url,
+    };
+    Some(media::with_user(&bare, &creds.user))
+}
+
+pub(crate) async fn fetch(
+    ip: Ipv4Addr,
+    port: u16,
+    path: &str,
+    creds: &Creds,
+) -> Result<Vec<u8>, SnapError> {
     let r = request(ip, port, "GET", path, creds.pair(), None)
         .await
         .ok_or(SnapError::NoSnapshot)?;
@@ -116,15 +127,22 @@ async fn fetch(ip: Ipv4Addr, port: u16, path: &str, creds: &Creds) -> Result<Vec
 }
 
 /// Адрес снимка или потока по ONVIF: GetProfiles → GetSnapshotUri/GetStreamUri.
-async fn onvif_uri(
+/// Профиль известен (канал регистратора) — GetProfiles не нужен.
+pub(crate) async fn onvif_uri(
     ip: Ipv4Addr,
     xaddr: &str,
     creds: &Creds,
     stream: bool,
+    profile: Option<&str>,
 ) -> Result<String, SnapError> {
     let (port, path) = media::own_url(xaddr, ip, "http").ok_or(SnapError::NoSnapshot)?;
-    let profiles = soap(ip, port, &path, creds, media::get_profiles).await?;
-    let profile = media::parse_profile(&profiles).ok_or(SnapError::NoSnapshot)?;
+    let profile = match profile {
+        Some(p) => p.to_string(),
+        None => {
+            let profiles = soap(ip, port, &path, creds, media::get_profiles).await?;
+            media::parse_profile(&profiles).ok_or(SnapError::NoSnapshot)?
+        }
+    };
     let reply = soap(ip, port, &path, creds, |t| {
         if stream {
             media::get_stream_uri(t, &profile)
@@ -136,7 +154,7 @@ async fn onvif_uri(
     media::parse_uri(&reply).ok_or(SnapError::NoSnapshot)
 }
 
-async fn soap(
+pub(crate) async fn soap(
     ip: Ipv4Addr,
     port: u16,
     path: &str,

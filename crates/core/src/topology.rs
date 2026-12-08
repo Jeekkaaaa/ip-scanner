@@ -245,13 +245,22 @@ pub fn build(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring) -> Vec<TopoN
         n.extra_ips = extras.get(&ip).cloned().unwrap_or_default();
         n.ip = Some(ip);
         n.virt = virt;
-        // Порядок: указано вручную → видно по SNMP → ВМ под единственным гипервизором.
+        // Порядок: указано вручную → камера под регистратором → видно по SNMP → ВМ под
+        // единственным гипервизором.
         let by_snmp = h.uplink.as_ref().and_then(|u| {
             let pid = host_id(&u.parent.to_string());
             let same_net = placed_ids.get(pid.as_str()) == Some(&h.network_id.as_str());
             (same_net && pid != id).then_some(pid)
         });
-        let (parent, link) = match (wiring.parents.get(&host_key(h)), by_snmp) {
+        // Камера, которую пишет найденный регистратор, — под ним, даже если
+        // SNMP знает порт коммутатора (порт виден в таблице и карточке).
+        let by_rec = (|| {
+            let pid = host_id(&h.camera.as_ref()?.via?.to_string());
+            let same_net = placed_ids.get(pid.as_str()) == Some(&h.network_id.as_str());
+            (same_net && pid != id).then_some(pid)
+        })();
+        let auto = by_rec.or(by_snmp);
+        let (parent, link) = match (wiring.parents.get(&host_key(h)), auto) {
             (Some(p), _) => manual_parent(p, &h.network_id, &id, &by_key),
             (None, Some(pid)) => (
                 pid,
@@ -458,6 +467,42 @@ mod tests {
         w.parents.insert(host_key(&vm(3)), DIRECT.into());
         let t = build(&[net()], &[host(2, DeviceKind::Hypervisor), vm(3)], &w);
         assert_eq!(parent_of(&t, "host:10.0.0.3"), Some("net:eth0"));
+    }
+
+    #[test]
+    fn camera_goes_under_its_recorder() {
+        let mut cam = host(5, DeviceKind::Camera);
+        cam.camera = Some(crate::camera::CamInfo {
+            via: Some(Ipv4Addr::new(10, 0, 0, 9)),
+            ..Default::default()
+        });
+        let t = build(
+            &[net()],
+            &[host(9, DeviceKind::Recorder), cam.clone()],
+            &Wiring::default(),
+        );
+        assert_eq!(parent_of(&t, "host:10.0.0.5"), Some("host:10.0.0.9"));
+        // Порт коммутатора по SNMP не перебивает регистратор.
+        let mut wired = cam.clone();
+        wired.uplink = Some(crate::snmp::Uplink {
+            parent: Ipv4Addr::new(10, 0, 0, 2),
+            port: None,
+            vlan: None,
+            vlan_name: None,
+            alias: None,
+            speed_mbps: None,
+            poe: None,
+        });
+        let hosts = [
+            host(2, DeviceKind::Switch),
+            host(9, DeviceKind::Recorder),
+            wired,
+        ];
+        let t = build(&[net()], &hosts, &Wiring::default());
+        assert_eq!(parent_of(&t, "host:10.0.0.5"), Some("host:10.0.0.9"));
+        // Регистратор не найден — камера в подсети.
+        let t = build(&[net()], &[cam], &Wiring::default());
+        assert_eq!(parent_of(&t, "host:10.0.0.5"), Some("net:eth0"));
     }
 
     #[test]

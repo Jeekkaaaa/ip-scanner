@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::net::Ipv4Addr;
 
 pub mod media;
+pub mod recorder;
 
 /// Что известно о камере или регистраторе без пароля.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -27,6 +28,9 @@ pub struct CamInfo {
     /// Заголовок `Server` из ответа RTSP.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rtsp_server: Option<String>,
+    /// Регистратор, который пишет эту камеру (по списку его каналов).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<Ipv4Addr>,
 }
 
 impl CamInfo {
@@ -50,6 +54,7 @@ impl CamInfo {
         self.onvif = self.onvif.take().or(other.onvif);
         self.rtsp |= other.rtsp;
         self.rtsp_server = self.rtsp_server.take().or(other.rtsp_server);
+        self.via = self.via.or(other.via);
     }
 }
 

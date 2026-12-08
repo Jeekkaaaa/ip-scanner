@@ -6,6 +6,7 @@
 
 ### Added
 
+- Recorder channels in the "Cameras" tab: a Hikvision, Dahua or ONVIF recorder names its channels, and each gets its own tile with a frame and "Open video in VLC", including cameras not visible on the network (behind the recorder's PoE ports). A camera found by the scan sits under its recorder on the map.
 - "Stealth" listens before it asks: 3 s of mDNS and SSDP announcements, then one mDNS query and one SSDP M-SEARCH per own network and 3 s more. Devices heard this way are found even if they ignore ARP, with their mDNS name and UPnP server in the card. No administrator rights needed.
 - Keys and passwords are remembered in the system key store (Windows Credential Manager, Secret Service on Linux, macOS Keychain): Proxmox and Zabbix tokens, the Portainer key, the SNMP community and the camera password no longer have to be typed after every start. They are still never written to `ip-scanner.json`. "Settings → Connections → Key storage" turns it off and can forget the saved keys.
 - `ipscan --portainer URL` with the key in `IPSCAN_PORTAINER_KEY`: Docker containers after the scan, as a table in `--cli`, a `docker` field in `--json` and a summary in the full-screen mode; `--portainer-fingerprint` for a self-signed certificate.
