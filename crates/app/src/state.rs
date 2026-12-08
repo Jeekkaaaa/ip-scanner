@@ -42,6 +42,8 @@ pub struct State {
     pub total: usize,
     pub cancel: Option<CancelToken>,
     pub last: Option<Summary>,
+    /// Найдены прошлым сканом, этим ещё не подтверждены: бледные, пока идёт скан.
+    pub stale: HashSet<Ipv4Addr>,
     /// Свои названия и типы: накладываются на каждое пришедшее устройство.
     pub notes: Notes,
 }
@@ -74,6 +76,7 @@ impl State {
             total: 0,
             cancel: None,
             last: None,
+            stale: HashSet::new(),
             notes: Notes::default(),
         }
     }
@@ -89,6 +92,7 @@ impl State {
     pub fn upsert(&mut self, mut host: Host, changes: &mut Changes) {
         self.notes.apply(&mut host);
         let ip = host.ip;
+        self.stale.remove(&ip);
         if self.hosts.insert(ip, host).is_none() {
             changes.inserted = true;
         } else {
@@ -154,10 +158,37 @@ impl State {
         !self.filter.trim().is_empty() || self.group.is_some() || self.path.is_some()
     }
 
+    /// Новый скан: найденное прошлым остаётся в таблице бледным, пока не подтвердится.
+    pub fn begin_rescan(&mut self) {
+        self.stale = self
+            .hosts
+            .values()
+            .filter(|h| !h.offline)
+            .map(|h| h.ip)
+            .collect();
+    }
+
+    /// Скан кончился. Доведён до конца — прежние неподтверждённые и пропавшие по
+    /// истории убираются (история вернёт пропавших заново). Остановлен — прежний
+    /// результат остаётся как был: его просто не успели проверить.
+    pub fn settle(&mut self, cancelled: bool) {
+        let stale = std::mem::take(&mut self.stale);
+        if !cancelled {
+            self.hosts.retain(|ip, h| !stale.contains(ip) && !h.offline);
+            if self
+                .selected
+                .is_some_and(|ip| !self.hosts.contains_key(&ip))
+            {
+                self.selected = None;
+            }
+        }
+        self.rebuild_view();
+    }
+
     pub fn found_in(&self, net_id: &str) -> usize {
         self.hosts
             .values()
-            .filter(|h| h.network_id == net_id)
+            .filter(|h| h.network_id == net_id && !self.stale.contains(&h.ip))
             .count()
     }
 }
@@ -171,6 +202,35 @@ mod tests {
         let mut h = Host::new(Ipv4Addr::new(10, 0, 0, last), "n");
         h.hostname = name.map(str::to_owned);
         h
+    }
+
+    #[test]
+    fn rescan_keeps_rows_until_finished() {
+        let mut s = State::new(vec![], HashSet::new());
+        let mut c = Changes::default();
+        s.upsert(host(1, None), &mut c);
+        s.upsert(host(2, None), &mut c);
+        let mut gone = host(3, None);
+        gone.offline = true;
+        s.upsert(gone, &mut c);
+        s.selected = Some(Ipv4Addr::new(10, 0, 0, 2));
+
+        // Остановили: всё на месте, бледность снята.
+        s.begin_rescan();
+        assert_eq!(s.stale.len(), 2);
+        s.upsert(host(1, None), &mut c);
+        assert_eq!(s.stale.len(), 1);
+        s.settle(true);
+        assert!(s.stale.is_empty());
+        assert_eq!(s.hosts.len(), 3);
+        assert!(s.selected.is_some());
+
+        // Довели до конца: неподтверждённый и пропавший ушли, выбор снят.
+        s.begin_rescan();
+        s.upsert(host(1, None), &mut c);
+        s.settle(false);
+        assert_eq!(s.view, vec![Ipv4Addr::new(10, 0, 0, 1)]);
+        assert_eq!(s.selected, None);
     }
 
     #[test]

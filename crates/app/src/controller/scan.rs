@@ -28,9 +28,10 @@ impl Ctl {
         let ports = self.settings.borrow().port_mode;
         let extra = self.settings.borrow().extra_ports.clone();
         {
+            // Прежний результат не стираем: он бледнеет и сменяется найденным,
+            // выбранное устройство и карточка остаются.
             let mut st = self.st.borrow_mut();
-            st.hosts.clear();
-            st.selected = None;
+            st.begin_rescan();
             st.scanning = true;
             st.scanned = 0;
             st.total = nets.iter().map(|n| n.scan_targets().len()).sum();
@@ -83,7 +84,18 @@ impl Ctl {
             let mut rx_slot = self.rx.borrow_mut();
             let Some(rx) = rx_slot.as_mut() else { return };
             let mut st = self.st.borrow_mut();
-            while let Ok(ev) = rx.try_recv() {
+            loop {
+                let ev = match rx.try_recv() {
+                    Ok(ev) => ev,
+                    Err(mpsc::error::TryRecvError::Empty) => break,
+                    // Задача скана упала, не сказав «готово»: как остановленный скан,
+                    // иначе окно навсегда застрянет в «Сканирую».
+                    Err(mpsc::error::TryRecvError::Disconnected) => ScanEvent::Finished {
+                        found: st.hosts.len() - st.stale.len(),
+                        elapsed_ms: 0,
+                        cancelled: true,
+                    },
+                };
                 match ev {
                     ScanEvent::Started { total } => st.total = total,
                     ScanEvent::Progress { done, total } => {
@@ -98,6 +110,7 @@ impl Ctl {
                     } => {
                         st.scanning = false;
                         st.cancel = None;
+                        st.settle(cancelled);
                         st.last = Some(Summary {
                             found,
                             elapsed_ms,
@@ -110,6 +123,8 @@ impl Ctl {
             }
             if finished {
                 *rx_slot = None;
+                // Строки поменялись разом (убраны прежние, сняты бледные).
+                changes.inserted = true;
             }
         }
 
@@ -120,7 +135,9 @@ impl Ctl {
             let st = self.st.borrow();
             for ip in &changes.updated {
                 if let (Some(i), Some(h)) = (st.index.get(ip), st.hosts.get(ip)) {
-                    self.hosts.set_row_data(*i, rows::host_row(h));
+                    let mut r = rows::host_row(h);
+                    r.stale = st.stale.contains(ip);
+                    self.hosts.set_row_data(*i, r);
                 }
             }
         }

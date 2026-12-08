@@ -369,8 +369,8 @@ msgstr "Checked {} of {} · found {}"
 msgid "Уточняю имена и порты · найдено {}"
 msgstr "Probing names and ports · found {}"
 
-msgid "Остановлено · найдено {}"
-msgstr "Stopped · found {}"
+msgid "Остановлено · найдено {} · история не обновлена"
+msgstr "Stopped · found {} · history not updated"
 
 msgid "Найдено {} за {} с"
 msgstr "Found {} in {} s"
@@ -812,6 +812,9 @@ msgstr "Remove node"
 
 msgid "Стереть всю историю? Нажмите ещё раз"
 msgstr "Erase all history? Press again"
+
+msgid "ещё не проверен в этом скане"
+msgstr "not yet checked in this scan"
 
 msgid "данные ещё собираются"
 msgstr "still collecting data"
