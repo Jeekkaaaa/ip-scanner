@@ -24,6 +24,8 @@ pub struct State {
     pub hosts: HashMap<Ipv4Addr, Host>,
     /// Окружения Portainer после последнего опроса.
     pub docker: Vec<scanner_core::docker::Env>,
+    /// Подсети, которые знают роутеры (SNMP); незнакомые — подсказкой в колонке.
+    pub subnets: Vec<scanner_core::snmp::routes::RouterNet>,
     /// Видимые устройства в порядке таблицы.
     pub view: Vec<Ipv4Addr>,
     pub index: HashMap<Ipv4Addr, usize>,
@@ -58,6 +60,7 @@ impl State {
             disabled,
             hosts: HashMap::new(),
             docker: vec![],
+            subnets: vec![],
             view: vec![],
             index: HashMap::new(),
             filter: String::new(),

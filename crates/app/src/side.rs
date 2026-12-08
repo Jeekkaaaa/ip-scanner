@@ -53,8 +53,17 @@ pub fn networks(st: &State, open: &Open) -> Vec<SideRow> {
         .filter(|(_, n)| n.is_routed())
         .collect();
 
+    // Подсети, которые знают роутеры, а программа нет: под сетью своего роутера.
+    let suggested = scanner_core::snmp::routes::unknown(&st.subnets, &st.nets);
+    let mut placed = vec![false; suggested.len()];
     for (i, n) in st.nets.iter().enumerate().filter(|(_, n)| !n.is_routed()) {
         let id = format!("net:{}", n.id);
+        let mine: Vec<usize> = (0..suggested.len())
+            .filter(|&k| !placed[k] && n.contains(suggested[k].router))
+            .collect();
+        for &k in &mine {
+            placed[k] = true;
+        }
         let vlans = vlans_in(st, &n.id);
         let my_ranges: &[(usize, &NetworkInfo)] = if home.as_deref() == Some(n.id.as_str()) {
             &ranges
@@ -63,7 +72,7 @@ pub fn networks(st: &State, open: &Open) -> Vec<SideRow> {
         };
         let mut r = net_row(st, i, n, 0);
         r.id = id.clone().into();
-        r.expandable = !vlans.is_empty() || n.gateway.is_some();
+        r.expandable = !vlans.is_empty() || n.gateway.is_some() || !mine.is_empty();
         r.open = r.expandable && open.is_open(&id);
         let is_open = r.open;
         out.push(r);
@@ -90,12 +99,21 @@ pub fn networks(st: &State, open: &Open) -> Vec<SideRow> {
             let mut g = row(format!("gw:{}", n.id), "gateway", 1);
             g.title = name_or_ip(st.hosts.get(&gw), gw).into();
             g.a = gw.to_string().into();
-            g.flag = !my_ranges.is_empty();
+            g.flag = !my_ranges.is_empty() || !mine.is_empty();
             g.tint = "router".into();
             out.push(g);
             for (j, r) in my_ranges {
                 out.push(net_row(st, *j, r, 2));
             }
+        }
+        let depth = if n.gateway.is_some() { 2 } else { 1 };
+        for &k in &mine {
+            out.push(suggest_row(st, &suggested[k], depth));
+        }
+    }
+    for (k, s) in suggested.iter().enumerate() {
+        if !placed[k] {
+            out.push(suggest_row(st, s, 0));
         }
     }
     // Шлюза нет ни у одной сети — диапазоны отдельно, верхним уровнем.
@@ -106,6 +124,21 @@ pub fn networks(st: &State, open: &Open) -> Vec<SideRow> {
     }
     docker(&st.docker, open, &mut out);
     out
+}
+
+/// Подсеть у роутера: серая, с причиной и кнопкой «Сканировать».
+fn suggest_row(st: &State, s: &scanner_core::snmp::routes::RouterNet, depth: i32) -> SideRow {
+    use scanner_core::snmp::routes::Source;
+    let mut r = row(format!("suggest:{}", s.cidr()), "suggest", depth);
+    r.title = s.cidr().into();
+    r.a = match s.source {
+        Source::Iface => "iface",
+        Source::Route => "route",
+    }
+    .into();
+    r.b = name_or_ip(st.hosts.get(&s.router), s.router).into();
+    r.count = s.arp as i32;
+    r
 }
 
 fn net_row(st: &State, i: usize, n: &NetworkInfo, depth: i32) -> SideRow {
@@ -249,6 +282,38 @@ mod tests {
         assert!(rows[1].flag);
         assert!(rows[2].removable);
         assert_eq!(rows[2].net_index, 1);
+    }
+
+    #[test]
+    fn router_subnets_under_gateway() {
+        use scanner_core::snmp::routes::{RouterNet, Source};
+        let mut st = state();
+        let gw = st.nets[0].gateway.unwrap();
+        st.subnets = vec![
+            RouterNet {
+                net: Ipv4Addr::new(10, 50, 0, 0),
+                prefix: 24,
+                router: gw,
+                source: Source::Route,
+                arp: 3,
+            },
+            // Уже добавлена диапазоном — не предлагаем.
+            RouterNet {
+                net: Ipv4Addr::new(10, 20, 0, 0),
+                prefix: 24,
+                router: gw,
+                source: Source::Route,
+                arp: 0,
+            },
+        ];
+        let none = HashSet::new();
+        let rows = networks(&st, &Open { flipped: &none });
+        let s: Vec<(&str, &str, i32)> = rows
+            .iter()
+            .filter(|r| r.kind == "suggest")
+            .map(|r| (r.title.as_str(), r.a.as_str(), r.depth))
+            .collect();
+        assert_eq!(s, vec![("10.50.0.0/24", "route", 2)]);
     }
 
     #[test]

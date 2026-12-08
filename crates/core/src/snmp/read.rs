@@ -218,10 +218,16 @@ pub fn candidates(hosts: &[Host]) -> Vec<&Host> {
 /// Возвращает, сколько устройств ответило, и привязки.
 pub async fn poll<P: Probes>(p: &P, hosts: &[Host], community: &str) -> Report {
     let mut switches = Vec::new();
+    let mut subnets = Vec::new();
     for h in candidates(hosts) {
         if let Some(d) = read_switch(p, h, community).await {
+            if super::routes::is_router(h) {
+                subnets.extend(super::routes::read_routes(p, h.ip, community).await);
+            }
             switches.push(d);
         }
     }
-    infer(&switches, hosts)
+    let mut r = infer(&switches, hosts);
+    r.subnets = subnets;
+    r
 }

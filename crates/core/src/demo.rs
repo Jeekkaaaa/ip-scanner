@@ -10,6 +10,8 @@ use crate::oui;
 pub struct Demo {
     pub nets: Vec<NetworkInfo>,
     pub hosts: Vec<Host>,
+    /// Подсети, которые «знает» роутер демо (как после опроса по SNMP).
+    pub subnets: Vec<crate::snmp::routes::RouterNet>,
 }
 
 /// Простой детерминированный генератор, чтобы демо выглядело одинаково.
@@ -136,7 +138,36 @@ pub fn generate(count: usize) -> Demo {
     hosts.sort_by_key(|h| h.ip);
     hosts.dedup_by_key(|h| h.ip);
     switches(&mut hosts);
-    Demo { nets, hosts }
+    let subnets = demo_subnets(&nets);
+    Demo {
+        nets,
+        hosts,
+        subnets,
+    }
+}
+
+/// Роутер первой сети знает офис за VPN и гостевую сеть на своём интерфейсе.
+fn demo_subnets(nets: &[NetworkInfo]) -> Vec<crate::snmp::routes::RouterNet> {
+    use crate::snmp::routes::{RouterNet, Source};
+    let Some(gw) = nets.first().and_then(|n| n.gateway) else {
+        return Vec::new();
+    };
+    vec![
+        RouterNet {
+            net: Ipv4Addr::new(10, 30, 0, 0),
+            prefix: 24,
+            router: gw,
+            source: Source::Iface,
+            arp: 12,
+        },
+        RouterNet {
+            net: Ipv4Addr::new(172, 16, 8, 0),
+            prefix: 22,
+            router: gw,
+            source: Source::Route,
+            arp: 0,
+        },
+    ]
 }
 
 /// Два управляемых коммутатора в проводной сети, как будто их опросили по SNMP:

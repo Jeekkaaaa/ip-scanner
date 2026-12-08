@@ -6,6 +6,7 @@
 
 ### Added
 
+- Router subnets: when polled over SNMP, routers and the gateway report their interface addresses, routes and ARP. Subnets the program does not know yet appear grey in the left column under their router, with the reason ("in the routes of gw-office") and a scan button. `ipscan --snmp` lists them with a ready `-n`.
 - Zabbix: the preview warns that the map «Сеть — ip-scanner» already exists and manual edits on it will be lost, and can leave the map and dashboard alone. Networks the Zabbix server is not in are listed with checkboxes and a hint about Zabbix proxy.
 - Zabbix: map links turn red by the switch port's "Link down" trigger, from the next send after the SNMP template discovers the ports.
 - Zabbix: the group «Контейнеры Docker» from Portainer, off by default: containers become inventory hosts with image, stack and ports in tags.

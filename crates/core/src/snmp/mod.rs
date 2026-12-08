@@ -9,6 +9,7 @@
 
 mod infer;
 mod read;
+pub mod routes;
 pub use infer::*;
 pub use read::*;
 
@@ -137,6 +138,8 @@ pub struct Report {
     pub responders: HashSet<Ipv4Addr>,
     pub uplinks: HashMap<Ipv4Addr, Uplink>,
     pub panels: HashMap<Ipv4Addr, Vec<PortInfo>>,
+    /// Подсети, которые знают ответившие роутеры (все, без отбора).
+    pub subnets: Vec<routes::RouterNet>,
 }
 
 impl Report {

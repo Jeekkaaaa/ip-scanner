@@ -1,4 +1,5 @@
-// Строка дерева боковой колонки: сеть, VLAN, шлюз, диапазон, Docker, группа или устройство.
+// Строка дерева боковой колонки: сеть, VLAN, шлюз, диапазон, подсеть у роутера
+// (suggest: серая, с кнопкой «Сканировать»), Docker, группа или устройство.
 // Подпись собирается здесь по kind, чтобы переводилась; значения приходят из Rust.
 
 import { Theme } from "../theme.slint";
@@ -12,6 +13,7 @@ export component SideTreeRow inherits Rectangle {
     callback toggle-open();
     callback toggle-check();
     callback remove();
+    callback scan();
     // Щелчок по строке: у группы — фильтр, у устройства — выбор, у ветки — раскрыть.
     callback activate();
 
@@ -25,6 +27,9 @@ export component SideTreeRow inherits Rectangle {
         : r.kind == "vlans" ? @tr("по таблицам MAC коммутаторов")
         : r.kind == "gateway" ? (r.flag ? @tr("{} · за ним:", r.a) : r.a)
         : r.kind == "range" ? @tr("За роутером: ping и порты, без MAC")
+        : r.kind == "suggest" ? (r.a == "iface"
+            ? (r.count > 0 ? @tr("на интерфейсе {} · в ARP: {}", r.b, r.count) : @tr("на интерфейсе {}", r.b))
+            : (r.count > 0 ? @tr("в маршрутах {} · в ARP: {}", r.b, r.count) : @tr("в маршрутах {}", r.b)))
         : r.kind == "docker" ? @tr("из Portainer · окружений: {}", r.a)
         : r.kind == "docker-net" && r.flag ? @tr("{} · без выхода наружу", r.a)
         : r.kind == "group" || r.kind == "device" ? ""
@@ -123,8 +128,8 @@ export component SideTreeRow inherits Rectangle {
                 text: root.title;
                 font-size: 13px;
                 font-weight: root.r.depth == 0 || root.r.kind == "gateway" ? 600 : 500;
-                font-family: root.r.kind == "range" ? Theme.mono : Theme.sans;
-                color: Theme.ink;
+                font-family: root.r.kind == "range" || root.r.kind == "suggest" ? Theme.mono : Theme.sans;
+                color: root.r.kind == "suggest" ? Theme.ink-3 : Theme.ink;
                 wrap: word-wrap;
             }
             if root.sub != "" : Text {
@@ -141,7 +146,16 @@ export component SideTreeRow inherits Rectangle {
             }
         }
 
-        if root.r.count >= 0 : VerticalLayout {
+        if root.r.kind == "suggest" : VerticalLayout {
+            alignment: start;
+            // Значок, а не текст: в узкой колонке слово «Сканировать» не влезает.
+            IconButton {
+                icon: @image-url("../icons/radar.svg");
+                tooltip: @tr("Сканировать {}", root.r.title);
+                clicked => { root.scan(); }
+            }
+        }
+        if root.r.count >= 0 && root.r.kind != "suggest" : VerticalLayout {
             alignment: start;
             padding-top: 1px;
             Rectangle {

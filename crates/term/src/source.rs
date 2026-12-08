@@ -151,17 +151,49 @@ pub fn apply_proxmox<'a>(hosts: impl Iterator<Item = &'a mut Host>, r: PveResult
     }
 }
 
-/// Привязки SNMP в устройства; сообщение для человека.
-pub fn apply_snmp<'a>(hosts: impl Iterator<Item = &'a mut Host>, r: &SnmpResult) -> String {
+/// Привязки SNMP в устройства; сообщение для человека. Подсети, которые знают
+/// роутеры, а программа нет, — в конце: их можно добавить диапазоном.
+pub fn apply_snmp<'a>(
+    hosts: impl Iterator<Item = &'a mut Host>,
+    r: &SnmpResult,
+    nets: &[NetworkInfo],
+) -> String {
     let mut linked = 0;
+    let mut names = std::collections::HashMap::new();
     for h in hosts {
         r.apply(h);
         linked += usize::from(h.uplink.is_some());
+        if let Some(n) = h.display_name() {
+            names.insert(h.ip, n.to_string());
+        }
     }
-    match r.answered {
+    let mut out = match r.answered {
         0 => "SNMP: никто из оборудования не ответил (не та community или SNMP выключен)".into(),
         n => format!("SNMP: ответило {n}, привязано к портам {linked}"),
+    };
+    let unknown = scanner_core::snmp::routes::unknown(&r.subnets, nets);
+    if !unknown.is_empty() {
+        let list: Vec<String> = unknown
+            .iter()
+            .map(|s| {
+                let router = names
+                    .get(&s.router)
+                    .cloned()
+                    .unwrap_or_else(|| s.router.to_string());
+                let why = match s.source {
+                    scanner_core::snmp::routes::Source::Iface => "на интерфейсе",
+                    scanner_core::snmp::routes::Source::Route => "в маршрутах",
+                };
+                format!("{} ({why} {router})", s.cidr())
+            })
+            .collect();
+        out.push_str(&format!(
+            "; у роутеров есть ещё подсети: {} — добавьте диапазоном: -n {}",
+            list.join(", "),
+            unknown[0].cidr()
+        ));
     }
+    out
 }
 
 /// Запускает скан в рантайме и отдаёт канал событий.
