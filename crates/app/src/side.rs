@@ -54,7 +54,9 @@ pub fn networks(st: &State, open: &Open) -> Vec<SideRow> {
         .collect();
 
     // Подсети, которые знают роутеры, а программа нет: под сетью своего роутера.
-    let suggested = scanner_core::snmp::routes::unknown(&st.subnets, &st.nets);
+    // Ядро LTE подсказывает пул абонентов так же.
+    let found = scanner_core::lte::with_pools(&st.subnets, st.hosts.values());
+    let suggested = scanner_core::snmp::routes::unknown(&found, &st.nets);
     let mut placed = vec![false; suggested.len()];
     for (i, n) in st.nets.iter().enumerate().filter(|(_, n)| !n.is_routed()) {
         let id = format!("net:{}", n.id);
@@ -134,6 +136,8 @@ fn suggest_row(st: &State, s: &scanner_core::snmp::routes::RouterNet, depth: i32
     r.a = match s.source {
         Source::Iface => "iface",
         Source::Route => "route",
+        Source::Pool => "pool",
+        Source::PoolDefault => "pool-default",
     }
     .into();
     r.b = name_or_ip(st.hosts.get(&s.router), s.router).into();

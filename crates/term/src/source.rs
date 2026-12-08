@@ -160,8 +160,12 @@ pub fn apply_snmp<'a>(
 ) -> String {
     let mut linked = 0;
     let mut names = std::collections::HashMap::new();
+    let mut cores = Vec::new();
     for h in hosts {
         r.apply(h);
+        if h.kind == scanner_core::DeviceKind::LteCore {
+            cores.push(h.clone());
+        }
         linked += usize::from(h.uplink.is_some());
         if let Some(n) = h.display_name() {
             names.insert(h.ip, n.to_string());
@@ -171,7 +175,8 @@ pub fn apply_snmp<'a>(
         0 => "SNMP: никто из оборудования не ответил (не та community или SNMP выключен)".into(),
         n => format!("SNMP: ответило {n}, привязано к портам {linked}"),
     };
-    let unknown = scanner_core::snmp::routes::unknown(&r.subnets, nets);
+    let found = scanner_core::lte::with_pools(&r.subnets, &cores);
+    let unknown = scanner_core::snmp::routes::unknown(&found, nets);
     if !unknown.is_empty() {
         let list: Vec<String> = unknown
             .iter()
@@ -180,11 +185,7 @@ pub fn apply_snmp<'a>(
                     .get(&s.router)
                     .cloned()
                     .unwrap_or_else(|| s.router.to_string());
-                let why = match s.source {
-                    scanner_core::snmp::routes::Source::Iface => "на интерфейсе",
-                    scanner_core::snmp::routes::Source::Route => "в маршрутах",
-                };
-                format!("{} ({why} {router})", s.cidr())
+                format!("{} ({} {router})", s.cidr(), s.source.why())
             })
             .collect();
         out.push_str(&format!(

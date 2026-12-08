@@ -156,7 +156,28 @@ pub fn build(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring) -> Vec<TopoN
         .find(|n| n.is_default)
         .or_else(|| nets.iter().find(|n| n.gateway.is_some()))
         .and_then(|n| n.gateway);
+    // Ветка LTE: станции под ядром, абоненты и их диапазон под станцией.
+    let on_map: Vec<&Host> = hosts
+        .iter()
+        .filter(|h| {
+            !gateways.contains(&h.ip.to_string())
+                && nets.iter().any(|n| n.id == h.network_id)
+                && !merged.contains_key(&h.ip)
+        })
+        .collect();
+    let lte = crate::lte::Branch::new(on_map.iter().copied());
     for net in nets {
+        // Диапазон абонентов — под станцией или ядром, если оно не в нём самом.
+        let lte_parent = lte
+            .parent(DeviceKind::LteUe)
+            .filter(|p| on_map.iter().any(|h| h.ip == *p && h.network_id != net.id))
+            .filter(|_| lte.is_subscriber_net(net, hosts));
+        if let Some(p) = lte_parent {
+            let mut n = node(net_id(&net.id), Role::Network, DeviceKind::Unknown);
+            n.parent = Some(host_id(&p.to_string()));
+            out.push(n);
+            continue;
+        }
         let via = if net.is_routed() {
             default_gw
         } else {
@@ -259,7 +280,14 @@ pub fn build(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring) -> Vec<TopoN
             let same_net = placed_ids.get(pid.as_str()) == Some(&h.network_id.as_str());
             (same_net && pid != id).then_some(pid)
         })();
-        let auto = by_rec.or(by_snmp);
+        // Станция под ядром, абонент под станцией — в той же подсети. Тоже
+        // важнее SNMP: абонент ходит по радио, MAC на порту — от ядра.
+        let by_lte = lte.parent(h.kind).and_then(|p| {
+            let pid = host_id(&p.to_string());
+            let same_net = placed_ids.get(pid.as_str()) == Some(&h.network_id.as_str());
+            (same_net && pid != id).then_some(pid)
+        });
+        let auto = by_rec.or(by_lte).or(by_snmp);
         let (parent, link) = match (wiring.parents.get(&host_key(h)), auto) {
             (Some(p), _) => manual_parent(p, &h.network_id, &id, &by_key),
             (None, Some(pid)) => (
@@ -579,5 +607,38 @@ mod tests {
             }
             assert_eq!(parent_of(&t, &cur), Some("net:eth0"));
         }
+    }
+
+    #[test]
+    fn lte_branch_core_station_subscribers() {
+        let pool = NetworkInfo {
+            id: "range-10.45.0.0".into(),
+            name: "10.45.0.0/24".into(),
+            addr: Ipv4Addr::new(10, 45, 0, 0),
+            prefix: 24,
+            if_index: 0,
+            gateway: None,
+            is_default: false,
+            ..net()
+        };
+        let mut ue = Host::new(Ipv4Addr::new(10, 45, 0, 2), pool.id.as_str());
+        ue.kind = DeviceKind::LteUe;
+        let hosts = vec![
+            host(70, DeviceKind::LteCore),
+            host(71, DeviceKind::Enb),
+            host(72, DeviceKind::LteUe),
+            ue,
+        ];
+        let t = build(&[net(), pool.clone()], &hosts, &Wiring::default());
+        assert_eq!(parent_of(&t, "host:10.0.0.71"), Some("host:10.0.0.70"));
+        assert_eq!(parent_of(&t, "host:10.0.0.72"), Some("host:10.0.0.71"));
+        assert_eq!(parent_of(&t, "net:range-10.45.0.0"), Some("host:10.0.0.71"));
+        assert_eq!(parent_of(&t, "host:10.45.0.2"), Some("net:range-10.45.0.0"));
+
+        // Два ядра — чья станция, не понять: всё как обычно.
+        let mut two = hosts.clone();
+        two.push(host(73, DeviceKind::LteCore));
+        let t = build(&[net(), pool], &two, &Wiring::default());
+        assert_eq!(parent_of(&t, "host:10.0.0.71"), Some("net:eth0"));
     }
 }

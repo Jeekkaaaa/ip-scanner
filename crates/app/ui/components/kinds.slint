@@ -13,6 +13,7 @@ export global Kinds {
         if kind == "phone" { return Theme.kind-phone; }
         if kind == "printer" { return Theme.kind-printer; }
         if kind == "camera" || kind == "recorder" { return Theme.kind-camera; }
+        if kind == "lte-core" || kind == "enb" || kind == "lte" { return Theme.kind-lte; }
         if kind == "media" { return Theme.kind-media; }
         if kind == "iot" { return Theme.kind-iot; }
         if kind == "internet" || kind == "network" { return Theme.ink-2; }
@@ -33,6 +34,9 @@ export global Kinds {
         if kind == "printer" { return @image-url("../icons/printer.svg"); }
         if kind == "camera" { return @image-url("../icons/cctv.svg"); }
         if kind == "recorder" { return @image-url("../icons/video.svg"); }
+        if kind == "lte-core" { return @image-url("../icons/antenna.svg"); }
+        if kind == "enb" { return @image-url("../icons/radio-tower.svg"); }
+        if kind == "lte" { return @image-url("../icons/signal.svg"); }
         if kind == "media" { return @image-url("../icons/tv.svg"); }
         if kind == "iot" { return @image-url("../icons/cpu.svg"); }
         if kind == "internet" { return @image-url("../icons/globe.svg"); }
@@ -47,6 +51,7 @@ export global Kinds {
         if key == "access-points" { return @tr("Точки доступа"); }
         if key == "wifi" { return @tr("Wi-Fi устройства"); }
         if key == "cameras" { return @tr("Камеры"); }
+        if key == "lte" { return "LTE"; }
         if key == "servers" { return @tr("Серверы и ВМ"); }
         if key == "computers" { return @tr("Компьютеры"); }
         if key == "printers" { return @tr("Принтеры"); }
@@ -60,7 +65,7 @@ export global Kinds {
         if key == "new" { return Theme.success; }
         if key == "gone" { return Theme.ink-3; }
         return tint(key == "routers" ? "router" : key == "switches" ? "switch" : key == "access-points" ? "ap"
-            : key == "wifi" ? "phone" : key == "cameras" ? "camera" : key == "servers" ? "server"
+            : key == "wifi" ? "phone" : key == "cameras" ? "camera" : key == "lte" ? "lte" : key == "servers" ? "server"
             : key == "computers" ? "pc" : key == "printers" ? "printer" : key == "home" ? "iot" : "unknown");
     }
 
@@ -77,6 +82,9 @@ export global Kinds {
         if kind == "printer" { return @tr("Принтер"); }
         if kind == "camera" { return @tr("Камера"); }
         if kind == "recorder" { return @tr("Регистратор"); }
+        if kind == "lte-core" { return @tr("Ядро LTE"); }
+        if kind == "enb" { return @tr("Станция LTE"); }
+        if kind == "lte" { return @tr("LTE-абонент"); }
         if kind == "media" { return @tr("ТВ и медиа"); }
         if kind == "iot" { return @tr("Умный дом"); }
         if kind == "internet" { return @tr("Интернет"); }

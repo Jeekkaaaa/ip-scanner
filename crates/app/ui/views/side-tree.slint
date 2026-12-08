@@ -27,6 +27,8 @@ export component SideTreeRow inherits Rectangle {
         : r.kind == "vlans" ? @tr("по таблицам MAC коммутаторов")
         : r.kind == "gateway" ? (r.flag ? @tr("{} · за ним:", r.a) : r.a)
         : r.kind == "range" ? @tr("За роутером: ping и порты, без MAC")
+        : r.kind == "suggest" && r.a == "pool" ? @tr("пул абонентов ядра {}", r.b)
+        : r.kind == "suggest" && r.a == "pool-default" ? @tr("пул Open5GS по умолчанию · ядро {}", r.b)
         : r.kind == "suggest" ? (r.a == "iface"
             ? (r.count > 0 ? @tr("на интерфейсе {} · в ARP: {}", r.b, r.count) : @tr("на интерфейсе {}", r.b))
             : (r.count > 0 ? @tr("в маршрутах {} · в ARP: {}", r.b, r.count) : @tr("в маршрутах {}", r.b)))
