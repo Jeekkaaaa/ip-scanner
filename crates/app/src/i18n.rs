@@ -62,6 +62,7 @@ fn t_in(ru: &'static str, en: bool) -> &'static str {
         "Телефон" => "Phone",
         "Принтер" => "Printer",
         "Камера" => "Camera",
+        "Регистратор" => "Recorder",
         "ТВ и медиа" => "TV and media",
         "Умный дом" => "Smart home",
         "Интернет" => "Internet",

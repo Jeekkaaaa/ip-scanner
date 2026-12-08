@@ -74,7 +74,7 @@ fn line(label: &str, value: impl Into<SharedString>) -> InfoLine {
 }
 
 /// Типы для выбора вручную, в порядке списка «Тип» в карточке (после «как угадано»).
-pub const KIND_CHOICES: [DeviceKind; 13] = [
+pub const KIND_CHOICES: [DeviceKind; 14] = [
     DeviceKind::Router,
     DeviceKind::Switch,
     DeviceKind::AccessPoint,
@@ -85,6 +85,7 @@ pub const KIND_CHOICES: [DeviceKind; 13] = [
     DeviceKind::Phone,
     DeviceKind::Printer,
     DeviceKind::Camera,
+    DeviceKind::Recorder,
     DeviceKind::Media,
     DeviceKind::Iot,
     DeviceKind::Unknown,
@@ -185,6 +186,18 @@ pub fn detail(h: &Host, nets: &[NetworkInfo], same_mac: &[std::net::Ipv4Addr]) -
     }
     if let Some(b) = &h.ssh_banner {
         facts.push(line("ssh", b.as_str()));
+    }
+    if let Some(c) = &h.camera {
+        if let Some(t) = c.title().or_else(|| c.brand.clone()) {
+            facts.push(line("cam", t));
+        }
+        if let Some(u) = &c.onvif {
+            facts.push(line("onvif", u.as_str()));
+        }
+        if c.rtsp {
+            let s = c.rtsp_server.as_deref().map(|s| format!(" · {s}"));
+            facts.push(line("rtsp", format!("554{}", s.unwrap_or_default())));
+        }
     }
     if !same_mac.is_empty() {
         let list: Vec<String> = same_mac.iter().map(|ip| ip.to_string()).collect();

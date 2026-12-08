@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use scanner_core::{HttpInfo, Mac, NetworkInfo, PingReply, Probes};
 
-use crate::{arp, banner, names, netbios, ping, ports, snmp};
+use crate::{arp, banner, names, netbios, onvif, ping, ports, snmp};
 
 pub struct SystemProbes {
     pinger: ping::Pinger,
@@ -92,6 +92,14 @@ impl Probes for SystemProbes {
 
     async fn ssh_banner(&self, ip: Ipv4Addr) -> Option<String> {
         banner::ssh_banner(ip).await
+    }
+
+    async fn onvif_discover(&self) -> Vec<(Ipv4Addr, String)> {
+        onvif::discover(&self.own).await
+    }
+
+    async fn rtsp_options(&self, ip: Ipv4Addr) -> Option<String> {
+        onvif::rtsp_options(ip).await
     }
 
     async fn snmp_walk(
