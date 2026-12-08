@@ -15,7 +15,9 @@ impl Ctl {
                     .map(|u| u.get_ssh_user().to_string())
                     .unwrap_or_else(|| "root".into());
                 self.remember_user(&user);
-                scanner_actions::ssh(ip, &user, 22).map(|_| ("ssh", format!("{user}@{ip}")))
+                let jump = self.jump_for(&host).map(|j| j.ip);
+                scanner_actions::ssh_via(ip, &user, 22, jump)
+                    .map(|_| ("ssh", format!("{user}@{ip}")))
             }
             "web" => match host.web_url() {
                 Some(url) => scanner_actions::web(&url).map(|_| ("web", url)),

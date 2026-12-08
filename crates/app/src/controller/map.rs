@@ -71,7 +71,10 @@ impl Ctl {
             .filter(|n| enabled.contains(n.id.as_str()))
             .cloned()
             .collect();
-        let found: HashSet<Ipv4Addr> = st.view.iter().copied().collect();
+        let found: HashSet<Ipv4Addr> = match &st.path {
+            Some(p) => p.clone(),
+            None => st.view.iter().copied().collect(),
+        };
         let collapsed = self.collapsed.borrow();
         let settings = self.settings.borrow();
         let view = map_view::View {

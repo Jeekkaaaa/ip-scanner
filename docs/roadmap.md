@@ -11,6 +11,7 @@ Tasks with checklists live in [GitLab issues](https://gitlab.jeekkaaaa.com/root/
 - Map: switches and access points, VMs under the hypervisor by MAC, manual "Connected to" wiring, "Tree", "Sideways", "Groups", "Sun" and "by VLAN" views, zoom no smaller than 75%, moving to the selected device, group and search filter with the chain to what was found, line legend, SVG and PNG.
 - SNMP v2c: MAC table by port, port names, LLDP neighbours, VLANs, trunks, PoE, port panel.
 - Connections: Proxmox (VM and container names), Portainer (Docker networks and containers), Zabbix 6.0–8.0 by file and via API with a map and a dashboard.
+- "How to reach": path to a device, jump host, `ssh -J` commands and tunnels.
 - Sidebar as a tree: networks, VLANs, gateway, ranges, Docker; "Found" by type filtering the table and the map.
 - `ipscan` in the terminal: `--cli`, `--json`, full-screen mode with a tree map, framed scheme.
 - English UI, update on a button with signature check, public release on GitLab and GitHub.
@@ -24,7 +25,6 @@ Tasks with checklists live in [GitLab issues](https://gitlab.jeekkaaaa.com/root/
 
 Demo: `docs/demo/ip-scanner-demo.html`.
 
-- "How to reach": path, jump host, SSH and web — #6.
 - Subnets found on routers — #7.
 - Cameras — #8.
 - Private LTE — #9.

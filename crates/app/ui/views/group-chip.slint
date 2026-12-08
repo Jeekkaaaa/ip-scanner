@@ -1,11 +1,12 @@
-// Плашка рядом с вкладками: выбранная слева группа и крестик, который снимает фильтр.
+// Плашка рядом с вкладками: что сейчас сужает таблицу или карту, крестик снимает.
 
 import { Theme } from "../theme.slint";
-import { Kinds } from "../components/kinds.slint";
 import { IconButton } from "../components/controls.slint";
 
-export component GroupChip inherits VerticalLayout {
-    in property <string> group;
+export component FilterChip inherits VerticalLayout {
+    in property <string> text;
+    // Путь до устройства — зелёная, группа — синяя.
+    in property <bool> path;
     callback clear();
     alignment: center;
     horizontal-stretch: 0;
@@ -13,24 +14,24 @@ export component GroupChip inherits VerticalLayout {
         height: 32px;
         width: chip-row.preferred-width;
         border-radius: 16px;
-        background: Theme.primary-subtle;
+        background: root.path ? Theme.success-subtle : Theme.primary-subtle;
         accessible-role: button;
-        accessible-label: @tr("Снять фильтр: {}", Kinds.group-title(root.group));
+        accessible-label: @tr("Снять фильтр: {}", root.text);
         accessible-action-default => { root.clear(); }
         chip-row := HorizontalLayout {
             padding-left: 12px;
             padding-right: 4px;
             spacing: 4px;
             Text {
-                text: Kinds.group-title(root.group);
-                color: Theme.primary;
+                text: root.text;
+                color: root.path ? Theme.success : Theme.primary;
                 font-size: Theme.t-label;
                 font-weight: 500;
                 vertical-alignment: center;
             }
             IconButton {
                 icon: @image-url("../icons/x.svg");
-                tooltip: @tr("Снять фильтр группы");
+                tooltip: root.path ? @tr("Скрыть путь") : @tr("Снять фильтр группы");
                 clicked => { root.clear(); }
             }
         }

@@ -48,6 +48,7 @@ fn t_in(ru: &'static str, en: bool) -> &'static str {
     match ru {
         "Определять автоматически" => "Detect automatically",
         "Напрямую к подсети" => "Directly to the subnet",
+        "Напрямую" => "Directly",
         "Новый коммутатор" => "New switch",
         "Новая точка доступа" => "New access point",
         "Коммутатор" => "Switch",

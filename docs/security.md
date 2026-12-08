@@ -54,7 +54,7 @@ All modes start only by a button or a command. There are no background or period
 
 ## What is stored
 
-`ip-scanner.json`: theme, view, SSH user name, disabled networks, port mode and the manual map wiring. The wiring holds the MAC addresses of devices that the user connected to a switch or access point by hand, the MAC of their network's gateway, and the names and types the user gave to devices (by MAC). Nothing else about the network is written to the file. Scan results live only in memory while the window is open. `ipscan` saves nothing.
+`ip-scanner.json`: theme, view, SSH user name, disabled networks, port mode and the manual map wiring. The wiring holds the MAC addresses of devices that the user connected to a switch or access point by hand, the MAC of their network's gateway, and the names and types the user gave to devices (by MAC), and the jump hosts picked in "How to reach" (device MAC → jump host MAC). Nothing else about the network is written to the file. Scan results live only in memory while the window is open. `ipscan` saves nothing.
 
 ## History
 
@@ -65,6 +65,8 @@ The window keeps the scan history in `ip-scanner-history.json` next to the setti
 Names, page titles, banners and NetBIOS names come from foreign devices and are treated as untrusted: they are only shown as text and never put into commands. Only the IP (parsed as an address), the port and the SSH user name go into commands, and the user name is checked: Latin letters, digits, `.`, `_`, `-`. The web interface is opened only by `http://` or `https://` to the device's own address. An HTTP response is limited to 32 KB and 1.8 s.
 
 An SSH user name cannot start with a hyphen, otherwise `ssh` would take it for one of its own flags.
+
+"How to reach" opens nothing by itself: a tunnel (`ssh -N -L`) starts only on a button press, in a terminal where the person logs in to the jump host, and closes with that window. Only addresses from the scan, the port and the checked user name go into the command.
 
 In the terminal (`ipscan`), strings from devices are stripped of control characters before output. Otherwise a device could send an escape sequence and reconfigure the terminal (change the title, replace text on the screen). JSON escapes them itself. Copying through OSC 52 sends the terminal only our own IPs, MACs and URLs.
 

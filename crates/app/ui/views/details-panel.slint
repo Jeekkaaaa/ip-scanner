@@ -5,6 +5,7 @@ import { Theme } from "../theme.slint";
 import { HostDetail, PanelPort } from "../types.slint";
 import { Icon, Button, Badge, IconButton, KeyFocus } from "../components/controls.slint";
 import { Kinds } from "../components/kinds.slint";
+import { Reach, ReachSection } from "reach.slint";
 
 component Fact inherits VerticalLayout {
     in property <string> label;
@@ -265,7 +266,20 @@ export component DetailsPanel inherits Rectangle {
                         clicked => { root.action("wol"); }
                     }
                 }
+                if !root.d.is-self && !Reach.open : HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("Как попасть");
+                        small: true;
+                        variant: "ghost";
+                        has-icon: true;
+                        icon: @image-url("../icons/git-fork.svg");
+                        clicked => { Reach.show(true); }
+                    }
+                }
             }
+
+            if Reach.open : ReachSection { }
 
             // Порты коммутатора (по SNMP)
             if root.d.panel.length > 0 : VerticalLayout {

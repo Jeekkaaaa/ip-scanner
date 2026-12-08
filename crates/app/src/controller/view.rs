@@ -36,11 +36,19 @@ impl Ctl {
     }
 
     pub(super) fn select(&self, ip: &str) {
-        self.st.borrow_mut().selected = ip.parse::<Ipv4Addr>().ok();
+        let ip_new = ip.parse::<Ipv4Addr>().ok();
+        // Другое устройство — его путь показываем, только если попросят.
+        if ip_new != self.st.borrow().selected
+            && let Some(ui) = self.ui()
+        {
+            ui.global::<crate::Reach>().set_open(false);
+        }
+        self.st.borrow_mut().selected = ip_new;
         if let Some(ui) = self.ui() {
             ui.set_selected_ip(ip.into());
         }
         self.refresh_detail();
+        self.refresh_reach();
         self.set_focus(true);
     }
 

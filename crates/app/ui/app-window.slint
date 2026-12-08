@@ -19,9 +19,10 @@ import { Zbx, ZabbixDialog } from "views/zabbix.slint";
 import { Upd } from "views/updates.slint";
 import { ExportMenu } from "views/export-menu.slint";
 import { Kinds } from "components/kinds.slint";
-import { GroupChip } from "views/group-chip.slint";
+import { FilterChip } from "views/group-chip.slint";
+import { Reach, ReachStep, ReachCmd } from "views/reach.slint";
 
-export { Theme, Zbx, Upd, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, Zbx, Upd, Reach, ReachStep, ReachCmd, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 component Tab inherits Rectangle {
     border-width: kf.focused ? 2px : 0px;
@@ -260,9 +261,14 @@ export component AppWindow inherits Window {
                     }
                 }
                 // Выбранная слева группа: таблица и карта показывают только её.
-                if root.group != "" : GroupChip {
-                    group: root.group;
+                if root.group != "" : FilterChip {
+                    text: Kinds.group-title(root.group);
                     clear => { root.set-group(""); }
+                }
+                if Reach.open : FilterChip {
+                    text: @tr("Путь до {}", Reach.target);
+                    path: true;
+                    clear => { Reach.show(false); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 SearchField {
@@ -322,7 +328,7 @@ export component AppWindow inherits Window {
                 focus-y: root.map-focus-y;
                 focus-seq: root.map-focus-seq;
                 fit-seq: root.map-fit-seq;
-                narrowed: root.filter != "" || root.group != "";
+                narrowed: root.filter != "" || root.group != "" || Reach.open;
             }
         }
 

@@ -24,6 +24,8 @@ pub struct Settings {
     pub notes: scanner_core::notes::Notes,
     /// Диапазоны за роутером или VPN: `10.10.0.0/24`.
     pub ranges: Vec<String>,
+    /// «Как попасть»: устройство → промежуточный узел (ключи по MAC, как в разводке).
+    pub jumps: std::collections::BTreeMap<String, String>,
     /// Свои порты сверх стандартного списка.
     pub extra_ports: Vec<u16>,
     /// «ru», «en» или пусто — по языку системы.

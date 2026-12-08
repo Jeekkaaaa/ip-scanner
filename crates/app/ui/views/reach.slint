@@ -1,0 +1,212 @@
+// «Как попасть»: путь до устройства, промежуточный узел и готовые команды.
+// Состояние — в глобальном Reach, чтобы не тянуть его через карточку и окно.
+
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button, IconButton } from "../components/controls.slint";
+
+// kind: me, gateway, network, gear, jump, target.
+export struct ReachStep {
+    kind: string,
+    name: string,
+    ip: string,
+    port: string,
+}
+
+// kind: ssh, web, rdp. then — что сделать, когда туннель поднят.
+export struct ReachCmd {
+    kind: string,
+    text: string,
+    then: string,
+}
+
+export global Reach {
+    in-out property <bool> open;
+    // Имя или адрес устройства — для плашки «Путь до …».
+    in property <string> target;
+    in property <[ReachStep]> steps;
+    in property <[ReachCmd]> cmds;
+    // «Напрямую», затем подсказанные узлы.
+    in property <[string]> jump-options;
+    in property <int> jump-index;
+    // Адрес веба через туннель; пусто — туннель не нужен.
+    in property <string> tunnel-url;
+    callback show(bool);
+    callback set-jump(int);
+    callback copy(string);
+    callback tunnel();
+    callback open-url(string);
+}
+
+component Label inherits Text {
+    color: Theme.ink-3;
+    font-size: Theme.t-label;
+    font-weight: 500;
+}
+
+component StepRow inherits HorizontalLayout {
+    in property <ReachStep> s;
+    in property <bool> last;
+    property <string> title: s.kind == "me" ? @tr("Этот компьютер")
+        : s.kind == "gateway" ? @tr("шлюз {}", s.name != "" ? s.name : s.ip)
+        : s.kind == "network" ? @tr("сеть {}", s.name)
+        : s.kind == "jump" ? @tr("{} — промежуточный узел", s.name != "" ? s.name : s.ip)
+        : s.name != "" ? s.name : s.ip;
+    property <string> sub: s.port != "" ? @tr("{} · порт {}", s.ip, s.port)
+        : s.kind == "gateway" || (s.name == "" && s.kind != "me") ? ""
+        : s.ip;
+    spacing: 10px;
+    // Рельс: точка шага и линия к следующему.
+    Rectangle {
+        width: 12px;
+        Rectangle {
+            x: 2px;
+            y: 4px;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: root.s.kind == "target" ? Theme.success : root.s.kind == "jump" ? Theme.warning : Theme.primary;
+        }
+        if !root.last : Rectangle {
+            x: 5px;
+            y: 14px;
+            width: 2px;
+            height: parent.height - 12px;
+            background: Theme.border-hover;
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        padding-bottom: root.last ? 0px : 10px;
+        spacing: 1px;
+        Text {
+            text: root.title;
+            color: Theme.ink;
+            font-size: 13px;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+        if root.sub != "" : Text {
+            text: root.sub;
+            color: Theme.ink-3;
+            font-size: Theme.t-caption;
+            font-family: Theme.mono;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component CmdRow inherits VerticalLayout {
+    in property <ReachCmd> c;
+    spacing: 4px;
+    Label {
+        text: root.c.kind == "ssh" ? "SSH" : root.c.kind == "web" ? @tr("Веб") : "RDP";
+    }
+    for line in root.c.then != "" ? [root.c.text, root.c.then] : [root.c.text] : Rectangle {
+        border-radius: Theme.r-sm;
+        background: Theme.widget;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 2px;
+            spacing: 4px;
+            Text {
+                text: line;
+                color: Theme.ink;
+                font-size: Theme.t-label;
+                font-family: Theme.mono;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: @image-url("../icons/copy.svg");
+                tooltip: @tr("Копировать команду");
+                clicked => { Reach.copy(line); }
+            }
+        }
+    }
+}
+
+export component ReachSection inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        Label {
+            text: Reach.jump-index > 0 ? @tr("Как попасть: через узел") : @tr("Как попасть: напрямую");
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        Button {
+            text: @tr("Скрыть");
+            small: true;
+            variant: "ghost";
+            clicked => { Reach.show(false); }
+        }
+    }
+    Rectangle {
+        border-radius: Theme.r-xl;
+        background: Theme.card;
+        VerticalLayout {
+            padding: 12px;
+            for s[i] in Reach.steps : StepRow {
+                s: s;
+                last: i == Reach.steps.length - 1;
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Label { text: @tr("Через узел"); }
+        ComboBox {
+            model: Reach.jump-options;
+            current-index: Reach.jump-index;
+            selected => { Reach.set-jump(self.current-index); }
+        }
+        Text {
+            text: Reach.jump-options.length > 1
+                ? @tr("Если из вашей сети порты закрыты, выберите узел, у которого есть доступ: первыми идут устройства с адресами в двух сетях. Пользователь — тот же, что для SSH.")
+                : @tr("Узлов с открытым SSH не нашлось.");
+            color: Theme.ink-3;
+            font-size: Theme.t-caption;
+            wrap: word-wrap;
+        }
+    }
+    for c in Reach.cmds : CmdRow { c: c; }
+    if Reach.cmds.length == 0 : Text {
+        text: @tr("Открытых портов для входа не нашлось.");
+        color: Theme.ink-3;
+        font-size: Theme.t-label;
+        wrap: word-wrap;
+    }
+    // Друг под другом: в ряд не помещаются в ширину карточки.
+    if Reach.tunnel-url != "" : VerticalLayout {
+        spacing: 6px;
+        alignment: start;
+        Button {
+            text: @tr("Поднять туннель");
+            small: true;
+            has-icon: true;
+            icon: @image-url("../icons/terminal.svg");
+            clicked => { Reach.tunnel(); }
+        }
+        Button {
+            text: @tr("Открыть в браузере");
+            small: true;
+            variant: "ghost";
+            has-icon: true;
+            icon: @image-url("../icons/external-link.svg");
+            clicked => { Reach.open-url(Reach.tunnel-url); }
+        }
+    }
+    if Reach.tunnel-url != "" : Text {
+        text: @tr("Туннель открывается в терминале: войдите на узел и не закрывайте окно, пока работаете с {}.", Reach.tunnel-url);
+        color: Theme.ink-3;
+        font-size: Theme.t-caption;
+        wrap: word-wrap;
+    }
+    Text {
+        text: @tr("На карте сейчас только этот путь; плашка «Путь до…» сверху его снимает.");
+        color: Theme.ink-3;
+        font-size: Theme.t-caption;
+        wrap: word-wrap;
+    }
+}

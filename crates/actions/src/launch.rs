@@ -46,6 +46,22 @@ mod os {
         )
     }
 
+    /// SSH: Windows Terminal, иначе PuTTY (только напрямую), иначе ssh в окне консоли.
+    pub fn ssh(args: &[&str], plain: Option<(&str, u16)>) -> Result {
+        if !has("wt.exe")
+            && let Some((target, port)) = plain
+            && has("putty.exe")
+        {
+            return spawn(Command::new("putty.exe").args([
+                "-ssh",
+                "-P",
+                &port.to_string(),
+                target,
+            ]));
+        }
+        terminal(args)
+    }
+
     pub fn rdp(ip: Ipv4Addr) -> Result {
         spawn(Command::new("mstsc").arg(format!("/v:{ip}")))
     }
@@ -122,4 +138,12 @@ mod os {
     }
 }
 
+/// SSH вне Windows — в эмуляторе терминала.
+#[cfg(not(windows))]
+pub fn ssh(args: &[&str], _plain: Option<(&str, u16)>) -> Result {
+    os::terminal(args)
+}
+
+#[cfg(windows)]
+pub use os::ssh;
 pub use os::{rdp, shares, terminal};
