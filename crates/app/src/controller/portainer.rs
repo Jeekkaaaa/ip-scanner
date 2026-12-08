@@ -97,6 +97,7 @@ impl Ctl {
             Ok(envs) => {
                 let ctrs: usize = envs.iter().map(|e| e.containers.len()).sum();
                 self.st.borrow_mut().docker = envs;
+                self.refresh_side();
                 self.toast("pt-done", &ctrs.to_string(), false);
                 self.wiring_changed();
             }

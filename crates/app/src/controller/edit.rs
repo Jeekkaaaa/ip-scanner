@@ -39,6 +39,8 @@ impl Ctl {
     }
 
     pub(super) fn remove_range(&self, id: &str) {
+        // Строки колонки помечены «net:», чтобы не путаться с другими ветками.
+        let id = id.strip_prefix("net:").unwrap_or(id);
         {
             let mut st = self.st.borrow_mut();
             st.nets.retain(|n| n.id != id);

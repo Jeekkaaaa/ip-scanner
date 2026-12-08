@@ -11,6 +11,7 @@ mod portainer;
 mod prefs;
 mod pve;
 mod scan;
+mod side;
 mod snmp;
 mod update;
 mod view;
@@ -32,7 +33,7 @@ use tokio::sync::mpsc;
 use crate::map_view::{self, Choice};
 use crate::settings::Settings;
 use crate::state::{Changes, State, Summary};
-use crate::{AppWindow, HostRow, InfoLine, MapEdge, MapNode, NetRow, Theme, Zbx, rows};
+use crate::{AppWindow, HostRow, InfoLine, MapEdge, MapNode, NetRow, SideRow, Theme, Zbx, rows};
 use scanner_core::query::SortKey;
 
 const TICK: Duration = Duration::from_millis(100);
@@ -46,6 +47,10 @@ pub struct Ctl {
     st: RefCell<State>,
     hosts: Rc<VecModel<HostRow>>,
     nets: Rc<VecModel<NetRow>>,
+    side_nets: Rc<VecModel<SideRow>>,
+    side_found: Rc<VecModel<SideRow>>,
+    /// Ветки колонки, раскрытые или свёрнутые человеком вопреки умолчанию.
+    side_flipped: RefCell<HashSet<String>>,
     map_nodes: Rc<VecModel<MapNode>>,
     map_edges: Rc<VecModel<MapEdge>>,
     rt: tokio::runtime::Handle,
@@ -108,6 +113,9 @@ pub fn install(
         st: RefCell::new(State::new(nets, settings.disabled_networks.clone())),
         hosts: Rc::new(VecModel::default()),
         nets: Rc::new(VecModel::default()),
+        side_nets: Rc::new(VecModel::default()),
+        side_found: Rc::new(VecModel::default()),
+        side_flipped: RefCell::new(HashSet::new()),
         map_nodes: Rc::new(VecModel::default()),
         map_edges: Rc::new(VecModel::default()),
         rt,
@@ -148,6 +156,8 @@ pub fn install(
     ctl.st.borrow_mut().notes = ctl.settings.borrow().notes.clone();
     ui.set_hosts(ModelRc::from(ctl.hosts.clone()));
     ui.set_networks(ModelRc::from(ctl.nets.clone()));
+    ui.set_side_nets(ModelRc::from(ctl.side_nets.clone()));
+    ui.set_side_found(ModelRc::from(ctl.side_found.clone()));
     ui.set_map_nodes(ModelRc::from(ctl.map_nodes.clone()));
     ui.set_map_edges(ModelRc::from(ctl.map_edges.clone()));
     ui.set_version(SharedString::from(format!(
@@ -158,6 +168,7 @@ pub fn install(
         let s = ctl.settings.borrow();
         ui.global::<Theme>().set_mode(s.theme);
         ui.set_view(s.view);
+        ui.set_sidebar_hidden(s.sidebar_hidden);
         ui.set_map_style(s.map_style.key().into());
         let lang = crate::i18n::choose(&s.language);
         crate::i18n::apply(lang);
@@ -246,6 +257,9 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_trust_pt, |c| c.trust_pt());
     on!(on_remove_range, |c, id| c.remove_range(&id));
     on!(on_set_kind, |c, i| c.set_kind(i as usize));
+    on!(on_side_toggle, |c, id| c.side_toggle(&id));
+    on!(on_set_group, |c, key| c.set_group(&key));
+    on!(on_toggle_sidebar, |c| c.toggle_sidebar());
     zabbix::wire(ui, ctl);
     update::wire(ui, ctl);
 }

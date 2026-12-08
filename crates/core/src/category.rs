@@ -93,6 +93,13 @@ pub fn of(h: &Host, behind_ap: bool) -> Category {
     }
 }
 
+/// Устройство висит на точке доступа: привязка по SNMP без порта к точке.
+pub fn behind_ap<'a>(h: &Host, get: impl Fn(std::net::Ipv4Addr) -> Option<&'a Host>) -> bool {
+    h.uplink.as_ref().is_some_and(|u| {
+        u.port.is_none() && get(u.parent).is_some_and(|p| p.kind == DeviceKind::AccessPoint)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

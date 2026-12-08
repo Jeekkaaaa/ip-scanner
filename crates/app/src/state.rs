@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 
+use scanner_core::groups::Group;
 use scanner_core::notes::Notes;
 use scanner_core::query::{self, SortKey};
 use scanner_core::{CancelToken, Host, NetworkInfo};
@@ -27,6 +28,8 @@ pub struct State {
     pub view: Vec<Ipv4Addr>,
     pub index: HashMap<Ipv4Addr, usize>,
     pub filter: String,
+    /// Группа «Найдено», выбранная в боковой колонке: сужает таблицу и карту.
+    pub group: Option<Group>,
     pub sort: SortKey,
     pub asc: bool,
     pub selected: Option<Ipv4Addr>,
@@ -56,6 +59,7 @@ impl State {
             view: vec![],
             index: HashMap::new(),
             filter: String::new(),
+            group: None,
             sort: SortKey::Ip,
             asc: true,
             selected: None,
@@ -95,7 +99,12 @@ impl State {
     }
 
     pub fn rebuild_view(&mut self) {
-        self.view = query::view(self.hosts.values(), &self.filter, self.sort, self.asc);
+        let hosts = &self.hosts;
+        let group = self.group;
+        let shown = hosts
+            .values()
+            .filter(|h| group.is_none_or(|g| g.contains(h, hosts)));
+        self.view = query::view(shown, &self.filter, self.sort, self.asc);
         self.index = self
             .view
             .iter()
@@ -106,6 +115,11 @@ impl State {
 
     pub fn selected_host(&self) -> Option<&Host> {
         self.selected.and_then(|ip| self.hosts.get(&ip))
+    }
+
+    /// Таблица и карта показывают не всё: поиск или группа.
+    pub fn narrowed(&self) -> bool {
+        !self.filter.trim().is_empty() || self.group.is_some()
     }
 
     pub fn found_in(&self, net_id: &str) -> usize {
@@ -164,5 +178,24 @@ mod tests {
         s.rebuild_view();
         assert_eq!(s.view.len(), 1);
         assert!(c.inserted);
+    }
+
+    #[test]
+    fn group_narrows_view_together_with_filter() {
+        let mut s = State::new(vec![], HashSet::new());
+        let mut c = Changes::default();
+        let mut sw = host(2, Some("core"));
+        sw.kind = DeviceKind::Switch;
+        s.upsert(sw, &mut c);
+        let mut pr = host(3, Some("core-print"));
+        pr.kind = DeviceKind::Printer;
+        s.upsert(pr, &mut c);
+        s.group = Group::parse("switches");
+        s.rebuild_view();
+        assert_eq!(s.view, vec![Ipv4Addr::new(10, 0, 0, 2)]);
+        s.filter = "print".into();
+        s.rebuild_view();
+        assert!(s.view.is_empty());
+        assert!(s.narrowed());
     }
 }

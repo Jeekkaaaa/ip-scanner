@@ -75,7 +75,7 @@ impl Ctl {
         let view = map_view::View {
             wiring: &settings.wiring,
             collapsed: &collapsed,
-            found: (!st.filter.is_empty()).then_some(&found),
+            found: st.narrowed().then_some(&found),
             by_vlan: self.by_vlan.get(),
             style: settings.map_style,
             docker: &st.docker,

@@ -1,85 +1,17 @@
-// Левая панель: какие сети сканировать, кнопка скана, ход; внизу — настройки.
+// Левая панель: кнопка скана и ход наверху, ниже дерево сетей и найденное по типам;
+// внизу — настройки.
 
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { NetRow } from "../types.slint";
+import { NetRow, SideRow } from "../types.slint";
 import { Upd, UpdateBadge } from "updates.slint";
-import { Button, Checkbox, ProgressBar, IconButton, Badge, TextField, KeyFocus } from "../components/controls.slint";
+import { SideTreeRow } from "side-tree.slint";
+import { Button, ProgressBar, TextField } from "../components/controls.slint";
 
-component NetCard inherits Rectangle {
-    border-width: kf.focused ? 2px : 0px;
-    border-color: Theme.focus;
-    in property <NetRow> net;
-    callback toggled();
-    callback remove();
-    border-radius: Theme.r-lg;
-    background: net.enabled ? Theme.card : ta.has-hover ? Theme.hover : transparent;
-    animate background { duration: 120ms; }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.toggled(); }
-    }
-    kf := KeyFocus { activate => { root.toggled(); } }
-    HorizontalLayout {
-        padding: 12px;
-        spacing: 10px;
-        VerticalLayout {
-            alignment: start;
-            padding-top: 1px;
-            Checkbox {
-                checked: root.net.enabled;
-                label: root.net.name;
-                toggled => { root.toggled(); }
-            }
-        }
-        VerticalLayout {
-            spacing: 2px;
-            horizontal-stretch: 1;
-            HorizontalLayout {
-                spacing: 6px;
-                Text {
-                    text: root.net.name;
-                    color: Theme.ink;
-                    font-size: 13px;
-                    font-weight: 600;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                }
-                if root.net.found > 0 : Badge {
-                    text: root.net.found;
-                    tone: "neutral";
-                }
-                if root.net.routed : IconButton {
-                    icon: @image-url("../icons/x.svg");
-                    tooltip: @tr("Убрать диапазон");
-                    clicked => { root.remove(); }
-                }
-            }
-            if !root.net.routed : Text {
-                text: root.net.cidr;
-                color: Theme.ink-2;
-                font-size: Theme.t-label;
-                font-family: Theme.mono;
-            }
-            if root.net.routed : Text {
-                text: @tr("За роутером: ping и порты, без MAC");
-                color: Theme.ink-3;
-                font-size: Theme.t-caption;
-                wrap: word-wrap;
-            }
-            if !root.net.routed : Text {
-                text: root.net.gateway == "" ? @tr("{} · шлюза нет", root.net.address) : @tr("{} · шлюз {}", root.net.address, root.net.gateway);
-                color: Theme.ink-3;
-                font-size: Theme.t-caption;
-                overflow: elide;
-            }
-            if root.net.truncated : Text {
-                text: @tr("Большая сеть: проверим /20 вокруг адреса");
-                color: Theme.warning;
-                font-size: Theme.t-caption;
-                wrap: word-wrap;
-            }
-        }
-    }
+component SectionTitle inherits Text {
+    font-size: Theme.t-label;
+    font-weight: 600;
+    color: Theme.ink-3;
 }
 
 export component Sidebar inherits Rectangle {
@@ -96,6 +28,12 @@ export component Sidebar inherits Rectangle {
     in property <int> last-new;
     in property <int> last-gone;
     in property <string> version;
+    in property <[SideRow]> side-nets;
+    in property <[SideRow]> side-found;
+    in property <string> selected-ip;
+    callback side-toggle(string);
+    callback set-group(string);
+    callback select-host(string);
     callback open-settings();
     callback open-updates();
     callback toggle-network(int);
@@ -127,38 +65,6 @@ export component Sidebar inherits Rectangle {
                 color: Theme.ink-3;
                 wrap: word-wrap;
             }
-        }
-
-        VerticalLayout {
-            spacing: 6px;
-            vertical-stretch: 1;
-            Text {
-                text: @tr("Сети компьютера");
-                font-size: Theme.t-label;
-                font-weight: 500;
-                color: Theme.ink-3;
-            }
-            if networks.length == 0 : Text {
-                text: @tr("Подключённых сетей с IPv4 не найдено");
-                color: Theme.ink-3;
-                font-size: Theme.t-label;
-                wrap: word-wrap;
-            }
-            for net[i] in networks : NetCard {
-                net: net;
-                toggled => { root.toggle-network(i); }
-                remove => { root.remove-range(net.id); }
-            }
-            range := TextField {
-                label: @tr("Добавить диапазон");
-                placeholder: @tr("+ диапазон: 10.10.0.0/24, Enter");
-                mono: true;
-                accepted(t) => {
-                    root.add-range(t);
-                    self.text = "";
-                }
-            }
-            Rectangle { vertical-stretch: 1; }
         }
 
         VerticalLayout {
@@ -201,6 +107,62 @@ export component Sidebar inherits Rectangle {
                 color: root.last-new > 0 ? Theme.success : Theme.ink-2;
                 font-size: Theme.t-label;
                 wrap: word-wrap;
+            }
+        }
+
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 6px;
+                alignment: start;
+                // Место под полосу прокрутки: она поверх содержимого.
+                padding-right: 12px;
+                SectionTitle { text: @tr("Сети"); }
+                if root.networks.length == 0 : Text {
+                    text: @tr("Подключённых сетей с IPv4 не найдено");
+                    color: Theme.ink-3;
+                    font-size: Theme.t-label;
+                    wrap: word-wrap;
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    for r in root.side-nets : SideTreeRow {
+                        r: r;
+                        toggle-open => { root.side-toggle(r.id); }
+                        toggle-check => { root.toggle-network(r.net-index); }
+                        remove => { root.remove-range(r.id); }
+                        activate => {
+                            if r.net-index >= 0 { root.toggle-network(r.net-index); }
+                            else if r.expandable { root.side-toggle(r.id); }
+                        }
+                    }
+                }
+                TextField {
+                    label: @tr("Добавить диапазон");
+                    placeholder: @tr("+ диапазон: 10.10.0.0/24, Enter");
+                    mono: true;
+                    accepted(t) => {
+                        root.add-range(t);
+                        self.text = "";
+                    }
+                }
+                if root.side-found.length > 0 : Rectangle { height: 8px; }
+                if root.side-found.length > 0 : SectionTitle {
+                    text: @tr("Найдено · {}", root.found);
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    for r in root.side-found : SideTreeRow {
+                        r: r;
+                        selected: r.kind == "group" ? r.checked : r.id == root.selected-ip;
+                        toggle-open => { root.side-toggle(r.id); }
+                        activate => {
+                            if r.kind == "group" { root.set-group(r.title); }
+                            else { root.select-host(r.id); }
+                        }
+                    }
+                }
             }
         }
 

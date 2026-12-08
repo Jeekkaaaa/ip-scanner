@@ -8,7 +8,7 @@ use super::names::tech_name;
 use super::templates::{SNMP_MACROS, templates};
 use super::{HostPlan, Interface, Options, Plan};
 use crate::category;
-use crate::model::{DeviceKind, Host, NetworkInfo};
+use crate::model::{Host, NetworkInfo};
 use crate::topology::Wiring;
 
 pub fn plan(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring, opts: &Options) -> Plan {
@@ -20,7 +20,7 @@ pub fn plan(nets: &[NetworkInfo], hosts: &[Host], wiring: &Wiring, opts: &Option
     let mut sorted: Vec<&Host> = hosts.iter().filter(|h| !h.offline && !h.is_self).collect();
     sorted.sort_by_key(|h| h.ip);
     for h in sorted {
-        let cat = category::of(h, behind_ap(h, &by_ip));
+        let cat = category::of(h, category::behind_ap(h, |ip| by_ip.get(&ip).copied()));
         if !opts.categories.contains(&cat) {
             continue;
         }
@@ -87,16 +87,6 @@ fn interfaces(templates: &[super::TemplateUse]) -> Vec<Interface> {
         out.push(Interface::Snmp);
     }
     out
-}
-
-/// Устройство висит на точке доступа: привязка без порта к точке.
-fn behind_ap(h: &Host, by_ip: &HashMap<Ipv4Addr, &Host>) -> bool {
-    h.uplink.as_ref().is_some_and(|u| {
-        u.port.is_none()
-            && by_ip
-                .get(&u.parent)
-                .is_some_and(|p| p.kind == DeviceKind::AccessPoint)
-    })
 }
 
 fn switch_name(ip: Ipv4Addr, by_ip: &HashMap<Ipv4Addr, &Host>) -> String {

@@ -78,6 +78,8 @@ impl Ctl {
         if let Some(ui) = self.ui() {
             ui.set_snmp_cols(st.hosts.values().any(|h| h.uplink.is_some()));
         }
+        drop(st);
+        self.refresh_side();
     }
 
     pub(super) fn refresh_nets(&self) {
@@ -96,6 +98,8 @@ impl Ctl {
         if !same {
             self.nets.set_vec(rows);
         }
+        drop(st);
+        self.refresh_side();
     }
 
     pub(super) fn refresh_progress(&self) {

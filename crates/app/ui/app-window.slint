@@ -8,7 +8,7 @@ import "./fonts/GeistMono.ttf";
 
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { NetRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine } from "types.slint";
+import { NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine } from "types.slint";
 import { SearchField, IconButton, Icon, Button, KeyFocus } from "components/controls.slint";
 import { Sidebar } from "views/sidebar.slint";
 import { HostsTable } from "views/hosts-table.slint";
@@ -20,7 +20,7 @@ import { Upd } from "views/updates.slint";
 import { ExportMenu } from "views/export-menu.slint";
 import { Kinds } from "components/kinds.slint";
 
-export { Theme, Zbx, Upd, NetRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, Zbx, Upd, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 component Tab inherits Rectangle {
     border-width: kf.focused ? 2px : 0px;
@@ -91,6 +91,15 @@ export component AppWindow inherits Window {
     in property <string> last-seconds;
     in property <bool> last-cancelled;
     in property <string> version;
+
+    // Боковая колонка: дерево сетей, группы «Найдено», выбранная группа.
+    in property <[SideRow]> side-nets;
+    in property <[SideRow]> side-found;
+    in property <string> group;
+    in property <bool> sidebar-hidden;
+    callback side-toggle(string);
+    callback set-group(string);
+    callback toggle-sidebar();
 
     // Таблица
     in property <[HostRow]> hosts;
@@ -176,7 +185,7 @@ export component AppWindow inherits Window {
     in-out property <int> settings-section: 0;
 
     HorizontalLayout {
-        Sidebar {
+        if !root.sidebar-hidden : Sidebar {
             networks: root.networks;
             scanning: root.scanning;
             progress: root.progress;
@@ -190,6 +199,12 @@ export component AppWindow inherits Window {
             last-seconds: root.last-seconds;
             last-cancelled: root.last-cancelled;
             version: root.version;
+            side-nets: root.side-nets;
+            side-found: root.side-found;
+            selected-ip: root.selected-ip;
+            side-toggle(id) => { root.side-toggle(id); }
+            set-group(k) => { root.set-group(k); }
+            select-host(ip) => { root.select-host(ip); }
             open-settings => { root.settings-open = true; }
             open-updates => { root.settings-section = 5; root.settings-open = true; }
             toggle-network(i) => { root.toggle-network(i); }
@@ -209,6 +224,15 @@ export component AppWindow inherits Window {
                 padding-left: 24px;
                 padding-right: 24px;
                 spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: @image-url("icons/panel-left.svg");
+                        tooltip: root.sidebar-hidden ? @tr("Показать боковую колонку") : @tr("Скрыть боковую колонку");
+                        active: root.sidebar-hidden;
+                        clicked => { root.toggle-sidebar(); }
+                    }
+                }
                 Rectangle {
                     border-radius: Theme.r-md;
                     background: Theme.widget;
@@ -226,6 +250,37 @@ export component AppWindow inherits Window {
                             icon: @image-url("icons/git-fork.svg");
                             active: root.view == 1;
                             clicked => { root.set-view(1); }
+                        }
+                    }
+                }
+                // Выбранная слева группа: таблица и карта показывают только её.
+                if root.group != "" : VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        height: 32px;
+                        width: chip-row.preferred-width;
+                        border-radius: 16px;
+                        background: Theme.primary-subtle;
+                        accessible-role: button;
+                        accessible-label: @tr("Снять фильтр: {}", Kinds.group-title(root.group));
+                        accessible-action-default => { root.set-group(""); }
+                        chip-row := HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 4px;
+                            spacing: 4px;
+                            Text {
+                                text: Kinds.group-title(root.group);
+                                color: Theme.primary;
+                                font-size: Theme.t-label;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                            IconButton {
+                                icon: @image-url("icons/x.svg");
+                                tooltip: @tr("Снять фильтр группы");
+                                clicked => { root.set-group(""); }
+                            }
                         }
                     }
                 }
@@ -255,7 +310,7 @@ export component AppWindow inherits Window {
                 sort-key: root.sort-key;
                 sort-asc: root.sort-asc;
                 scanning: root.scanning;
-                filtered: root.filter != "" && root.found > 0;
+                filtered: (root.filter != "" || root.group != "") && root.found > 0;
                 snmp-cols: root.snmp-cols;
                 select(ip) => { root.select-host(ip); }
                 open(ip) => { root.open-host(ip); }

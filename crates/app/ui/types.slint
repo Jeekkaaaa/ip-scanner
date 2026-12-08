@@ -13,6 +13,30 @@ export struct NetRow {
     routed: bool,
 }
 
+// Строка боковой колонки: дерево сетей или группа «Найдено» с устройствами.
+// kind: net, vlans, vlan, gateway, range, docker, docker-env, docker-net, group, device.
+// Подпись собирает .slint по kind: так она переводится, а Rust отдаёт только значения.
+export struct SideRow {
+    id: string,
+    kind: string,
+    title: string,
+    a: string,
+    b: string,
+    // -1 — счётчик не показывать.
+    count: int,
+    depth: int,
+    expandable: bool,
+    open: bool,
+    // Номер сети для галочки «сканировать»; -1 — галочки нет.
+    net-index: int,
+    checked: bool,
+    removable: bool,
+    // Тип устройства для цвета точки (Kinds.tint), у групп — ключ группы.
+    tint: string,
+    // net — большая сеть, проверим /20; docker-net — без выхода наружу.
+    flag: bool,
+}
+
 export struct HostRow {
     ip: string,
     name: string,
