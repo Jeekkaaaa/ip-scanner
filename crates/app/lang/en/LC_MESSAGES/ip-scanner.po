@@ -1109,3 +1109,9 @@ msgstr "in the system store"
 
 msgid "только в памяти"
 msgstr "memory only"
+
+msgid "Канал {}"
+msgstr "Channel {}"
+
+msgid "{} · канал {}"
+msgstr "{} · channel {}"

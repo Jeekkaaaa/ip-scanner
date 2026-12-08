@@ -6,8 +6,11 @@ import { Button, Icon, TextField } from "../components/controls.slint";
 import { Kinds } from "../components/kinds.slint";
 
 // state: "" — кадр есть, wait — ждём первый, auth — нужен пароль, none — кадра нет.
+// id: адрес устройства или «адрес/канал» у канала регистратора (channel > 0).
 export struct CamTile {
+    id: string,
     ip: string,
+    channel: int,
     name: string,
     kind: string,
     frame: image,
@@ -19,9 +22,20 @@ export global Cams {
     in property <[CamTile]> tiles;
     in-out property <string> user: "admin";
     in-out property <string> pass;
-    // Открытый крупно кадр: адрес, пусто — стена.
+    // Открытый крупно кадр: id плитки, пусто — стена.
     in-out property <string> big;
+    in property <string> big-ip;
+    in property <int> big-channel;
     in property <string> big-name;
+    // Название плитки и где она: имя, иначе «Канал N», иначе адрес.
+    public pure function title(name: string, ip: string, channel: int) -> string {
+        if name != "" { return name; }
+        if channel > 0 { return @tr("Канал {}", channel); }
+        ip
+    }
+    public pure function place(ip: string, channel: int) -> string {
+        channel > 0 ? @tr("{} · канал {}", ip, channel) : ip
+    }
     in property <image> big-frame;
     in property <bool> big-has-frame;
     callback login();
@@ -38,7 +52,7 @@ component Tile inherits Rectangle {
     border-color: Theme.focus;
     clip: true;
     accessible-role: button;
-    accessible-label: t.name != "" ? t.name : t.ip;
+    accessible-label: Cams.title(t.name, t.ip, t.channel);
     accessible-action-default => { clicked(); }
     kf-area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     VerticalLayout {
@@ -74,7 +88,7 @@ component Tile inherits Rectangle {
             padding-left: 10px;
             spacing: 8px;
             Text {
-                text: t.name != "" ? t.name : t.ip;
+                text: Cams.title(t.name, t.ip, t.channel);
                 color: Theme.ink;
                 font-size: Theme.t-label;
                 font-weight: 500;
@@ -82,7 +96,8 @@ component Tile inherits Rectangle {
                 horizontal-stretch: 1;
             }
             Text {
-                text: t.name != "" ? t.ip : "";
+                // У безымянного канала «Канал N» уже в названии.
+                text: t.name != "" ? Cams.place(t.ip, t.channel) : t.channel > 0 ? t.ip : "";
                 color: Theme.ink-3;
                 font-size: Theme.t-label;
                 font-family: Theme.mono;
@@ -142,7 +157,7 @@ export component CamerasView inherits Rectangle {
                 width: root.tile-w;
                 height: root.tile-h;
                 t: t;
-                clicked => { Cams.open(t.ip); }
+                clicked => { Cams.open(t.id); }
             }
         }
     }
@@ -167,14 +182,14 @@ export component CamerasView inherits Rectangle {
                     alignment: center;
                     horizontal-stretch: 1;
                     Text {
-                        text: Cams.big-name != "" ? Cams.big-name : Cams.big;
+                        text: Cams.title(Cams.big-name, Cams.big-ip, Cams.big-channel);
                         color: Theme.ink;
                         font-size: 15px;
                         font-weight: 600;
                         overflow: elide;
                     }
-                    if Cams.big-name != "" : Text {
-                        text: Cams.big;
+                    if Cams.big-name != "" || Cams.big-channel > 0 : Text {
+                        text: Cams.big-name != "" ? Cams.place(Cams.big-ip, Cams.big-channel) : Cams.big-ip;
                         color: Theme.ink-3;
                         font-size: Theme.t-label;
                         font-family: Theme.mono;

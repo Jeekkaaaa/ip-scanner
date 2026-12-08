@@ -298,5 +298,6 @@ fn demo_camera(h: &mut Host, i: usize) {
         onvif: Some(format!("http://{}/onvif/device_service", h.ip)),
         rtsp: true,
         rtsp_server: None,
+        via: None,
     });
 }
