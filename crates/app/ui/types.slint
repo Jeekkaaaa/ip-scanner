@@ -51,6 +51,8 @@ export struct HostRow {
     complete: bool,
     // По истории: был, но сейчас не ответил; появился впервые.
     offline: bool,
+    // Из прошлого скана, этим ещё не подтверждён.
+    stale: bool,
     is-new: bool,
     // По SNMP: порт коммутатора и VLAN (пусто — неизвестно).
     port: string,

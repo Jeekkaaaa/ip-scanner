@@ -34,6 +34,7 @@ pub fn host_row(h: &Host) -> HostRow {
         private_mac: h.private_mac(),
         complete: h.complete,
         offline: h.offline,
+        stale: false,
         is_new: h.is_new,
         port: h
             .uplink

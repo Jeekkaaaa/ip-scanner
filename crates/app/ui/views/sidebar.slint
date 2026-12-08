@@ -95,7 +95,7 @@ export component Sidebar inherits Rectangle {
                 text: root.scanning
                     ? (root.scanned < root.total ? @tr("Проверено {} из {} · найдено {}", root.scanned, root.total, root.found) : @tr("Уточняю имена и порты · найдено {}", root.found))
                     : !root.has-last ? @tr("Сеть ещё не сканировали")
-                    : root.last-cancelled ? @tr("Остановлено · найдено {}", root.last-found)
+                    : root.last-cancelled ? @tr("Остановлено · найдено {} · история и подключения не обновлены", root.last-found)
                     : @tr("Найдено {} за {} с", root.last-found, root.last-seconds);
                 color: Theme.ink-3;
                 font-size: Theme.t-label;

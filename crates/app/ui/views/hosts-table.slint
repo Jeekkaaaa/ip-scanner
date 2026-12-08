@@ -87,9 +87,10 @@ component Row inherits Rectangle {
     border-width: rk.focused ? 2px : 0px;
     border-color: Theme.focus;
     accessible-role: list-item;
-    opacity: host.offline && !selected ? 0.55 : 1;
+    opacity: (host.offline || host.stale) && !selected ? 0.55 : 1;
     accessible-label: (host.name != "" ? host.name + " " + host.ip : host.ip)
-        + (host.offline ? ", " + @tr("не в сети") : host.complete ? "" : ", " + @tr("данные ещё собираются"));
+        + (host.offline ? ", " + @tr("не в сети") : host.stale ? ", " + @tr("ещё не проверен в этом скане")
+            : host.complete ? "" : ", " + @tr("данные ещё собираются"));
     accessible-action-default => { select(); }
 
     ta := TouchArea {

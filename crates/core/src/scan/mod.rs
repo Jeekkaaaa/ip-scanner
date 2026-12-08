@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::sync::{Semaphore, mpsc};
@@ -23,126 +23,9 @@ use crate::pace::{Pace, Rng};
 use crate::ports;
 use crate::probe::Probes;
 
-/// Как проверять порты. Защита на устройствах (Defender, антивирусы, IDS)
-/// считает сканом портов пачку подключений к разным портам за долю секунды.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PortMode {
-    /// По одному порту с паузой, у восьми устройств сразу. Защита на устройстве
-    /// видит только подключения к себе, поэтому важна пауза, а не число устройств.
-    #[default]
-    Quiet,
-    /// Все порты разом у многих устройств: быстро, но защита может заметить.
-    Fast,
-    /// Без портов: только адреса, MAC, имена. Для чужих сетей.
-    Off,
-    /// «Без следов»: без портов, адреса вперемешку по одному с паузой 100–300 мс,
-    /// в своей сети — только ARP (и сначала то, что уже есть в таблице соседей),
-    /// имена — только через DNS-сервер сети. Дольше (/24 — около минуты), находит меньше.
-    Stealth,
-}
+mod options;
 
-impl PortMode {
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "quiet" => Some(Self::Quiet),
-            "fast" => Some(Self::Fast),
-            "off" => Some(Self::Off),
-            "stealth" => Some(Self::Stealth),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct ScanOptions {
-    pub ports: Vec<u16>,
-    pub alive_concurrency: usize,
-    pub detail_concurrency: usize,
-    /// Пауза между подключениями к портам одного устройства; ноль — все разом.
-    pub port_gap: Duration,
-    /// Режим «Без следов»: расписание запросов и тихие имена.
-    pub pace: Option<Pace>,
-}
-
-/// Пауза тихого режима: 24 порта растягиваются примерно на 3,6 с.
-pub const QUIET_PORT_GAP: Duration = Duration::from_millis(150);
-
-impl ScanOptions {
-    /// Добавить свои порты к стандартному списку (в режиме «без портов» — нет).
-    pub fn with_extra_ports(mut self, extra: &[u16]) -> Self {
-        if !self.ports.is_empty() {
-            for p in extra {
-                if !self.ports.contains(p) {
-                    self.ports.push(*p);
-                }
-            }
-        }
-        self
-    }
-
-    pub fn new(mode: PortMode) -> Self {
-        // alive_concurrency — сколько адресов ждут ответа одновременно. В тихом
-        // режиме не вся подсеть разом: пачка ICMP на /24 — правило «ICMP sweep» у IDS.
-        let (ports, alive_concurrency, detail_concurrency, port_gap, pace) = match mode {
-            PortMode::Quiet => (ports::default_ports(), 64, 8, QUIET_PORT_GAP, None),
-            PortMode::Fast => (ports::default_ports(), 256, 48, Duration::ZERO, None),
-            PortMode::Off => (vec![], 256, 16, Duration::ZERO, None),
-            PortMode::Stealth => (vec![], 32, 4, Duration::ZERO, Some(Pace::STEALTH)),
-        };
-        Self {
-            ports,
-            alive_concurrency,
-            detail_concurrency,
-            port_gap,
-            pace,
-        }
-    }
-
-    /// Сколько примерно займёт скан `targets` адресов; `None` — быстро, не о чем говорить.
-    pub fn estimate(&self, targets: usize) -> Option<Duration> {
-        self.pace
-            .map(|p| p.estimate(targets) + listen::QUIET + listen::AFTER_ASK)
-    }
-}
-
-impl Default for ScanOptions {
-    fn default() -> Self {
-        Self::new(PortMode::default())
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum ScanEvent {
-    Started {
-        total: usize,
-    },
-    /// Проверено адресов на «жив ли».
-    Progress {
-        done: usize,
-        total: usize,
-    },
-    /// Новое устройство или новые сведения о нём (заменяет прежнюю запись по IP).
-    Host(Box<Host>),
-    Finished {
-        found: usize,
-        elapsed_ms: u64,
-        cancelled: bool,
-    },
-}
-
-#[derive(Clone, Default)]
-pub struct CancelToken(Arc<AtomicBool>);
-
-impl CancelToken {
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
-    }
-}
+pub use options::{CancelToken, PortMode, QUIET_PORT_GAP, ScanEvent, ScanOptions};
 
 struct Ctx<P> {
     probes: Arc<P>,
@@ -193,8 +76,13 @@ pub async fn scan<P: Probes>(
 
     let neighbors: HashMap<_, _> = probes.neighbors().await.into_iter().collect();
     // «Без следов»: сначала слушаем, кто объявится сам, — только в своих сетях.
+    // Слушание длится секунды — «Стоп» прерывает и его.
     let heard: HashMap<Ipv4Addr, Heard> = if opts.pace.is_some() {
-        listen::collect(&probes.listen().await)
+        let packets = tokio::select! {
+            p = probes.listen() => p,
+            _ = cancel.cancelled() => vec![],
+        };
+        listen::collect(&packets)
             .into_iter()
             .filter(|(ip, _)| seen.contains(ip))
             .collect()
@@ -292,10 +180,22 @@ impl Pacer {
 async fn probe_one<P: Probes>(ctx: Arc<Ctx<P>>, ip: Ipv4Addr, net: Arc<NetworkInfo>) {
     let stealth = ctx.opts.pace.is_some();
     let known = ctx.neighbors.get(&ip).copied().filter(|_| !net.is_routed());
+    if ctx.cancel.is_cancelled() {
+        return;
+    }
+    // Очередь «Без следов»: после «Стоп» задачи в ней выходят, не дожидаясь
+    // своей паузы, и текущая пауза тоже прерывается.
     if let Some(p) = &ctx.pacer
         && known.is_none()
     {
-        p.lock().await.wait().await;
+        let mut pacer = p.lock().await;
+        if ctx.cancel.is_cancelled() {
+            return;
+        }
+        tokio::select! {
+            _ = pacer.wait() => {}
+            _ = ctx.cancel.cancelled() => return,
+        }
     }
     let alive = {
         let Ok(_permit) = ctx.alive_sem.acquire().await else {
@@ -620,6 +520,49 @@ mod tests {
             let d = w[1].2 - w[0].2;
             assert!(d + Duration::from_millis(3) >= gap, "пауза {d:?}");
         }
+    }
+
+    /// «Стоп» в «Без следов»: очередь с паузами не дожидается конца.
+    #[tokio::test]
+    async fn stealth_stop_is_quick() {
+        let net = NetworkInfo {
+            id: "eth0".into(),
+            name: "eth0".into(),
+            addr: Ipv4Addr::new(10, 0, 0, 1),
+            prefix: 24,
+            mac: None,
+            gateway: None,
+            gateway_mac: None,
+            dns: vec![],
+            is_default: true,
+            if_index: 1,
+        };
+        let mut opts = ScanOptions::new(PortMode::Stealth);
+        // Пауза 200 мс на 253 адреса — без отмены почти минута.
+        opts.pace = Some(Pace {
+            gap_min: Duration::from_millis(200),
+            gap_max: Duration::from_millis(200),
+            seed: 1,
+        });
+        let rec = Arc::new(Recorder::default());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let cancel = CancelToken::default();
+        let stop = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            stop.cancel();
+        });
+        let t = Instant::now();
+        scan(rec.clone(), vec![net], opts, tx, cancel).await;
+        assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
+        assert!(rec.0.lock().unwrap().len() < 10);
+        let mut cancelled = false;
+        while let Ok(ev) = rx.try_recv() {
+            if let ScanEvent::Finished { cancelled: c, .. } = ev {
+                cancelled = c;
+            }
+        }
+        assert!(cancelled);
     }
 
     #[test]

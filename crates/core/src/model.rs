@@ -96,9 +96,14 @@ impl NetworkInfo {
         u32::from(ip) & mask(self.prefix) == u32::from(self.network())
     }
 
-    /// Адреса для скана. Слишком большая сеть урезается до /20 вокруг своего адреса.
+    /// Адреса для скана. Своя слишком большая сеть урезается до /20 вокруг
+    /// своего адреса; диапазон, добавленный вручную (от /16), — целиком.
     pub fn scan_targets(&self) -> Vec<Ipv4Addr> {
-        let prefix = self.prefix.max(MAX_PREFIX_SPAN);
+        let prefix = if self.is_routed() {
+            self.prefix
+        } else {
+            self.prefix.max(MAX_PREFIX_SPAN)
+        };
         if prefix >= 31 {
             if !self.is_routed() {
                 return vec![];
@@ -114,7 +119,7 @@ impl NetworkInfo {
     }
 
     pub fn is_truncated(&self) -> bool {
-        self.prefix < MAX_PREFIX_SPAN
+        !self.is_routed() && self.prefix < MAX_PREFIX_SPAN
     }
 }
 
@@ -447,6 +452,12 @@ mod tests {
         assert_eq!(r.scan_targets().len(), 254);
         let one = NetworkInfo::range("10.10.0.5").unwrap();
         assert_eq!(one.scan_targets(), vec![Ipv4Addr::new(10, 10, 0, 5)]);
+        // Диапазон /16 — целиком, а не первые 4096 адресов.
+        let big = NetworkInfo::range("10.20.0.0/16").unwrap();
+        assert!(!big.is_truncated());
+        let t = big.scan_targets();
+        assert_eq!(t.len(), 65534);
+        assert_eq!(t.last(), Some(&Ipv4Addr::new(10, 20, 255, 254)));
         assert!(NetworkInfo::range("10.0.0.0/8").is_err());
         assert!(NetworkInfo::range("10.0.0/24").is_err());
     }

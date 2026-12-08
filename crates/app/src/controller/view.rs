@@ -83,7 +83,11 @@ impl Ctl {
             .view
             .iter()
             .filter_map(|ip| st.hosts.get(ip))
-            .map(rows::host_row)
+            .map(|h| {
+                let mut r = rows::host_row(h);
+                r.stale = st.stale.contains(&h.ip);
+                r
+            })
             .collect();
         self.hosts.set_vec(rows);
         if let Some(ui) = self.ui() {
@@ -121,7 +125,7 @@ impl Ctl {
         ui.set_scanning(st.scanning);
         ui.set_scanned(st.scanned as i32);
         ui.set_total(st.total as i32);
-        ui.set_found(st.hosts.len() as i32);
+        ui.set_found((st.hosts.len() - st.stale.len()) as i32);
         ui.set_progress(if st.total == 0 {
             0.0
         } else {
