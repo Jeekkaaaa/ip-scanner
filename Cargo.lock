@@ -2738,7 +2738,7 @@ dependencies = [
 
 [[package]]
 name = "ip-scanner"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "arboard",
  "directories",
@@ -4988,7 +4988,7 @@ dependencies = [
 
 [[package]]
 name = "scanner-actions"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "opener",
  "scanner-core",
@@ -4996,7 +4996,7 @@ dependencies = [
 
 [[package]]
 name = "scanner-core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -5005,7 +5005,7 @@ dependencies = [
 
 [[package]]
 name = "scanner-probes"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "md-5",
  "netdev",
@@ -5023,7 +5023,7 @@ dependencies = [
 
 [[package]]
 name = "scanner-term"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "ratatui",
  "scanner-actions",
