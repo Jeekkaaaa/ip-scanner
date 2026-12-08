@@ -91,6 +91,22 @@ pub fn web(url: &str) -> Result {
     opener::open(url).map_err(|e| ActionError::Launch(e.to_string()))
 }
 
+/// Видео камеры в VLC. Только `rtsp://` без пробелов и кавычек: ссылка уходит
+/// в командную строку. Пароля в ссылке нет — VLC спросит его сам.
+pub fn video(url: &str) -> Result {
+    let ok = url.starts_with("rtsp://")
+        && url.len() < 512
+        && !url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || "\"'`".contains(c));
+    if !ok {
+        return Err(ActionError::BadInput(
+            "ссылка на видео должна начинаться с rtsp://",
+        ));
+    }
+    launch::vlc(url)
+}
+
 pub fn rdp(ip: Ipv4Addr) -> Result {
     launch::rdp(ip)
 }

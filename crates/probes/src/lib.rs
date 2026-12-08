@@ -7,6 +7,8 @@
 
 mod arp;
 mod banner;
+pub mod camsnap;
+pub mod http_auth;
 pub mod https;
 mod interfaces;
 mod names;

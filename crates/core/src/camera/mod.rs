@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
 
+pub mod media;
+
 /// Что известно о камере или регистраторе без пароля.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CamInfo {
@@ -227,7 +229,7 @@ pub fn probe_message(id: &str, kind: &str) -> String {
 pub const PROBE_KINDS: [&str; 2] = ["dn:NetworkVideoTransmitter", "tds:Device"];
 
 /// Текст первого тега с таким локальным именем (`<x:Name …>текст</x:Name>`).
-fn tag_text<'a>(xml: &'a str, local: &str) -> Option<&'a str> {
+pub(crate) fn tag_text<'a>(xml: &'a str, local: &str) -> Option<&'a str> {
     let mut rest = xml;
     while let Some(i) = rest.find('<') {
         rest = &rest[i + 1..];

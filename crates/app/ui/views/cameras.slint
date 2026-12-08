@@ -1,0 +1,213 @@
+// Вкладка «Камеры»: стена кадров, крупно по щелчку, видео в VLC.
+// Кадры обновляются, только пока вкладка открыта. Пароль — только в памяти.
+
+import { Theme } from "../theme.slint";
+import { Button, Icon, TextField } from "../components/controls.slint";
+import { Kinds } from "../components/kinds.slint";
+
+// state: "" — кадр есть, wait — ждём первый, auth — нужен пароль, none — кадра нет.
+export struct CamTile {
+    ip: string,
+    name: string,
+    kind: string,
+    frame: image,
+    has-frame: bool,
+    state: string,
+}
+
+export global Cams {
+    in property <[CamTile]> tiles;
+    in-out property <string> user: "admin";
+    in-out property <string> pass;
+    // Открытый крупно кадр: адрес, пусто — стена.
+    in-out property <string> big;
+    in property <string> big-name;
+    in property <image> big-frame;
+    in property <bool> big-has-frame;
+    callback login();
+    callback open(string);
+    callback video(string);
+}
+
+component Tile inherits Rectangle {
+    in property <CamTile> t;
+    callback clicked();
+    border-radius: Theme.r-md;
+    background: Theme.card;
+    border-width: kf-area.has-hover ? 1px : 0px;
+    border-color: Theme.focus;
+    clip: true;
+    accessible-role: button;
+    accessible-label: t.name != "" ? t.name : t.ip;
+    accessible-action-default => { clicked(); }
+    kf-area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    VerticalLayout {
+        Rectangle {
+            vertical-stretch: 1;
+            background: #0b0f17;
+            if t.has-frame : Image {
+                width: parent.width;
+                height: parent.height;
+                source: t.frame;
+                image-fit: contain;
+            }
+            if !t.has-frame : VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon { source: Kinds.icon(t.kind); size: 22px; tint: #8b93a7; }
+                }
+                Text {
+                    horizontal-alignment: center;
+                    color: #8b93a7;
+                    font-size: Theme.t-label;
+                    wrap: word-wrap;
+                    text: t.state == "auth" ? @tr("Нужен пароль камеры")
+                        : t.state == "none" ? @tr("Кадр не отдаётся")
+                        : @tr("Жду кадр…");
+                }
+            }
+        }
+        HorizontalLayout {
+            padding: 8px;
+            padding-left: 10px;
+            spacing: 8px;
+            Text {
+                text: t.name != "" ? t.name : t.ip;
+                color: Theme.ink;
+                font-size: Theme.t-label;
+                font-weight: 500;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: t.name != "" ? t.ip : "";
+                color: Theme.ink-3;
+                font-size: Theme.t-label;
+                font-family: Theme.mono;
+            }
+        }
+    }
+}
+
+export component CamerasView inherits Rectangle {
+    // Сколько колонок помещается: плитка не уже 260 px.
+    property <int> cols: max(1, floor((self.width - 48px) / 276px));
+    property <length> tile-w: (self.width - 48px - (cols - 1) * 16px) / cols;
+    property <length> tile-h: tile-w * 9 / 16 + 34px;
+    VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-bottom: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            TextField {
+                width: 140px;
+                label: @tr("Пользователь камер");
+                placeholder: @tr("Пользователь");
+                text <=> Cams.user;
+                accepted => { Cams.login(); }
+            }
+            TextField {
+                width: 220px;
+                label: @tr("Пароль камер");
+                placeholder: @tr("Пароль");
+                secret: true;
+                text <=> Cams.pass;
+                accepted => { Cams.login(); }
+            }
+            Button {
+                text: @tr("Показать кадры");
+                variant: "primary";
+                clicked => { Cams.login(); }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: @tr("Один пароль для всех камер. Только в памяти, на диск не пишется.");
+                    color: Theme.ink-3;
+                    font-size: Theme.t-label;
+                }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: ceil(Cams.tiles.length / root.cols) * (root.tile-h + 16px);
+            for t[i] in Cams.tiles : Tile {
+                x: mod(i, root.cols) * (root.tile-w + 16px);
+                y: floor(i / root.cols) * (root.tile-h + 16px);
+                width: root.tile-w;
+                height: root.tile-h;
+                t: t;
+                clicked => { Cams.open(t.ip); }
+            }
+        }
+    }
+
+    // Крупный кадр поверх стены.
+    if Cams.big != "" : Rectangle {
+        background: Theme.canvas;
+        TouchArea { }
+        fs := FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if e.text == Key.Escape { Cams.open(""); return accept; }
+                reject
+            }
+        }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: Cams.big-name != "" ? Cams.big-name : Cams.big;
+                        color: Theme.ink;
+                        font-size: 15px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    if Cams.big-name != "" : Text {
+                        text: Cams.big;
+                        color: Theme.ink-3;
+                        font-size: Theme.t-label;
+                        font-family: Theme.mono;
+                    }
+                }
+                Button {
+                    text: @tr("Открыть видео в VLC");
+                    variant: "primary";
+                    clicked => { Cams.video(Cams.big); }
+                }
+                Button {
+                    text: @tr("Закрыть");
+                    clicked => { Cams.open(""); }
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                background: #0b0f17;
+                border-radius: Theme.r-md;
+                clip: true;
+                if Cams.big-has-frame : Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: Cams.big-frame;
+                    image-fit: contain;
+                }
+                if !Cams.big-has-frame : Text {
+                    text: @tr("Жду кадр…");
+                    color: #8b93a7;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

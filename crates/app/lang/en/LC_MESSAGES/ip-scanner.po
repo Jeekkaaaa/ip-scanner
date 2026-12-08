@@ -1028,3 +1028,36 @@ msgstr "The tunnel opens in a terminal: log in to the jump host and keep the win
 
 msgid "На карте сейчас только этот путь; плашка «Путь до…» сверху его снимает."
 msgstr "The map shows only this path now; the \"Path to…\" chip at the top removes it."
+
+msgid "Открываю видео {}"
+msgstr "Opening video {}"
+
+msgid "Нужен пароль камеры"
+msgstr "Camera password needed"
+
+msgid "Кадр не отдаётся"
+msgstr "No snapshot available"
+
+msgid "Жду кадр…"
+msgstr "Waiting for a frame…"
+
+msgid "Пользователь камер"
+msgstr "Camera user"
+
+msgid "Пользователь"
+msgstr "User"
+
+msgid "Пароль камер"
+msgstr "Camera password"
+
+msgid "Пароль"
+msgstr "Password"
+
+msgid "Показать кадры"
+msgstr "Show frames"
+
+msgid "Один пароль для всех камер. Только в памяти, на диск не пишется."
+msgstr "One password for all cameras. Kept in memory only, never written to disk."
+
+msgid "Открыть видео в VLC"
+msgstr "Open video in VLC"
