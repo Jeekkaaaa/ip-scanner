@@ -132,7 +132,9 @@ export component AppWindow inherits Window {
     callback set-snmp(string);
     in property <bool> snmp-on;
     callback set-link(int);
-    callback add-range(string);
+    in property <string> range-error;
+    callback add-range(string) -> bool;
+    callback range-edited();
     callback remove-range(string);
     callback scan-subnet(string);
     callback set-alias(string);
@@ -185,7 +187,9 @@ export component AppWindow inherits Window {
             open-settings => { root.settings-open = true; }
             open-updates => { root.settings-section = 5; root.settings-open = true; }
             toggle-network(i) => { root.toggle-network(i); }
-            add-range(t) => { root.add-range(t); }
+            range-error: root.range-error;
+            add-range(t) => { root.add-range(t) }
+            range-edited => { root.range-edited(); }
             remove-range(id) => { root.remove-range(id); }
             scan-subnet(c) => { root.scan-subnet(c); }
             start-scan => { root.start-scan(); }

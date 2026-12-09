@@ -1199,3 +1199,9 @@ msgstr "fair"
 
 msgid "слабый"
 msgstr "weak"
+
+msgid "Подсеть от /16 до /32, например 10.10.0.0/24, или один адрес"
+msgstr "A subnet from /16 to /32, e.g. 10.10.0.0/24, or a single address"
+
+msgid "Убрать диапазон? Нажмите ещё раз"
+msgstr "Remove the range? Press again"

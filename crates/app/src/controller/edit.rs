@@ -17,18 +17,41 @@ impl Ctl {
         self.wiring_changed();
     }
 
-    pub(super) fn add_range(&self, text: &str) {
+    /// Диапазон, введённый в поле: ошибка — под полем, текст остаётся (false).
+    pub(super) fn add_range_typed(&self, text: &str) -> bool {
         if text.trim().is_empty() {
-            return;
+            return false;
         }
-        let net = match NetworkInfo::range(text) {
-            Ok(n) => n,
-            Err(e) => return self.toast("error", &e, true),
+        let err = match self.add_range(text) {
+            Ok(()) => String::new(),
+            Err(e) => crate::i18n::error(&e),
         };
+        let ok = err.is_empty();
+        if let Some(ui) = self.ui() {
+            ui.set_range_error(err.into());
+        }
+        ok
+    }
+
+    pub(super) fn range_edited(&self) {
+        if let Some(ui) = self.ui()
+            && !ui.get_range_error().is_empty()
+        {
+            ui.set_range_error("".into());
+        }
+    }
+
+    /// Добавить диапазон; уже есть — ошибка «уже есть».
+    pub(super) fn add_range(&self, text: &str) -> Result<(), String> {
+        let net = NetworkInfo::range(text)?;
         {
             let mut st = self.st.borrow_mut();
-            if st.nets.iter().any(|n| n.id == net.id) {
-                return;
+            if st
+                .nets
+                .iter()
+                .any(|n| n.id == net.id || n.cidr() == net.name)
+            {
+                return Err(format!("уже есть: {}", net.name));
             }
             let mut s = self.settings.borrow_mut();
             s.ranges.push(net.name.clone());
@@ -36,12 +59,14 @@ impl Ctl {
             st.nets.push(net);
         }
         self.refresh_nets();
+        Ok(())
     }
 
     /// Подсеть, найденная у роутера: добавить диапазоном и сразу сканировать —
     /// это и есть команда человека на скан.
     pub(super) fn scan_subnet(&self, cidr: &str) {
-        self.add_range(cidr);
+        // Уже добавлен — просто сканируем.
+        let _ = self.add_range(cidr);
         if self.st.borrow().nets.iter().any(|n| n.cidr() == cidr) {
             self.start_scan();
         }

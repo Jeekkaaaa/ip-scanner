@@ -13,6 +13,7 @@ export component SideTreeRow inherits Rectangle {
     callback toggle-open();
     callback toggle-check();
     callback remove();
+    property <bool> remove-armed: false;
     callback scan();
     // Щелчок по строке: у группы — фильтр, у устройства — выбор, у ветки — раскрыть.
     callback activate();
@@ -177,13 +178,28 @@ export component SideTreeRow inherits Rectangle {
                 }
             }
         }
+        // Убрать диапазон — как другие удаления: первое нажатие взводит,
+        // второе в течение трёх секунд убирает.
         if root.r.removable : VerticalLayout {
             alignment: start;
             IconButton {
                 icon: @image-url("../icons/x.svg");
-                tooltip: @tr("Убрать диапазон");
-                clicked => { root.remove(); }
+                danger: root.remove-armed;
+                tooltip: root.remove-armed ? @tr("Убрать диапазон? Нажмите ещё раз") : @tr("Убрать диапазон");
+                clicked => {
+                    if root.remove-armed {
+                        root.remove-armed = false;
+                        root.remove();
+                    } else {
+                        root.remove-armed = true;
+                    }
+                }
             }
+        }
+        Timer {
+            interval: 3s;
+            running: root.remove-armed;
+            triggered => { root.remove-armed = false; }
         }
     }
 }

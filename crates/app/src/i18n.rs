@@ -118,6 +118,7 @@ fn error_in(msg: &str, en: bool) -> String {
     }
     const PREFIXES: &[(&str, &str)] = &[
         ("не порт: ", "not a port: "),
+        ("уже есть: ", "already added: "),
         ("своих портов не больше ", "custom ports, at most "),
         ("не число после «/»: ", "not a number after «/»: "),
         ("не адрес: ", "not an address: "),
