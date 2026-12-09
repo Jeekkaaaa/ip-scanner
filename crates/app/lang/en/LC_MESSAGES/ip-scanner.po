@@ -524,8 +524,8 @@ msgstr "set for this session · empty Enter to turn off"
 msgid "например, public · Enter"
 msgstr "for example, public · Enter"
 
-msgid "Только на время работы, на диск не пишется. По нему коммутаторы отдают порты и VLAN."
-msgstr "Kept for this session only, never written to disk. Switches use it to report ports and VLANs."
+msgid "В файл настроек не пишется; копия — в хранилище системы, если оно включено в «Подключениях». По нему коммутаторы отдают порты и VLAN."
+msgstr "It is not written to the settings file; a copy goes to the system key store if that is on in Connections. Switches give their ports and VLANs by it."
 
 msgid "Пользователь SSH по умолчанию"
 msgstr "Default SSH user"
@@ -599,8 +599,8 @@ msgstr "Remembered by MAC, so they survive address changes. Stored in ip-scanner
 msgid "Подключения"
 msgstr "Connections"
 
-msgid "Настройки лежат в ip-scanner.json рядом с программой. Пароли, community и токены в файл не пишутся."
-msgstr "Settings are stored in ip-scanner.json next to the program. Passwords, communities and tokens are never written to the file."
+msgid "Настройки лежат в ip-scanner.json рядом с программой (если там нельзя писать — в папке настроек пользователя). Пароли, community и токены в файл не пишутся."
+msgstr "Settings are stored in ip-scanner.json next to the program (if it cannot be written there, in the user's settings folder). Passwords, communities and tokens are never written to the file."
 
 msgid "Спрашиваю Portainer…"
 msgstr "Asking Portainer…"
@@ -1062,8 +1062,8 @@ msgstr "Password"
 msgid "Показать кадры"
 msgstr "Show frames"
 
-msgid "Один пароль для всех камер. Только в памяти, на диск не пишется."
-msgstr "One password for all cameras. Kept in memory only, never written to disk."
+msgid "Один пароль для всех камер. В файл настроек не пишется; копия — в хранилище системы, если оно включено в «Настройки → Подключения»."
+msgstr "One password for all cameras. It is not written to the settings file; a copy goes to the system key store if that is on in Settings → Connections."
 
 msgid "Открыть видео в VLC"
 msgstr "Open video in VLC"

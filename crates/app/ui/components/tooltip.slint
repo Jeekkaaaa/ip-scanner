@@ -1,0 +1,24 @@
+// Подсказка к кнопке: отдельным всплывающим окном, чтобы её не обрезали
+// колонки с прокруткой. Показывает и прячет хозяин (show/close).
+
+import { Theme } from "../theme.slint";
+
+export component Tooltip inherits PopupWindow {
+    in property <string> text;
+    close-policy: PopupClosePolicy.no-auto-close;
+    Rectangle {
+        background: Theme.ink;
+        border-radius: Theme.r-sm;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            Text {
+                text: root.text;
+                color: Theme.page;
+                font-size: Theme.t-caption;
+            }
+        }
+    }
+}

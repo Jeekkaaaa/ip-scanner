@@ -1,6 +1,7 @@
 // Базовые элементы в духе Nailhood: кнопки, флажок, бейдж, поле поиска, полоса хода.
 
 import { Theme } from "../theme.slint";
+import { Tooltip } from "tooltip.slint";
 
 export component Icon inherits Image {
     in property <color> tint: Theme.ink-2;
@@ -172,8 +173,7 @@ export component IconButton inherits Rectangle {
             if !self.has-hover { tip.close(); }
         }
     }
-    // Подсказка через полсекунды наведения. Отдельным всплывающим окном,
-    // чтобы её не обрезали колонки с прокруткой.
+    // Подсказка через полсекунды наведения (tooltip.slint).
     Timer {
         interval: 500ms;
         running: ta.has-hover && root.tooltip != "";
@@ -182,26 +182,7 @@ export component IconButton inherits Rectangle {
             tip.show();
         }
     }
-    tip := PopupWindow {
-        x: (root.width - self.width) / 2;
-        y: root.height + 4px;
-        close-policy: PopupClosePolicy.no-auto-close;
-        Rectangle {
-            background: Theme.ink;
-            border-radius: Theme.r-sm;
-            HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                padding-top: 4px;
-                padding-bottom: 4px;
-                Text {
-                    text: root.tooltip;
-                    color: Theme.page;
-                    font-size: Theme.t-caption;
-                }
-            }
-        }
-    }
+    tip := Tooltip { text: root.tooltip; x: (root.width - self.width) / 2; y: root.height + 4px; }
     Icon {
         source: root.icon;
         tint: root.danger ? Theme.danger : root.active ? Theme.primary : Theme.ink-2;
