@@ -1214,3 +1214,36 @@ msgstr "Copy path"
 
 msgid "Сохранены только строки под фильтром: {}"
 msgstr "Only the rows under the filter were saved: {}"
+
+msgid "Сохранено. Проверю после следующего скана."
+msgstr "Saved. I will check after the next scan."
+
+msgid "Сохранено. Проверю при предпросмотре отправки."
+msgstr "Saved. I will check at the send preview."
+
+msgid "Ключ есть, нужен адрес."
+msgstr "The key is set, the address is missing."
+
+msgid "Адрес есть, нужен ключ."
+msgstr "The address is set, the key is missing."
+
+msgid "Спрашиваю…"
+msgstr "Asking…"
+
+msgid "Ответил: сведения для {} устройств."
+msgstr "Answered: details for {} devices."
+
+msgid "Ответил: контейнеров {}."
+msgstr "Answered: {} containers."
+
+msgid "Ответил."
+msgstr "Answered."
+
+msgid "Отправлено."
+msgstr "Sent."
+
+msgid "Сертификат самоподписанный: сверьте отпечаток ниже."
+msgstr "The certificate is self-signed: check the fingerprint below."
+
+msgid "Ошибка: {}"
+msgstr "Error: {}"

@@ -7,6 +7,40 @@ import { ConnCard } from "settings-sections.slint";
 import { Zbx } from "zabbix.slint";
 import { Keys, PortainerFound } from "keys.slint";
 
+// Состояние подключений: ключ и значение пишет окно (controller/conn_status.rs).
+export global ConnState {
+    in property <string> pve-key;
+    in property <string> pve-arg;
+    in property <string> pt-key;
+    in property <string> pt-arg;
+    in property <string> zbx-key;
+    in property <string> zbx-arg;
+}
+
+// Строка состояния под заголовком карточки.
+component Status inherits Text {
+    in property <string> key;
+    in property <string> arg;
+    text: key == "saved" ? @tr("Сохранено. Проверю после следующего скана.")
+        : key == "saved-send" ? @tr("Сохранено. Проверю при предпросмотре отправки.")
+        : key == "need-url" ? @tr("Ключ есть, нужен адрес.")
+        : key == "need-key" ? @tr("Адрес есть, нужен ключ.")
+        : key == "asking" ? @tr("Спрашиваю…")
+        : key == "ok-pve" ? @tr("Ответил: сведения для {} устройств.", arg)
+        : key == "ok-pt" ? @tr("Ответил: контейнеров {}.", arg)
+        : key == "ok-zbx" ? @tr("Ответил.")
+        : key == "sent" ? @tr("Отправлено.")
+        : key == "cert" ? @tr("Сертификат самоподписанный: сверьте отпечаток ниже.")
+        : key == "error" ? @tr("Ошибка: {}", arg)
+        : "";
+    color: key == "error" ? Theme.danger
+        : key == "ok-pve" || key == "ok-pt" || key == "ok-zbx" || key == "sent" ? Theme.success
+        : key == "cert" ? Theme.warning
+        : Theme.ink-3;
+    font-size: Theme.t-caption;
+    wrap: word-wrap;
+}
+
 component Hint inherits Text {
     color: Theme.ink-3;
     font-size: Theme.t-caption;
@@ -91,6 +125,7 @@ export component ProxmoxCard inherits ConnCard {
     state: root.pve-on && root.pve-url != "" ? @tr("подключён") : @tr("не подключён");
     ok: root.pve-on && root.pve-url != "";
     Hint { text: @tr("Даёт имена ВМ и контейнеров, их номера и узел. Читается после ручного скана, только чтение."); }
+    if ConnState.pve-key != "" : Status { key: ConnState.pve-key; arg: ConnState.pve-arg; }
     Field {
         title: @tr("Адрес узла");
         format: @tr("https://адрес:8006");
@@ -140,6 +175,7 @@ export component PortainerCard inherits ConnCard {
     state: root.pt-on && root.pt-url != "" ? @tr("подключён") : @tr("не подключён");
     ok: root.pt-on && root.pt-url != "";
     Hint { text: @tr("Сети и контейнеры Docker внутри LXC и ВМ: снаружи их не видно, Docker прячет их за NAT. Только чтение."); }
+    if ConnState.pt-key != "" : Status { key: ConnState.pt-key; arg: ConnState.pt-arg; }
     Field {
         title: @tr("Адрес");
         format: @tr("https://адрес:9443");
@@ -184,6 +220,7 @@ export component ZabbixCard inherits ConnCard {
     state: Zbx.on && Zbx.url != "" ? @tr("подключён") : @tr("не подключён");
     ok: Zbx.on && Zbx.url != "";
     Hint { text: @tr("Узлы и карта прямо в Zabbix, без файла: «Экспорт → Отправить через API…». Перед отправкой — предпросмотр. Узлы, которые вы завели сами, не меняются."); }
+    if ConnState.zbx-key != "" : Status { key: ConnState.zbx-key; arg: ConnState.zbx-arg; }
     Field {
         title: @tr("Адрес веб-интерфейса");
         format: @tr("https://адрес или http://адрес/путь");

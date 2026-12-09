@@ -6,6 +6,7 @@
 
 mod actions;
 pub(crate) mod cams;
+mod conn_status;
 mod edit;
 mod keys;
 mod lte;

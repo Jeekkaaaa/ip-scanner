@@ -1,6 +1,7 @@
 //! Zabbix через API: предпросмотр и отправка по кнопке. Адрес и отпечаток —
 //! в настройках, токен — только в памяти.
 
+use super::conn_status::Conn;
 use super::*;
 use scanner_core::zabbix::{self, sync};
 use scanner_probes::{https, zabbix as api};
@@ -62,6 +63,7 @@ impl Ctl {
         if !url.is_empty()
             && let Err(e) = https::Endpoint::parse_api(&url, None)
         {
+            self.conn(Conn::Zbx, "error", &e);
             return self.toast("error", &e, true);
         }
         {
@@ -74,8 +76,9 @@ impl Ctl {
         }
         if let Some(ui) = self.ui() {
             ui.global::<Zbx>().set_plain(url.starts_with("http://"));
-            ui.global::<Zbx>().set_url(url.into());
+            ui.global::<Zbx>().set_url(url.clone().into());
         }
+        self.conn_saved(Conn::Zbx, &url, &self.zbx_token.borrow().clone());
     }
 
     pub(super) fn set_zbx_token(&self, text: &str) {
@@ -84,6 +87,8 @@ impl Ctl {
         if let Some(ui) = self.ui() {
             ui.global::<Zbx>().set_on(!text.trim().is_empty());
         }
+        let url = self.settings.borrow().zbx_url.clone();
+        self.conn_saved(Conn::Zbx, &url, text.trim());
     }
 
     pub(super) fn trust_zbx(&self) {
@@ -139,12 +144,17 @@ impl Ctl {
                 }
             }
         };
-        match r {
-            Ok(None) => self.toast("zbx-sent-hosts", "", false),
-            Ok(Some(0)) => self.toast("zbx-sent", "", false),
-            Ok(Some(n)) => self.toast("zbx-sent-links", &n.to_string(), false),
-            Err(e) => self.toast("error", &e, true),
-        }
+        let (key, arg) = match &r {
+            Ok(None) => ("zbx-sent-hosts", String::new()),
+            Ok(Some(0)) => ("zbx-sent", String::new()),
+            Ok(Some(n)) => ("zbx-sent-links", n.to_string()),
+            Err(e) => {
+                self.conn(Conn::Zbx, "error", e);
+                return self.toast("error", e, true);
+            }
+        };
+        self.conn(Conn::Zbx, "sent", "");
+        self.toast(key, &arg, false);
     }
 
     fn take_zabbix_state(&self) {
@@ -175,12 +185,17 @@ impl Ctl {
                             ui.set_settings_open(true);
                         }
                         *self.zbx_fp.borrow_mut() = Some(fp);
+                        self.conn(Conn::Zbx, "cert", "");
                     }
-                    None => self.toast("error", &e, true),
+                    None => {
+                        self.conn(Conn::Zbx, "error", &e);
+                        self.toast("error", &e, true);
+                    }
                 }
                 return;
             }
         };
+        self.conn(Conn::Zbx, "ok-zbx", "");
         let Ok(access) = self.zbx_access() else {
             return;
         };
