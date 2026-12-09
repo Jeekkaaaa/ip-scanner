@@ -94,7 +94,7 @@ Code layout: [docs/architecture.md](docs/architecture.md); rules and the release
 ## Third-party data
 
 - Inter, Literata and Geist Mono fonts — SIL OFL 1.1 (`crates/app/ui/fonts/OFL-*.txt`).
-- Lucide icons — ISC.
+- Lucide icons — ISC; some of them come from Feather under MIT (`crates/app/ui/icons/LICENSE-Lucide.txt`).
 - Vendor database — the public IEEE registry (MA-L/MA-M/MA-S), `data/oui.tsv`.
 - The interface is built with Slint under its royalty-free license.
 
