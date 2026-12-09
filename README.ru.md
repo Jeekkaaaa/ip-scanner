@@ -118,7 +118,7 @@ cargo test --workspace
 ## Лицензии сторонних данных
 
 - Шрифты Inter, Literata, Geist Mono — SIL OFL 1.1 (`crates/app/ui/fonts/OFL-*.txt`).
-- Иконки Lucide — ISC.
+- Иконки Lucide — ISC, часть из них взята из Feather под MIT (`crates/app/ui/icons/LICENSE-Lucide.txt`).
 - База производителей — публичный реестр IEEE (MA-L/MA-M/MA-S), `data/oui.tsv`.
 - Интерфейс на Slint — royalty-free лицензия; упоминание Slint — значком ниже.
 
