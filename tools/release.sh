@@ -44,7 +44,10 @@ cargo build --release -p scanner-term --target x86_64-unknown-linux-musl
 cp target/x86_64-unknown-linux-musl/release/ipscan dist/ipscan-linux-x86_64
 
 cd dist
-sha256sum "${ASSETS[@]:0:5}" > SHA256SUMS
+# Первая строка — версия выпуска: она под подписью, и программа сверяет её с
+# тегом, чтобы подписанный старый выпуск нельзя было выдать за новый.
+# Программы до v0.2.8 эту строку пропускают (не похожа на сумму).
+{ echo "# ip-scanner $V"; sha256sum "${ASSETS[@]:0:5}"; } > SHA256SUMS
 openssl pkeyutl -sign -inkey "$KEY" -rawin -in SHA256SUMS -out SHA256SUMS.sig
 openssl pkey -in "$KEY" -pubout > .pub.pem
 openssl pkeyutl -verify -pubin -inkey .pub.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig >/dev/null

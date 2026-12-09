@@ -182,6 +182,10 @@ fn error_in(msg: &str, en: bool) -> String {
         ("в выпуске ", "release "),
         ("не разобрался файл ", "could not read the file "),
         ("не прочитался файл ", "could not open the file "),
+        (
+            "список сумм от версии ",
+            "the checksum list is from version ",
+        ),
         ("ответ GitHub: ", "GitHub reply: "),
         ("непонятная версия выпуска: ", "unclear release version: "),
         ("не HTTPS: ", "not HTTPS: "),
@@ -211,6 +215,9 @@ fn error_in(msg: &str, en: bool) -> String {
                     " — сверьте и задайте явно",
                     " — check it and set it explicitly",
                 )
+                .replace(", а выпуск ", ", but the release is ")
+                .replace("версии выпуска", "release version")
+                .replace(" — ставить не буду", " — not installing")
                 .replace(": копия в ", ": a copy is in ")
                 .replace(
                     ", остальное — по умолчанию",
@@ -294,6 +301,17 @@ mod tests {
             "objects.githubusercontent.com: replied 502"
         );
         assert_eq!(error_in("обрезанный ответ", true), "a cut-off reply");
+        assert_eq!(
+            error_in(
+                "список сумм от версии 0.2.8, а выпуск 0.3.0 — ставить не буду",
+                true
+            ),
+            "the checksum list is from version 0.2.8, but the release is 0.3.0 — not installing"
+        );
+        assert_eq!(
+            error_in("в списке сумм нет версии выпуска — ставить не буду", true),
+            "the checksum list has no release version — not installing"
+        );
         assert_eq!(
             error_in(
                 "не разобрался файл ip-scanner.json: копия в ip-scanner.json.bak, остальное — по умолчанию",

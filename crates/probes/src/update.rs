@@ -87,8 +87,9 @@ pub async fn fetch_verified(release: &Release, name: &str) -> Result<Vec<u8>, St
     let sums = download(&link(up::SUMS)?, short).await?;
     let sig = download(&link(up::SUMS_SIG)?, short).await?;
     verify_sums(&sums, &sig)?;
-    let want = up::sum_for(&String::from_utf8_lossy(&sums), name)
-        .ok_or_else(|| format!("в списке сумм нет {name}"))?;
+    let sums = String::from_utf8_lossy(&sums);
+    up::check_sums_version(&sums, &release.version)?;
+    let want = up::sum_for(&sums, name).ok_or_else(|| format!("в списке сумм нет {name}"))?;
     let bytes = download(&link(name)?, Duration::from_secs(600)).await?;
     let got = ring::digest::digest(&ring::digest::SHA256, &bytes);
     if got.as_ref() != want {

@@ -129,6 +129,25 @@ pub fn sum_for(sums: &str, name: &str) -> Option<[u8; 32]> {
     })
 }
 
+/// Версия выпуска из первой строки `SHA256SUMS`: `# ip-scanner v0.2.9` → «0.2.9».
+pub fn sums_version(sums: &str) -> Option<&str> {
+    let v = sums.lines().next()?.trim().strip_prefix("# ip-scanner v")?;
+    parse_version(v).map(|_| v)
+}
+
+/// Подписанный список сумм — от этого выпуска. Списка без версии (выпуски до
+/// v0.2.9) не принимаем: любой выпуск новее нашего её уже несёт, а без неё
+/// старый подписанный выпуск можно выдать за новый.
+pub fn check_sums_version(sums: &str, release: &str) -> Result<(), String> {
+    match sums_version(sums) {
+        Some(v) if v == release => Ok(()),
+        Some(v) => Err(format!(
+            "список сумм от версии {v}, а выпуск {release} — ставить не буду"
+        )),
+        None => Err("в списке сумм нет версии выпуска — ставить не буду".into()),
+    }
+}
+
 fn parse_hex32(hex: &str) -> Option<[u8; 32]> {
     if hex.len() != 64 {
         return None;
@@ -192,5 +211,24 @@ mod tests {
         assert_eq!(sum_for(&text, "ipscan.exe"), Some([0x0f; 32]));
         assert_eq!(sum_for(&text, "ipscan"), None);
         assert_eq!(sum_for("zz  x", "x"), None);
+    }
+
+    #[test]
+    fn sums_carry_release_version() {
+        let sums = format!("# ip-scanner v0.2.9\n{}  ip-scanner.exe\n", "a".repeat(64));
+        assert_eq!(sums_version(&sums), Some("0.2.9"));
+        // Строка версии не мешает суммам.
+        assert_eq!(sum_for(&sums, "ip-scanner.exe"), Some([0xaa; 32]));
+        assert!(check_sums_version(&sums, "0.2.9").is_ok());
+        // Подписанный список другого выпуска под чужим тегом — отказ.
+        assert!(
+            check_sums_version(&sums, "0.3.0")
+                .unwrap_err()
+                .contains("0.2.9")
+        );
+        // Старый список без версии — отказ.
+        let old = format!("{}  ip-scanner.exe\n", "a".repeat(64));
+        assert!(check_sums_version(&old, "0.3.0").is_err());
+        assert_eq!(sums_version("# ip-scanner vx.y\n"), None);
     }
 }
