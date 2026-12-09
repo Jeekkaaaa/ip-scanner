@@ -101,7 +101,10 @@ export component SettingsDialog inherits Rectangle {
         drop-shadow-blur: 40px;
         drop-shadow-offset-y: 16px;
         drop-shadow-color: #00000080;
-        clip: true;
+        // Без `clip`: FemtoVG рисует обрезку по скруглённым углам в отдельную
+        // текстуру, и на части видеокарт Windows при масштабе 125–150 % окно
+        // выходило белым с размытыми буквами. Содержимое за край не выходит,
+        // ScrollView обрезает себя сам.
         // Щелчки внутри окна не закрывают его.
         TouchArea { }
         VerticalLayout {

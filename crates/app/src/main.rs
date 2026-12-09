@@ -25,9 +25,24 @@ fn main() -> Result<(), slint::PlatformError> {
         .build()
         .expect("не удалось запустить рантайм tokio");
 
+    pick_renderer()?;
     let ui = AppWindow::new()?;
     let _ctl = controller::install(&ui, rt.handle().clone(), demo::from_args());
     let result = ui.run();
     rt.shutdown_background();
     result
+}
+
+/// Программный рендерер по умолчанию. FemtoVG (OpenGL) на части видеокарт
+/// Windows путал символы в кэше («Ligh:» вместо «Light») и рисовал окна со
+/// скруглённой обрезкой белыми; программный выглядит одинаково везде, а для
+/// таблиц и карты его хватает. `SLINT_BACKEND=winit-femtovg` вернёт OpenGL.
+fn pick_renderer() -> Result<(), slint::PlatformError> {
+    if std::env::var_os("SLINT_BACKEND").is_some() {
+        return Ok(());
+    }
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name("software".into())
+        .select()
 }
