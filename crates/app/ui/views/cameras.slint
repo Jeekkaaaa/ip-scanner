@@ -1,5 +1,5 @@
 // Вкладка «Камеры»: стена кадров, крупно по щелчку, видео в VLC.
-// Кадры обновляются, только пока вкладка открыта. Пароль — только в памяти.
+// Кадры обновляются, только пока вкладка открыта. Пароль в файл не пишется (копия — в хранилище системы).
 
 import { Theme } from "../theme.slint";
 import { Button, Icon, TextField } from "../components/controls.slint";
@@ -152,7 +152,7 @@ export component CamerasView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 Text {
-                    text: @tr("Один пароль для всех камер. Только в памяти, на диск не пишется.");
+                    text: @tr("Один пароль для всех камер. В файл настроек не пишется; копия — в хранилище системы, если оно включено в «Настройки → Подключения».");
                     color: Theme.ink-3;
                     font-size: Theme.t-label;
                 }

@@ -1,6 +1,7 @@
 //! Proxmox: имена ВМ и контейнеров после ручного скана. Адрес и отпечаток
 //! сертификата — в настройках, токен — только в памяти, как community SNMP.
 
+use super::conn_status::Conn;
 use super::*;
 use scanner_probes::https;
 
@@ -22,6 +23,7 @@ impl Ctl {
         if !url.is_empty()
             && let Err(e) = https::Endpoint::parse(&url, None)
         {
+            self.conn(Conn::Pve, "error", &e);
             return self.toast("error", &e, true);
         }
         {
@@ -30,9 +32,10 @@ impl Ctl {
                 // Другой узел — прежний отпечаток к нему не относится.
                 s.pve_pin.clear();
             }
-            s.pve_url = url;
+            s.pve_url = url.clone();
             s.save();
         }
+        self.conn_saved(Conn::Pve, &url, &self.pve_token.borrow().clone());
         self.start_pve();
     }
 
@@ -42,6 +45,8 @@ impl Ctl {
         if let Some(ui) = self.ui() {
             ui.set_pve_on(!text.trim().is_empty());
         }
+        let url = self.settings.borrow().pve_url.clone();
+        self.conn_saved(Conn::Pve, &url, text.trim());
         self.start_pve();
     }
 
@@ -80,7 +85,10 @@ impl Ctl {
             .flatten();
         let access = match scanner_probes::pve::Access::new(&url, &token, pin) {
             Ok(a) => a,
-            Err(e) => return self.toast("error", &e, true),
+            Err(e) => {
+                self.conn(Conn::Pve, "error", &e);
+                return self.toast("error", &e, true);
+            }
         };
         let api_ip = access.endpoint.host.parse().ok();
         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -91,6 +99,7 @@ impl Ctl {
             let _ = tx.send(r);
         });
         *self.pve_rx.borrow_mut() = Some(rx);
+        self.conn(Conn::Pve, "asking", "");
         self.toast("pve-asking", "", false);
     }
 
@@ -116,6 +125,7 @@ impl Ctl {
                     let mut st = self.st.borrow_mut();
                     scanner_core::pve::apply(st.hosts.values_mut(), &cluster, api_ip)
                 };
+                self.conn(Conn::Pve, "ok-pve", &n.to_string());
                 self.toast("pve-done", &n.to_string(), false);
                 self.refresh_all();
             }
@@ -126,8 +136,12 @@ impl Ctl {
                         ui.set_pve_fp(https::fingerprint_text(&fp).into());
                     }
                     *self.pve_fp.borrow_mut() = Some(fp);
+                    self.conn(Conn::Pve, "cert", "");
                 }
-                None => self.toast("error", &e, true),
+                None => {
+                    self.conn(Conn::Pve, "error", &e);
+                    self.toast("error", &e, true);
+                }
             },
         }
     }

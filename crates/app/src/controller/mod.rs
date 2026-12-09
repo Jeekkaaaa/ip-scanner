@@ -6,6 +6,7 @@
 
 mod actions;
 pub(crate) mod cams;
+mod conn_status;
 mod edit;
 mod keys;
 mod lte;
@@ -270,7 +271,11 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_set_link, |c, i| c.set_link(i as usize));
     on!(on_remove_node, |c, id| c.remove_node(&id));
     on!(on_set_alias, |c, text| c.set_alias(&text));
-    on!(on_add_range, |c, text| c.add_range(&text));
+    let w = Rc::downgrade(ctl);
+    ui.on_add_range(move |text| w.upgrade().is_some_and(|c| c.add_range_typed(&text)));
+    on!(on_range_edited, |c| c.range_edited());
+    on!(on_toast_folder, |c, p| c.show_folder(&p));
+    on!(on_toast_copy, |c, p| c.copy(&p));
     on!(on_fold_node, |c, id| c.fold_node(&id));
     on!(on_toggle_vlan_view, |c| c.toggle_vlan_view());
     on!(on_set_map_style, |c, s| c.set_map_style(&s));
@@ -310,6 +315,7 @@ impl Ctl {
             arg.to_string()
         };
         let arg = arg.as_str();
+        ui.set_toast_file("".into());
         ui.set_toast_key(key.into());
         ui.set_toast_arg(arg.into());
         ui.set_toast_error(error);

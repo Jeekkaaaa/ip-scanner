@@ -107,6 +107,14 @@ pub fn video(url: &str) -> Result {
     launch::vlc(url)
 }
 
+/// Папка, где лежит файл, в проводнике системы.
+pub fn folder(file: &std::path::Path) -> Result {
+    let dir = file
+        .parent()
+        .ok_or(ActionError::BadInput("у файла нет папки"))?;
+    opener::open(dir).map_err(|e| ActionError::Launch(e.to_string()))
+}
+
 pub fn rdp(ip: Ipv4Addr) -> Result {
     launch::rdp(ip)
 }

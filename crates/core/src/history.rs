@@ -121,14 +121,18 @@ impl History {
     }
 }
 
-/// «5 мин назад», «3 ч назад», «2 дн назад» — без часового пояса.
-pub fn ago(then: i64, now: i64) -> String {
+/// «5 мин назад», «3 ч назад», «2 дн назад» — без часового пояса; `en` — по-английски.
+pub fn ago(then: i64, now: i64, en: bool) -> String {
     let d = (now - then).max(0);
-    match d {
-        0..60 => "только что".into(),
-        60..3600 => format!("{} мин назад", d / 60),
-        3600..86400 => format!("{} ч назад", d / 3600),
-        _ => format!("{} дн назад", d / 86400),
+    match (d, en) {
+        (0..60, false) => "только что".into(),
+        (0..60, true) => "just now".into(),
+        (60..3600, false) => format!("{} мин назад", d / 60),
+        (60..3600, true) => format!("{} min ago", d / 60),
+        (3600..86400, false) => format!("{} ч назад", d / 3600),
+        (3600..86400, true) => format!("{} h ago", d / 3600),
+        (_, false) => format!("{} дн назад", d / 86400),
+        (_, true) => format!("{} d ago", d / 86400),
     }
 }
 
@@ -182,8 +186,9 @@ mod tests {
 
     #[test]
     fn ago_words() {
-        assert_eq!(ago(0, 30), "только что");
-        assert_eq!(ago(0, 7200), "2 ч назад");
-        assert_eq!(ago(0, 3 * 86400), "3 дн назад");
+        assert_eq!(ago(0, 30, false), "только что");
+        assert_eq!(ago(0, 7200, false), "2 ч назад");
+        assert_eq!(ago(0, 3 * 86400, false), "3 дн назад");
+        assert_eq!(ago(0, 7200, true), "2 h ago");
     }
 }

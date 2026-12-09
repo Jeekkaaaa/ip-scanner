@@ -15,6 +15,7 @@ import { HostsTable } from "views/hosts-table.slint";
 import { DetailsPanel } from "views/details-panel.slint";
 import { NetworkMap } from "views/network-map.slint";
 import { SettingsDialog } from "views/settings.slint";
+import { ConnState } from "views/connections.slint";
 import { Zbx, ZbxNet, ZabbixDialog } from "views/zabbix.slint";
 import { Upd } from "views/updates.slint";
 import { ExportMenu } from "views/export-menu.slint";
@@ -24,8 +25,9 @@ import { Reach, ReachStep, ReachCmd } from "views/reach.slint";
 import { Cams, CamTile, CamerasView } from "views/cameras.slint";
 import { Keys } from "views/keys.slint";
 import { Tab } from "components/tab.slint";
+import { Toast } from "views/toast.slint";
 
-export { Theme, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, ConnState, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 export component AppWindow inherits Window {
     title: @tr("Обзор сети");
@@ -114,6 +116,10 @@ export component AppWindow inherits Window {
     in-out property <string> toast-key;
     in property <string> toast-arg;
     in property <bool> toast-error;
+    // Сохранённый файл: кнопки «Показать в папке» и «Копировать путь».
+    in property <string> toast-file;
+    callback toast-folder(string);
+    callback toast-copy(string);
 
     callback toggle-network(int);
     callback start-scan();
@@ -132,7 +138,9 @@ export component AppWindow inherits Window {
     callback set-snmp(string);
     in property <bool> snmp-on;
     callback set-link(int);
-    callback add-range(string);
+    in property <string> range-error;
+    callback add-range(string) -> bool;
+    callback range-edited();
     callback remove-range(string);
     callback scan-subnet(string);
     callback set-alias(string);
@@ -161,172 +169,208 @@ export component AppWindow inherits Window {
     in-out property <bool> settings-open;
     in-out property <int> settings-section: 0;
 
-    HorizontalLayout {
-        if !root.sidebar-hidden : Sidebar {
-            networks: root.networks;
-            scanning: root.scanning;
-            progress: root.progress;
-            scanned: root.scanned;
-            total: root.total;
-            found: root.found;
-            has-last: root.has-last;
-            last-found: root.last-found;
-            last-new: root.last-new;
-            last-gone: root.last-gone;
-            last-seconds: root.last-seconds;
-            last-cancelled: root.last-cancelled;
-            version: root.version;
-            side-nets: root.side-nets;
-            side-found: root.side-found;
-            selected-ip: root.selected-ip;
-            side-toggle(id) => { root.side-toggle(id); }
-            set-group(k) => { root.set-group(k); }
-            select-host(ip) => { root.select-host(ip); }
-            open-settings => { root.settings-open = true; }
-            open-updates => { root.settings-section = 5; root.settings-open = true; }
-            toggle-network(i) => { root.toggle-network(i); }
-            add-range(t) => { root.add-range(t); }
-            remove-range(id) => { root.remove-range(id); }
-            scan-subnet(c) => { root.scan-subnet(c); }
-            start-scan => { root.start-scan(); }
-            stop-scan => { root.stop-scan(); }
-        }
-
-        VerticalLayout {
-            horizontal-stretch: 1;
-            min-width: 400px;
-
-            // Верхняя полоса: вид и поиск
-            HorizontalLayout {
-                padding: 16px;
-                padding-left: 24px;
-                padding-right: 24px;
-                spacing: 16px;
-                VerticalLayout {
-                    alignment: center;
-                    IconButton {
-                        icon: @image-url("icons/panel-left.svg");
-                        tooltip: root.sidebar-hidden ? @tr("Показать боковую колонку") : @tr("Скрыть боковую колонку");
-                        active: root.sidebar-hidden;
-                        clicked => { root.toggle-sidebar(); }
-                    }
-                }
-                Rectangle {
-                    border-radius: Theme.r-md;
-                    background: Theme.widget;
-                    HorizontalLayout {
-                        padding: 3px;
-                        spacing: 2px;
-                        Tab {
-                            text: @tr("Устройства");
-                            icon: @image-url("icons/list.svg");
-                            active: root.view == 0;
-                            clicked => { root.set-view(0); }
-                        }
-                        Tab {
-                            text: @tr("Карта");
-                            icon: @image-url("icons/git-fork.svg");
-                            active: root.view == 1;
-                            clicked => { root.set-view(1); }
-                        }
-                        if root.cam-count > 0 : Tab {
-                            text: @tr("Камеры");
-                            icon: @image-url("icons/cctv.svg");
-                            active: root.view == 2;
-                            clicked => { root.set-view(2); }
-                        }
-                    }
-                }
-                // Выбранная слева группа: таблица и карта показывают только её.
-                if root.group != "" : FilterChip {
-                    text: Kinds.group-title(root.group);
-                    clear => { root.set-group(""); }
-                }
-                if Reach.open : FilterChip {
-                    text: @tr("Путь до {}", Reach.target);
-                    path: true;
-                    clear => { Reach.show(false); }
-                }
-                Rectangle { horizontal-stretch: 1; }
-                SearchField {
-                    min-width: 200px;
-                    preferred-width: 300px;
-                    horizontal-stretch: 0;
-                    text <=> root.filter;
-                    placeholder: @tr("Имя, IP, MAC, производитель, порт");
-                    edited(t) => { root.filter-changed(t); }
-                }
-                ExportMenu {
-                    csv => { root.export-csv(); }
-                    map => { root.export-map(); }
-                    zabbix-file(v) => { root.export-zabbix(v); }
-                    zabbix-api => { Zbx.preview(); }
-                }
+    // Горячие клавиши. Необработанные полями клавиши всплывают сюда:
+    // F5 и Ctrl+R — скан, Ctrl+F — поиск, Esc — закрыть карточку или сбросить
+    // фильтр, Ctrl+, — настройки. Русская раскладка — те же клавиши (к, а, б).
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.F5 || (e.modifiers.control && (e.text == "r" || e.text == "R" || e.text == "к" || e.text == "К")) {
+                if !root.scanning { root.start-scan(); }
+                return accept;
             }
-
-            if root.view == 0 : HostsTable {
-                vertical-stretch: 1;
-                min-width: 400px;
-                clip: true;
-                rows: root.hosts;
-                selected-ip: root.selected-ip;
-                sort-key: root.sort-key;
-                sort-asc: root.sort-asc;
+            if e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "а" || e.text == "А") {
+                search.focus();
+                return accept;
+            }
+            if e.modifiers.control && (e.text == "," || e.text == "б" || e.text == "Б") {
+                root.settings-open = true;
+                return accept;
+            }
+            if e.text == Key.Escape {
+                if root.selected-ip != "" {
+                    root.select-host("");
+                } else if root.filter != "" {
+                    root.filter = "";
+                    root.filter-changed("");
+                } else if root.group != "" {
+                    root.set-group("");
+                } else {
+                    return reject;
+                }
+                return accept;
+            }
+            return reject;
+        }
+        HorizontalLayout {
+            if !root.sidebar-hidden : Sidebar {
+                networks: root.networks;
                 scanning: root.scanning;
-                filtered: (root.filter != "" || root.group != "") && root.found > 0;
-                snmp-cols: root.snmp-cols;
-                select(ip) => { root.select-host(ip); }
-                open(ip) => { root.open-host(ip); }
-                sort(k) => { root.sort-by(k); }
-                start-scan => { root.start-scan(); }
-            }
-
-            if root.view == 2 : CamerasView {
-                vertical-stretch: 1;
-                min-width: 400px;
-                clip: true;
-            }
-
-            if root.view == 1 : NetworkMap {
-                vertical-stretch: 1;
-                min-width: 400px;
-                clip: true;
-                nodes: root.map-nodes;
-                edges: root.map-edges;
-                frames: root.map-frames;
-                lines: root.map-lines;
-                map-style: root.map-style;
-                set-style(s) => { root.set-map-style(s); }
-                map-w: root.map-width;
-                map-h: root.map-height;
+                progress: root.progress;
+                scanned: root.scanned;
+                total: root.total;
+                found: root.found;
+                has-last: root.has-last;
+                last-found: root.last-found;
+                last-new: root.last-new;
+                last-gone: root.last-gone;
+                last-seconds: root.last-seconds;
+                last-cancelled: root.last-cancelled;
+                version: root.version;
+                side-nets: root.side-nets;
+                side-found: root.side-found;
                 selected-ip: root.selected-ip;
-                select(ip) => { root.select-host(ip); }
-                open(ip) => { root.open-host(ip); }
-                remove-node(id) => { root.remove-node(id); }
-                fold(id) => { root.fold-node(id); }
-                toggle-vlan-view => { root.toggle-vlan-view(); }
-                vlan-view: root.vlan-view;
-                has-vlans: root.snmp-cols;
-                focus-x: root.map-focus-x;
-                focus-y: root.map-focus-y;
-                focus-seq: root.map-focus-seq;
-                fit-seq: root.map-fit-seq;
-                narrowed: root.filter != "" || root.group != "" || Reach.open;
+                side-toggle(id) => { root.side-toggle(id); }
+                set-group(k) => { root.set-group(k); }
+                select-host(ip) => { root.select-host(ip); }
+                open-settings => { root.settings-open = true; }
+                open-updates => { root.settings-section = 5; root.settings-open = true; }
+                toggle-network(i) => { root.toggle-network(i); }
+                range-error: root.range-error;
+                add-range(t) => { root.add-range(t) }
+                range-edited => { root.range-edited(); }
+                remove-range(id) => { root.remove-range(id); }
+                scan-subnet(c) => { root.scan-subnet(c); }
+                start-scan => { root.start-scan(); }
+                stop-scan => { root.stop-scan(); }
             }
-        }
 
-        if root.selected-ip != "" : DetailsPanel {
-            d: root.detail;
-            ssh-user <=> root.ssh-user;
-            action(a) => { root.action(a); }
-            close => { root.select-host(""); }
-            ssh-user-edited(u) => { root.ssh-user-edited(u); }
-            link-options: root.link-options;
-            link-index: root.link-index;
-            set-link(i) => { root.set-link(i); }
-            set-alias(t) => { root.set-alias(t); }
-            set-kind(i) => { root.set-kind(i); }
-            open-host(ip) => { root.select-host(ip); }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 400px;
+
+                // Верхняя полоса: вид и поиск
+                HorizontalLayout {
+                    padding: 16px;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: @image-url("icons/panel-left.svg");
+                            tooltip: root.sidebar-hidden ? @tr("Показать боковую колонку") : @tr("Скрыть боковую колонку");
+                            active: root.sidebar-hidden;
+                            clicked => { root.toggle-sidebar(); }
+                        }
+                    }
+                    Rectangle {
+                        border-radius: Theme.r-md;
+                        background: Theme.widget;
+                        HorizontalLayout {
+                            padding: 3px;
+                            spacing: 2px;
+                            Tab {
+                                text: @tr("Устройства");
+                                icon: @image-url("icons/list.svg");
+                                active: root.view == 0;
+                                clicked => { root.set-view(0); }
+                            }
+                            Tab {
+                                text: @tr("Карта");
+                                icon: @image-url("icons/git-fork.svg");
+                                active: root.view == 1;
+                                clicked => { root.set-view(1); }
+                            }
+                            if root.cam-count > 0 : Tab {
+                                text: @tr("Камеры");
+                                icon: @image-url("icons/cctv.svg");
+                                active: root.view == 2;
+                                clicked => { root.set-view(2); }
+                            }
+                        }
+                    }
+                    // Выбранная слева группа: таблица и карта показывают только её.
+                    if root.group != "" : FilterChip {
+                        text: Kinds.group-title(root.group);
+                        clear => { root.set-group(""); }
+                    }
+                    if Reach.open : FilterChip {
+                        text: @tr("Путь до {}", Reach.target);
+                        path: true;
+                        clear => { Reach.show(false); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    search := SearchField {
+                        min-width: 200px;
+                        preferred-width: 300px;
+                        horizontal-stretch: 0;
+                        text <=> root.filter;
+                        placeholder: @tr("Имя, IP, MAC, производитель, порт");
+                        edited(t) => { root.filter-changed(t); }
+                    }
+                    ExportMenu {
+                        csv => { root.export-csv(); }
+                        map => { root.export-map(); }
+                        zabbix-file(v) => { root.export-zabbix(v); }
+                        zabbix-api => { Zbx.preview(); }
+                    }
+                }
+
+                if root.view == 0 : HostsTable {
+                    vertical-stretch: 1;
+                    min-width: 400px;
+                    clip: true;
+                    rows: root.hosts;
+                    selected-ip: root.selected-ip;
+                    sort-key: root.sort-key;
+                    sort-asc: root.sort-asc;
+                    scanning: root.scanning;
+                    filtered: (root.filter != "" || root.group != "") && root.found > 0;
+                    snmp-cols: root.snmp-cols;
+                    select(ip) => { root.select-host(ip); }
+                    open(ip) => { root.open-host(ip); }
+                    sort(k) => { root.sort-by(k); }
+                    start-scan => { root.start-scan(); }
+                }
+
+                if root.view == 2 : CamerasView {
+                    vertical-stretch: 1;
+                    min-width: 400px;
+                    clip: true;
+                }
+
+                if root.view == 1 : NetworkMap {
+                    vertical-stretch: 1;
+                    min-width: 400px;
+                    clip: true;
+                    nodes: root.map-nodes;
+                    edges: root.map-edges;
+                    frames: root.map-frames;
+                    lines: root.map-lines;
+                    map-style: root.map-style;
+                    set-style(s) => { root.set-map-style(s); }
+                    map-w: root.map-width;
+                    map-h: root.map-height;
+                    selected-ip: root.selected-ip;
+                    select(ip) => { root.select-host(ip); }
+                    open(ip) => { root.open-host(ip); }
+                    remove-node(id) => { root.remove-node(id); }
+                    fold(id) => { root.fold-node(id); }
+                    toggle-vlan-view => { root.toggle-vlan-view(); }
+                    vlan-view: root.vlan-view;
+                    has-vlans: root.snmp-cols;
+                    focus-x: root.map-focus-x;
+                    focus-y: root.map-focus-y;
+                    focus-seq: root.map-focus-seq;
+                    fit-seq: root.map-fit-seq;
+                    narrowed: root.filter != "" || root.group != "" || Reach.open;
+                }
+            }
+
+            if root.selected-ip != "" : DetailsPanel {
+                d: root.detail;
+                ssh-user <=> root.ssh-user;
+                action(a) => { root.action(a); }
+                close => { root.select-host(""); }
+                ssh-user-edited(u) => { root.ssh-user-edited(u); }
+                link-options: root.link-options;
+                link-index: root.link-index;
+                set-link(i) => { root.set-link(i); }
+                set-alias(t) => { root.set-alias(t); }
+                set-kind(i) => { root.set-kind(i); }
+                open-host(ip) => { root.select-host(ip); }
+            }
         }
     }
 
@@ -345,7 +389,10 @@ export component AppWindow inherits Window {
         language: root.language;
         map-style: root.map-style;
         has-history: root.has-history;
-        close => { root.settings-open = false; }
+        close => {
+            root.settings-open = false;
+            keys.focus();
+        }
         set-port-mode(m) => { root.set-port-mode(m); }
         set-extra-ports(t) => { root.set-extra-ports(t); }
         set-snmp(t) => { root.set-snmp(t); }
@@ -368,50 +415,16 @@ export component AppWindow inherits Window {
     if Zbx.dialog : ZabbixDialog { width: parent.width; height: parent.height; }
 
     // Сообщение
-    if root.toast-key != "" : Rectangle {
+    if root.toast-key != "" : Toast {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 24px;
-        // Длинная ошибка переносится на следующие строки, а не обрезается.
-        height: max(40px, toast-row.preferred-height);
-        width: min(toast-row.preferred-width, min(640px, parent.width - 48px));
-        border-radius: Theme.r-xl;
-        background: Theme.elevated;
-        border-width: 1px;
-        border-color: Theme.border;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-y: 8px;
-        drop-shadow-color: Theme.dark ? #00000080 : #1c19171f;
-        toast-row := HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 8px;
-            padding-bottom: 8px;
-            spacing: 10px;
-            VerticalLayout {
-                alignment: center;
-                Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: root.toast-error ? Theme.danger : Theme.success;
-                }
-            }
-            Text {
-                text: Kinds.message(root.toast-key, root.toast-arg);
-                color: Theme.ink;
-                font-size: 13px;
-                vertical-alignment: center;
-                wrap: word-wrap;
-                horizontal-stretch: 1;
-            }
-            if root.toast-error : VerticalLayout {
-                alignment: center;
-                IconButton {
-                    icon: @image-url("icons/x.svg");
-                    tooltip: @tr("Закрыть");
-                    clicked => { root.toast-key = ""; }
-                }
-            }
-        }
+        room: parent.width - 48px;
+        key: root.toast-key;
+        arg: root.toast-arg;
+        error: root.toast-error;
+        file: root.toast-file;
+        close => { root.toast-key = ""; }
+        folder(p) => { root.toast-folder(p); }
+        copy(p) => { root.toast-copy(p); }
     }
 }

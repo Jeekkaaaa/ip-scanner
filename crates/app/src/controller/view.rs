@@ -197,13 +197,13 @@ impl Ctl {
                     let mut facts: Vec<InfoLine> = d.facts.iter().collect();
                     facts.push(InfoLine {
                         label: "first-seen".into(),
-                        value: history::ago(seen.first, now).into(),
+                        value: history::ago(seen.first, now, crate::i18n::is_en()).into(),
                         level: 0,
                     });
                     if h.offline {
                         facts.push(InfoLine {
                             label: "last-seen".into(),
-                            value: history::ago(seen.last, now).into(),
+                            value: history::ago(seen.last, now, crate::i18n::is_en()).into(),
                             level: 0,
                         });
                     }

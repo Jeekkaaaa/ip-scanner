@@ -1,6 +1,7 @@
 //! Portainer: сети и контейнеры Docker после ручного скана. Адрес и отпечаток
 //! сертификата — в настройках, ключ API — только в памяти.
 
+use super::conn_status::Conn;
 use super::*;
 use scanner_probes::https;
 
@@ -13,6 +14,7 @@ impl Ctl {
         if !url.is_empty()
             && let Err(e) = https::Endpoint::parse(&url, None)
         {
+            self.conn(Conn::Pt, "error", &e);
             return self.toast("error", &e, true);
         }
         {
@@ -20,9 +22,10 @@ impl Ctl {
             if s.pt_url != url {
                 s.pt_pin.clear();
             }
-            s.pt_url = url;
+            s.pt_url = url.clone();
             s.save();
         }
+        self.conn_saved(Conn::Pt, &url, &self.pt_key.borrow().clone());
         self.start_portainer();
     }
 
@@ -32,6 +35,8 @@ impl Ctl {
         if let Some(ui) = self.ui() {
             ui.set_pt_on(!text.trim().is_empty());
         }
+        let url = self.settings.borrow().pt_url.clone();
+        self.conn_saved(Conn::Pt, &url, text.trim());
         if text.trim().is_empty() {
             self.st.borrow_mut().docker.clear();
             self.wiring_changed();
@@ -68,13 +73,17 @@ impl Ctl {
             .flatten();
         let access = match scanner_probes::portainer::Access::new(&url, &key, pin) {
             Ok(a) => a,
-            Err(e) => return self.toast("error", &e, true),
+            Err(e) => {
+                self.conn(Conn::Pt, "error", &e);
+                return self.toast("error", &e, true);
+            }
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.rt.spawn(async move {
             let _ = tx.send(scanner_probes::portainer::fetch(&access).await);
         });
         *self.pt_rx.borrow_mut() = Some(rx);
+        self.conn(Conn::Pt, "asking", "");
         self.toast("pt-asking", "", false);
     }
 
@@ -99,6 +108,7 @@ impl Ctl {
                 let ctrs: usize = envs.iter().map(|e| e.containers.len()).sum();
                 self.st.borrow_mut().docker = envs;
                 self.refresh_side();
+                self.conn(Conn::Pt, "ok-pt", &ctrs.to_string());
                 self.toast("pt-done", &ctrs.to_string(), false);
                 self.wiring_changed();
             }
@@ -108,8 +118,12 @@ impl Ctl {
                         ui.set_pt_fp(https::fingerprint_text(&fp).into());
                     }
                     *self.pt_fp.borrow_mut() = Some(fp);
+                    self.conn(Conn::Pt, "cert", "");
                 }
-                None => self.toast("error", &e, true),
+                None => {
+                    self.conn(Conn::Pt, "error", &e);
+                    self.toast("error", &e, true);
+                }
             },
         }
     }

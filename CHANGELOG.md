@@ -4,8 +4,19 @@
 
 ## Unreleased
 
+### Changed
+
+- Hotkeys: F5 and Ctrl+R scan, Ctrl+F search, Esc closes the card or clears the filter, Ctrl+, opens settings.
+- Icon buttons show their tooltips on hover.
+- Under the Proxmox, Portainer and Zabbix cards: a status line — "saved, will check after the scan", "asking", "answered", or the error.
+- A message about a saved file (table, diagram, Zabbix file) stays until closed and has "Show in folder" and "Copy path" buttons. With a filter on, the table export says only the filtered rows were saved.
+- "Add a range" field: on an error the text stays and the reason is shown under the field, a repeat says "already added", a hint with formats appears while typing.
+- Removing a range asks for confirmation like clearing history: the first press arms, the second removes.
+
 ### Fixed
 
+- English interface: Proxmox, Portainer and Zabbix errors, "N min ago" in the card and the "on …" labels on map frames are now in English.
+- Texts about secret storage match what happens: the camera password and SNMP community are not "in memory only" but in the system key store if it is on; they are never written to the settings file.
 - Updates: the release version is written into the signed checksum list, and the program compares it with the tag. A signed old release can no longer be passed off as a new one. Lists without a version (before v0.2.9) are not accepted; v0.2.8 and older update to new releases as before.
 - Settings and scan history are written atomically: a crash or power-off mid-write no longer leaves a cut-off `ip-scanner.json`.
 - If `ip-scanner.json` or the history cannot be parsed, a copy stays in `.bak` and the window says so at startup. Before, the program silently started from scratch, and the first save wiped manual links, names, fingerprints and ranges.

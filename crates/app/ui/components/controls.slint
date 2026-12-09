@@ -1,6 +1,7 @@
 // Базовые элементы в духе Nailhood: кнопки, флажок, бейдж, поле поиска, полоса хода.
 
 import { Theme } from "../theme.slint";
+import { Tooltip } from "tooltip.slint";
 
 export component Icon inherits Image {
     in property <color> tint: Theme.ink-2;
@@ -150,11 +151,13 @@ export component IconButton inherits Rectangle {
     in property <image> icon;
     in property <string> tooltip;
     in property <bool> active: false;
+    // Взведённое опасное действие: красная кнопка.
+    in property <bool> danger: false;
     callback clicked();
     width: 32px;
     height: 32px;
     border-radius: Theme.r-sm;
-    background: active ? Theme.primary-subtle : ta.has-hover ? Theme.hover : transparent;
+    background: danger ? Theme.danger-subtle : active ? Theme.primary-subtle : ta.has-hover ? Theme.hover : transparent;
     border-width: kf.focused ? 2px : 0px;
     border-color: Theme.focus;
     accessible-role: button;
@@ -162,11 +165,27 @@ export component IconButton inherits Rectangle {
     accessible-action-default => { clicked(); }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => {
+            tip.close();
+            root.clicked();
+        }
+        changed has-hover => {
+            if !self.has-hover { tip.close(); }
+        }
     }
+    // Подсказка через полсекунды наведения (tooltip.slint).
+    Timer {
+        interval: 500ms;
+        running: ta.has-hover && root.tooltip != "";
+        triggered => {
+            self.running = false;
+            tip.show();
+        }
+    }
+    tip := Tooltip { text: root.tooltip; x: (root.width - self.width) / 2; y: root.height + 4px; }
     Icon {
         source: root.icon;
-        tint: root.active ? Theme.primary : Theme.ink-2;
+        tint: root.danger ? Theme.danger : root.active ? Theme.primary : Theme.ink-2;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
@@ -241,6 +260,7 @@ export component SearchField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
     callback edited(string);
+    forward-focus: input;
     height: 36px;
     border-radius: Theme.r-md;
     background: Theme.card;
@@ -381,6 +401,8 @@ export component TextField inherits Rectangle {
     // Пароль: знаки скрыты.
     in property <bool> secret: false;
     callback accepted(string);
+    callback edited(string);
+    out property <bool> has-focus: input.has-focus;
     // Ключ можно показать, чтобы проверить, что вставилось.
     property <bool> shown: false;
     height: 30px;
@@ -403,6 +425,7 @@ export component TextField inherits Rectangle {
             vertical-alignment: center;
             accessible-label: root.label;
             accepted => { root.accepted(self.text); }
+            edited => { root.edited(self.text); }
         }
         if root.secret : VerticalLayout {
             alignment: center;

@@ -37,7 +37,11 @@ export component Sidebar inherits Rectangle {
     callback open-settings();
     callback open-updates();
     callback toggle-network(int);
-    callback add-range(string);
+    // Ошибка поля «диапазон»: пусто — подсказка с форматами.
+    in property <string> range-error;
+    // Добавить диапазон; false — не добавлен, текст в поле остаётся.
+    callback add-range(string) -> bool;
+    callback range-edited();
     callback remove-range(string);
     callback scan-subnet(string);
     callback start-scan();
@@ -140,14 +144,23 @@ export component Sidebar inherits Rectangle {
                         }
                     }
                 }
-                TextField {
+                range-field := TextField {
                     label: @tr("Добавить диапазон");
                     placeholder: @tr("+ диапазон: 10.10.0.0/24, Enter");
                     mono: true;
                     accepted(t) => {
-                        root.add-range(t);
-                        self.text = "";
+                        if root.add-range(t) {
+                            self.text = "";
+                        }
                     }
+                    edited => { root.range-edited(); }
+                }
+                if root.range-error != "" || range-field.has-focus : Text {
+                    text: root.range-error != "" ? root.range-error
+                        : @tr("Подсеть от /16 до /32, например 10.10.0.0/24, или один адрес");
+                    color: root.range-error != "" ? Theme.danger : Theme.ink-3;
+                    font-size: Theme.t-label;
+                    wrap: word-wrap;
                 }
                 if root.side-found.length > 0 : Rectangle { height: 8px; }
                 if root.side-found.length > 0 : SectionTitle {
