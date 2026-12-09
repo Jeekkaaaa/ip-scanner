@@ -10,15 +10,20 @@ One exe, no installation, no administrator rights. It goes to the internet only 
 
 ## Screenshots
 
-![Devices table with the device card](docs/screenshots/01-table.png)
+![Devices table with the card of a camera](docs/screenshots/01-table.png)
 
-![Network map](docs/screenshots/02-map.png)
+![Network map, tree layout](docs/screenshots/02-map.png)
 
-The screenshots were taken in demo mode (`--demo`); all devices and addresses in them are made up.
+![Cameras tab: a wall of snapshots, recorder channels as their own tiles](docs/screenshots/03-cameras.png)
+
+![Settings](docs/screenshots/04-settings.png)
+
+The screenshots were taken in demo mode (`--demo 40`) in v0.2.9; all devices, addresses and frames in them are made up.
 
 ## What it does
 
-- Computer's networks: every interface with IPv4, gateway, DNS; networks can be switched off. Ranges behind a router or VPN can be added by hand.
+- Computer's networks: every interface with IPv4, gateway, DNS; networks can be switched off. Ranges behind a router or VPN can be added by hand and are scanned in full.
+- Sidebar tree: networks → VLANs from switch MAC tables → gateway → ranges behind it. "Found" groups devices by type; a click on a group filters the table and the map.
 - Device discovery: ping (IcmpSendEcho) and ARP (ResolveIpNetEntry2), so devices that ignore ping are found too.
 - MAC, vendor from the built-in IEEE registry, randomized MAC detection.
 - Names: local DNS (PTR), NetBIOS, mDNS, web page title; SSH banner.
@@ -26,10 +31,22 @@ The screenshots were taken in demo mode (`--demo`); all devices and addresses in
 - Device types: router, switch, access point, hypervisor, server, storage, computer, phone, printer, camera, recorder, LTE core, LTE station, LTE subscriber, media, smart home.
 - Private LTE: the core suggests its subscriber pool as a range; the map shows a "core → station → subscribers" branch. A subscriber shows signal bars, APN, network, cell and an IMSI with the middle hidden (Teltonika and MikroTik SNMP, Huawei and ZTE web, the computer's modem on Linux).
 - Cameras and recorders: brand and model over ONVIF and RTSP; the "Cameras" tab shows a wall of snapshots (Hikvision ISAPI, Dahua, ONVIF), a large frame on click and "Open video in VLC". A recorder's channels get their own tiles, and a camera found by the scan sits under its recorder on the map. The camera password stays in memory or in the system key store.
-- Searchable, sortable table (virtual, thousands of rows), device card, actions.
+- Searchable, sortable table (virtual, thousands of rows), device card, actions. "How to reach" in the card shows the path from this computer; with a jump host SSH goes through it and "Start the tunnel" forwards the web interface.
+- A repeated scan keeps the table: previous devices stay pale until the scan confirms them.
 - Map: internet → gateway → subnet → equipment → devices, in four layouts. VMs and containers are recognised by MAC and placed under their hypervisor; Proxmox and Portainer can name them through their APIs. Managed switches answer over SNMP and place devices on their ports; routers tell which other subnets they know, and those show up grey in the left column with a scan button. Export to SVG, PNG, CSV and Zabbix (import file or straight through the API after a preview).
 - Scan history: new and gone devices since the last scan.
+- Settings and history are written atomically; a damaged file is kept as `.bak` and the window says so.
 - Light and dark themes, full keyboard navigation.
+
+## Keyboard
+
+| Keys | Action |
+|---|---|
+| F5, Ctrl+R | Scan |
+| Ctrl+F | Search |
+| Esc | Close the card or clear the filter |
+| Ctrl+, | Settings |
+| Ctrl+0, Ctrl++, Ctrl+− | Map: fit, zoom in, zoom out |
 
 ## Download
 
@@ -80,6 +97,8 @@ Code layout: [docs/architecture.md](docs/architecture.md); rules and the release
 - Lucide icons — ISC.
 - Vendor database — the public IEEE registry (MA-L/MA-M/MA-S), `data/oui.tsv`.
 - The interface is built with Slint under its royalty-free license.
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
 
 ## Support
 

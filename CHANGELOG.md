@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Fixed
+
+- Cameras tab: the password hint wraps to a second line instead of running off the window edge.
+
 ## v0.2.9 — 09.12.2026
 
 ### Changed
