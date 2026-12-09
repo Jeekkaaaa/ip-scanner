@@ -2,7 +2,7 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
-## Unreleased
+## v0.2.9 — 09.12.2026
 
 ### Changed
 
