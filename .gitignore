@@ -7,3 +7,4 @@ ip-scanner.json
 dist/ipscan-linux-x86_64*
 dist/windows.sha256
 dist/SHA256SUMS*
+dist/THIRD-PARTY-LICENSES.txt

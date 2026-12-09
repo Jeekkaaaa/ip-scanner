@@ -80,6 +80,7 @@ IPSCAN_PORTAINER_KEY=ptr_… ipscan --cli --portainer https://10.0.0.5:9443  # �
 - `ip-scanner.exe` — окно для Windows 10/11 x64;
 - `ipscan.exe` — терминал для Windows;
 - `ipscan-linux-x86_64` — терминал для любого Linux x86-64, статическая сборка;
+- `THIRD-PARTY-LICENSES.txt` — лицензии библиотек, шрифтов и иконок, что вошли в программы;
 - `SHA256SUMS` и `SHA256SUMS.sig` — суммы файлов и их подпись ключом проекта. Первая строка списка — версия выпуска; `sha256sum -c SHA256SUMS` скажет, что она не похожа на сумму, это нормально.
 
 exe подписаны собственным сертификатом проекта, а не купленным, поэтому SmartScreen при первом запуске предупредит: «Подробнее → Выполнить в любом случае». Чтобы не предупреждал, можно один раз доверять сертификату: положить рядом `ip-scanner-codesign.cer` и `trust-cert.ps1` из выпуска и выполнить `powershell -ExecutionPolicy Bypass -File .\trust-cert.ps1` (скрипт сверяет отпечаток `AC4AAA25…EE64`; `-Machine` — для всех пользователей, от администратора).
@@ -121,6 +122,7 @@ cargo test --workspace
 - Иконки Lucide — ISC, часть из них взята из Feather под MIT (`crates/app/ui/icons/LICENSE-Lucide.txt`).
 - База производителей — публичный реестр IEEE (MA-L/MA-M/MA-S), `data/oui.tsv`.
 - Интерфейс на Slint — royalty-free лицензия; упоминание Slint — значком ниже.
+- Библиотеки Rust — MIT, Apache-2.0 и другие разрешительные лицензии; полный список с текстами — `THIRD-PARTY-LICENSES.txt` в каждом выпуске.
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
 

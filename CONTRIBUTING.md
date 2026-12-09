@@ -60,7 +60,9 @@ python3 tools/check-size.py
 
 1. The version in `Cargo.toml` (`[workspace.package]`) is the release number.
 2. Rename the "Unreleased" section in `CHANGELOG.md` and «Не выкачено» in `CHANGELOG.ru.md` to `## vX.Y.Z — DD.MM.YYYY`: the text from the English `CHANGELOG.md` becomes the release notes on GitHub and is shown in the "Updates" window.
-3. Commit to main and run `tools/release.sh vX.Y.Z` (what the release machine needs is at the top of the script). The script builds and signs the exe, builds `ipscan` for Linux, signs `SHA256SUMS` with an Ed25519 key and publishes the release on GitLab and GitHub. The programs see the release on GitHub.
+3. Commit to main and run `tools/release.sh vX.Y.Z` (what the release machine needs is at the top of the script). The script builds and signs the exe, builds `ipscan` for Linux, builds `THIRD-PARTY-LICENSES.txt` (`tools/licenses.sh`, needs cargo-about), signs `SHA256SUMS` with an Ed25519 key and publishes the release on GitLab and GitHub. The programs see the release on GitHub.
+
+A new dependency under a license that is not in `about.toml` stops the release: check the license and, if it is permissive, add it to the list.
 
 Do not lose the release signing key: its public part is built into all released programs, and they cannot update with a new key.
 
