@@ -188,6 +188,13 @@ fn error_in(msg: &str, en: bool) -> String {
             "the checksum list is from version ",
         ),
         ("ответ GitHub: ", "GitHub reply: "),
+        ("ответ Portainer: ", "Portainer reply: "),
+        ("ответ Proxmox: ", "Proxmox reply: "),
+        ("ответ Zabbix: ", "Zabbix reply: "),
+        ("Portainer: нет прав на ", "Portainer: no rights to "),
+        ("Proxmox: нет прав на ", "Proxmox: no rights to "),
+        ("Zabbix: нет карты ", "Zabbix: no map "),
+        ("не MAC-адрес: ", "not a MAC address: "),
         ("непонятная версия выпуска: ", "unclear release version: "),
         ("не HTTPS: ", "not HTTPS: "),
         ("имя сервера: ", "server name: "),
@@ -217,6 +224,10 @@ fn error_in(msg: &str, en: bool) -> String {
                     " — check it and set it explicitly",
                 )
                 .replace(", а выпуск ", ", but the release is ")
+                .replace(
+                    " (нужна роль PVEAuditor на /)",
+                    " (needs the PVEAuditor role on /)",
+                )
                 .replace("версии выпуска", "release version")
                 .replace(" — ставить не буду", " — not installing")
                 .replace(": копия в ", ": a copy is in ")
@@ -237,6 +248,13 @@ fn error_in(msg: &str, en: bool) -> String {
     if let Some((host, code)) = msg.split_once(": ответ ") {
         return format!("{host}: replied {code}");
     }
+    // «Proxmox: /api2/json/… — ответ 500», «Zabbix 5.4: нужен 6.0 или новее».
+    if let Some((what, code)) = msg.split_once(" — ответ ") {
+        return format!("{what} — replied {code}");
+    }
+    if let Some(what) = msg.strip_suffix(": нужен 6.0 или новее") {
+        return format!("{what}: needs 6.0 or newer");
+    }
     let exact = match msg {
         "пакет не отправлен" => "the packet was not sent",
         "адрес должен начинаться с https://" => {
@@ -254,6 +272,22 @@ fn error_in(msg: &str, en: bool) -> String {
         "ответ слишком большой" => "the reply is too large",
         "ответ без заголовков" => "a reply without headers",
         "нет кода ответа" => "no reply code",
+        "в ответе GitHub нет tag_name" => "the GitHub reply has no tag_name",
+        "у файла нет папки" => "the file has no folder",
+        "адрес должен начинаться с http:// или https://" => {
+            "the address must start with http:// or https://"
+        }
+        "ключ Portainer: одна строка без пробелов (ptr_…)" => {
+            "Portainer key: one line without spaces (ptr_…)"
+        }
+        "Portainer: ключ не подходит" => "Portainer: the key is not accepted",
+        "токен Proxmox: пользователь@realm!имя=секрет" => {
+            "Proxmox token: user@realm!name=secret"
+        }
+        "Proxmox: токен не подходит" => "Proxmox: the token is not accepted",
+        "токен Zabbix: одна строка (Users → API tokens)" => {
+            "Zabbix token: one line (Users → API tokens)"
+        }
         "обрезанный ответ" | "размер куска" => "a cut-off reply",
         _ => return t_dyn(msg, en),
     };
@@ -302,6 +336,21 @@ mod tests {
             "objects.githubusercontent.com: replied 502"
         );
         assert_eq!(error_in("обрезанный ответ", true), "a cut-off reply");
+        assert_eq!(
+            error_in("Proxmox: /api2/json/cluster/resources — ответ 500", true),
+            "Proxmox: /api2/json/cluster/resources — replied 500"
+        );
+        assert_eq!(
+            error_in(
+                "Proxmox: нет прав на /nodes (нужна роль PVEAuditor на /)",
+                true
+            ),
+            "Proxmox: no rights to /nodes (needs the PVEAuditor role on /)"
+        );
+        assert_eq!(
+            error_in("Zabbix 5.4: нужен 6.0 или новее", true),
+            "Zabbix 5.4: needs 6.0 or newer"
+        );
         assert_eq!(
             error_in(
                 "список сумм от версии 0.2.8, а выпуск 0.3.0 — ставить не буду",

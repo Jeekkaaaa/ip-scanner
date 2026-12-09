@@ -242,19 +242,20 @@ pub fn render(nets: &[NetworkInfo], hosts: &HashMap<Ipv4Addr, Host>, v: &View) -
             w: f.w,
             h: f.h,
             // Ядро подписывает рамку адресом («на 10.0.0.2»); здесь меняем на имя.
-            label: match f
-                .label
-                .strip_prefix("на ")
-                .and_then(|ip| ip.parse::<Ipv4Addr>().ok())
-            {
-                Some(ip) => format!(
-                    "на {}",
-                    hosts
-                        .get(&ip)
+            label: match f.label.strip_prefix("на ") {
+                Some(rest) => {
+                    let name = rest
+                        .parse::<Ipv4Addr>()
+                        .ok()
+                        .and_then(|ip| hosts.get(&ip))
                         .and_then(|h| h.display_name())
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| ip.to_string())
-                ),
+                        .unwrap_or(rest);
+                    if crate::i18n::is_en() {
+                        format!("on {name}")
+                    } else {
+                        format!("на {name}")
+                    }
+                }
                 None => f.label.clone(),
             }
             .into(),
