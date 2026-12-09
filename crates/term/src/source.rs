@@ -18,6 +18,9 @@ pub fn networks(wanted: &[String]) -> Result<Vec<NetworkInfo>, String> {
         .filter(|n| wanted.iter().any(|w| net_matches(n, w)))
         .cloned()
         .collect();
+    // Каждое имя из `--net` должно что-то найти: опечатка в одном из
+    // нескольких не должна молча сузить скан до остальных.
+    let mut unknown = Vec::new();
     for w in wanted {
         if all.iter().any(|n| net_matches(n, w)) {
             continue;
@@ -25,15 +28,18 @@ pub fn networks(wanted: &[String]) -> Result<Vec<NetworkInfo>, String> {
         let looks_like_range = w.chars().next().is_some_and(|c| c.is_ascii_digit());
         if looks_like_range {
             picked.push(NetworkInfo::range(w).map_err(|e| format!("{w}: {e}"))?);
+        } else {
+            unknown.push(w.as_str());
         }
     }
-    if picked.is_empty() {
+    if !unknown.is_empty() {
         let names: Vec<String> = all
             .iter()
             .map(|n| format!("{} {}", n.name, n.cidr()))
             .collect();
         return Err(format!(
-            "нет такой сети. Есть: {}",
+            "нет такой сети: {}. Есть: {}",
+            unknown.join(", "),
             if names.is_empty() {
                 "ни одной".into()
             } else {

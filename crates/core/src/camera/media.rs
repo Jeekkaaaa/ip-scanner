@@ -62,10 +62,11 @@ pub fn valid_user(user: &str) -> bool {
 /// Иначе камера могла бы отправить программу (и пароль) на чужой адрес.
 pub fn own_url(url: &str, ip: Ipv4Addr, scheme: &str) -> Option<(u16, String)> {
     let rest = url.strip_prefix(scheme)?.strip_prefix("://")?;
-    let rest = rest.rsplit_once('@').map_or(rest, |(_, r)| r);
-    let (host, path) = rest
+    // «@» ищется только до пути: в пути он бывает (`/snap?u=a@b`) и сбивал адрес.
+    let (auth, path) = rest
         .split_once('/')
         .map_or((rest, "/".to_string()), |(h, p)| (h, format!("/{p}")));
+    let host = auth.rsplit_once('@').map_or(auth, |(_, h)| h);
     let default = if scheme == "rtsp" { 554 } else { 80 };
     let (h, port) = match host.split_once(':') {
         Some((h, p)) => (h, p.parse().ok()?),
@@ -256,6 +257,12 @@ mod tests {
         assert_eq!(own_url("http://evil.example/x", IP, "http"), None);
         assert_eq!(own_url("http://10.0.0.65/x", IP, "http"), None);
         assert_eq!(own_url("https://10.0.0.64/x", IP, "http"), None);
+        assert_eq!(
+            own_url("http://u:p@10.0.0.64/snap?mail=a@b", IP, "http"),
+            Some((80, "/snap?mail=a@b".into()))
+        );
+        // Раньше «@» в пути делал хостом его хвост.
+        assert_eq!(own_url("http://evil.example/x@10.0.0.64", IP, "http"), None);
     }
 
     #[test]

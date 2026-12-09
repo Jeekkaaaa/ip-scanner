@@ -183,10 +183,13 @@ fn decode(jpeg: &[u8], max_w: usize) -> Option<Frame> {
     use zune_core::bytestream::ZCursor;
     use zune_core::colorspace::ColorSpace;
     use zune_core::options::DecoderOptions;
+    // Уменьшать при разжатии zune-jpeg не умеет, поэтому для плитки предел
+    // меньше: кадр больше 4096 px (12 Мп и выше) не займёт память на стене.
+    let side = if max_w == usize::MAX { 8192 } else { 4096 };
     let opts = DecoderOptions::default()
         .jpeg_set_out_colorspace(ColorSpace::RGB)
-        .set_max_width(8192)
-        .set_max_height(8192);
+        .set_max_width(side)
+        .set_max_height(side);
     let mut d = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(jpeg), opts);
     let rgb = d.decode().ok()?;
     let (w, h) = d.dimensions()?;

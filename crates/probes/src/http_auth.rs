@@ -10,8 +10,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::ports::{CONNECT_TIMEOUT, connect};
 
-/// Кадр 4K в JPEG — около 1–2 МБ; больше не читаем.
-pub const LIMIT: usize = 4 * 1024 * 1024;
+/// Кадр 4K в JPEG — около 1–2 МБ; больше 3 МБ не читаем.
+pub const LIMIT: usize = 3 * 1024 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub struct Resp {
