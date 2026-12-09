@@ -207,6 +207,21 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
+/// Готовая конфигурация на каждый отпечаток: корневые сертификаты не
+/// собираются на каждый запрос, а повторные соединения к тому же узлу
+/// возобновляют сессию TLS (кэш сессий живёт в конфигурации).
+fn shared_config(pin: Option<[u8; 32]>) -> Result<Arc<ClientConfig>, String> {
+    static CACHE: std::sync::Mutex<Vec<(Option<[u8; 32]>, Arc<ClientConfig>)>> =
+        std::sync::Mutex::new(Vec::new());
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, c)) = cache.iter().find(|(p, _)| *p == pin) {
+        return Ok(c.clone());
+    }
+    let c = Arc::new(config(pin)?);
+    cache.push((pin, c.clone()));
+    Ok(c)
+}
+
 fn config(pin: Option<[u8; 32]>) -> Result<ClientConfig, String> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut roots = RootCertStore::empty();
@@ -341,7 +356,7 @@ async fn inner(
     }
     let name = ServerName::try_from(ep.host.trim_matches(['[', ']']).to_string())
         .map_err(|e| format!("имя сервера: {e}"))?;
-    let connector = TlsConnector::from(Arc::new(config(ep.pin)?));
+    let connector = TlsConnector::from(shared_config(ep.pin)?);
     let tls = connector.connect(name, tcp).await.map_err(|e| {
         // Ошибка проверщика приходит внутри ошибки ввода-вывода — достаём текст.
         let s = e.to_string();
