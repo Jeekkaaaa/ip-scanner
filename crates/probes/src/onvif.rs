@@ -16,6 +16,11 @@ const GROUP: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250),
 /// случайная пауза, чтобы не отвечать всем разом).
 const LISTEN: Duration = Duration::from_millis(2500);
 const RTSP_READ: Duration = Duration::from_millis(1500);
+/// Ответов на сеть не больше этого (в сети бывает много камер, но не тысячи),
+/// и от одного адреса — не больше двух на запрос: шумный или злой отправитель
+/// не забьёт память и не займёт весь разбор.
+const MAX_REPLIES: usize = 512;
+const PER_SENDER: usize = 2 * PROBE_KINDS.len();
 
 /// Поиск во всех своих сетях: с каждого адреса по два запроса (камеры и
 /// устройства ONVIF), в группу 239.255.255.250:3702, TTL 1 — за роутер не уходит.
@@ -49,12 +54,15 @@ async fn discover_from(addr: Ipv4Addr) -> std::io::Result<Vec<(Ipv4Addr, String)
         sock.send_to(probe_message(&id, kind).as_bytes(), GROUP)
             .await?;
     }
-    let mut out = Vec::new();
+    let mut out: Vec<(Ipv4Addr, String)> = Vec::new();
     let mut buf = vec![0u8; 16 * 1024];
     let deadline = tokio::time::Instant::now() + LISTEN;
-    while let Ok(Ok((n, from))) = tokio::time::timeout_at(deadline, sock.recv_from(&mut buf)).await
+    while out.len() < MAX_REPLIES
+        && let Ok(Ok((n, from))) = tokio::time::timeout_at(deadline, sock.recv_from(&mut buf)).await
     {
-        if let SocketAddr::V4(v4) = from {
+        if let SocketAddr::V4(v4) = from
+            && out.iter().filter(|(ip, _)| ip == v4.ip()).count() < PER_SENDER
+        {
             out.push((*v4.ip(), String::from_utf8_lossy(&buf[..n]).into_owned()));
         }
     }

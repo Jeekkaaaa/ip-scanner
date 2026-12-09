@@ -1,8 +1,12 @@
 //! Запросы к API Proxmox VE: только чтение (хватает роли PVEAuditor).
 //! Разбор ответов и сопоставление с устройствами — в `scanner_core::pve`.
 
+use std::sync::Arc;
+
 use scanner_core::pve::{self, Cluster};
 use serde_json::Value;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
 use crate::https::{self, Endpoint};
 
@@ -43,7 +47,11 @@ async fn get(a: &Access, path: &str) -> Result<Value, String> {
     }
 }
 
+/// Сколько конфигураций гостей спрашиваем одновременно.
+const PARALLEL: usize = 4;
+
 /// Версия, узлы, ВМ и контейнеры с MAC. Без конфигурации гостя (нет прав) — без MAC.
+/// Конфигурации — по [`PARALLEL`] сразу: у кластера их бывают сотни.
 pub async fn fetch(a: &Access) -> Result<Cluster, String> {
     let version = get(a, "/api2/json/version")
         .await?
@@ -52,7 +60,10 @@ pub async fn fetch(a: &Access) -> Result<Cluster, String> {
         .map(str::to_string);
     let nodes = pve::parse_nodes(&get(a, "/api2/json/nodes").await?);
     let mut guests = pve::parse_resources(&get(a, "/api2/json/cluster/resources?type=vm").await?);
-    for g in &mut guests {
+    let shared = Arc::new(a.clone());
+    let sem = Arc::new(Semaphore::new(PARALLEL));
+    let mut asks = JoinSet::new();
+    for (i, g) in guests.iter().enumerate() {
         let kind = match g.info.kind {
             pve::Kind::Lxc => "lxc",
             pve::Kind::Qemu => "qemu",
@@ -62,8 +73,18 @@ pub async fn fetch(a: &Access) -> Result<Cluster, String> {
             "/api2/json/nodes/{}/{kind}/{}/config",
             g.info.node, g.info.vmid
         );
-        if let Ok(cfg) = get(a, &path).await {
-            g.macs = pve::parse_macs(&cfg);
+        let (a, sem) = (shared.clone(), sem.clone());
+        asks.spawn(async move {
+            let _permit = sem.acquire_owned().await;
+            (
+                i,
+                get(&a, &path).await.ok().map(|cfg| pve::parse_macs(&cfg)),
+            )
+        });
+    }
+    while let Some(done) = asks.join_next().await {
+        if let Ok((i, Some(macs))) = done {
+            guests[i].macs = macs;
         }
     }
     Ok(Cluster {

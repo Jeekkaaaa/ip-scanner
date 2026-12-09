@@ -8,9 +8,19 @@ use std::time::Duration;
 use crate::mac::Mac;
 use crate::model::{HttpInfo, NetworkInfo, PingReply};
 
+/// Запись таблицы соседей. `fresh` — подтверждена недавно (REACHABLE,
+/// PERMANENT): только такая значит, что устройство в сети. Устаревшая (STALE)
+/// даёт лишь MAC тому, кто ответил иначе.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Neighbor {
+    pub ip: Ipv4Addr,
+    pub mac: Mac,
+    pub fresh: bool,
+}
+
 pub trait Probes: Send + Sync + 'static {
     /// Таблица соседей системы (ARP-кэш): то, что компьютер уже знает без запросов.
-    fn neighbors(&self) -> impl Future<Output = Vec<(Ipv4Addr, Mac)>> + Send;
+    fn neighbors(&self) -> impl Future<Output = Vec<Neighbor>> + Send;
 
     fn ping(&self, ip: Ipv4Addr) -> impl Future<Output = Option<PingReply>> + Send;
 

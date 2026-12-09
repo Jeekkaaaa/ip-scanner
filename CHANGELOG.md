@@ -20,6 +20,12 @@
 - Updates: the release version is written into the signed checksum list, and the program compares it with the tag. A signed old release can no longer be passed off as a new one. Lists without a version (before v0.2.9) are not accepted; v0.2.8 and older update to new releases as before.
 - Settings and scan history are written atomically: a crash or power-off mid-write no longer leaves a cut-off `ip-scanner.json`.
 - If `ip-scanner.json` or the history cannot be parsed, a copy stays in `.bak` and the window says so at startup. Before, the program silently started from scratch, and the first save wiped manual links, names, fingerprints and ranges.
+- The scan no longer takes a stale ARP entry for a live device: an address that left the network but still sits in the system neighbor table no longer shows up in results. The neighbor table is read once per tick and does not hold worker threads.
+- Proxmox: guest configs are fetched four at a time, and the TLS session to the node is resumed, so a large cluster loads noticeably faster.
+- ONVIF camera discovery caps the number of replies, so a noisy network no longer fills memory. NetBIOS accepts a reply only from the host it asked and with the same request id.
+- Camera snapshots: replies over 3 MB are not read, and a tile frame over 4096 pixels per side is not decoded, so a wall of many cameras does not eat memory.
+- A snapshot URL with "@" in the path (`/snap?u=a@b`) no longer sends the request to another host: the host name is taken only before the path.
+- `ipscan -n` with a typo in one of several network names reports an error instead of silently scanning only the others.
 
 ## v0.2.8 — 09.12.2026
 
