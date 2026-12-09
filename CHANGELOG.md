@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Fixed
+
+- Settings and scan history are written atomically: a crash or power-off mid-write no longer leaves a cut-off `ip-scanner.json`.
+- If `ip-scanner.json` or the history cannot be parsed, a copy stays in `.bak` and the window says so at startup. Before, the program silently started from scratch, and the first save wiped manual links, names, fingerprints and ranges.
+
 ## v0.2.8 — 09.12.2026
 
 ### Fixed

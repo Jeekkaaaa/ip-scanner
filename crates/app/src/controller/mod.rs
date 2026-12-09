@@ -116,7 +116,7 @@ pub fn install(
     rt: tokio::runtime::Handle,
     demo: Option<crate::demo::Demo>,
 ) -> Rc<Ctl> {
-    let settings = Settings::load();
+    let (settings, mut broken) = Settings::load();
     let (nets, demo_hosts, demo_subnets) = match demo {
         Some(d) => (d.nets, Some(d.hosts), d.subnets),
         None => (all_networks(&settings), None, Vec::new()),
@@ -168,7 +168,9 @@ pub fn install(
         history: RefCell::new(if demo_hosts.is_some() {
             History::default()
         } else {
-            crate::settings::load_history()
+            let (h, note) = crate::settings::load_history();
+            broken = broken.or(note);
+            h
         }),
     });
 
@@ -223,6 +225,9 @@ pub fn install(
     wire(&ctl, ui);
     ctl.init_updates();
     ctl.load_keys();
+    if let Some(note) = broken {
+        ctl.toast("error", &note, true);
+    }
 
     let weak = Rc::downgrade(&ctl);
     ctl.tick.start(TimerMode::Repeated, TICK, move || {

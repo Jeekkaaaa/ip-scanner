@@ -180,6 +180,8 @@ fn error_in(msg: &str, en: bool) -> String {
         ("слишком много перенаправлений", "too many redirects"),
         ("в списке сумм нет ", "the checksum list has no "),
         ("в выпуске ", "release "),
+        ("не разобрался файл ", "could not read the file "),
+        ("не прочитался файл ", "could not open the file "),
         ("ответ GitHub: ", "GitHub reply: "),
         ("непонятная версия выпуска: ", "unclear release version: "),
         ("не HTTPS: ", "not HTTPS: "),
@@ -208,7 +210,13 @@ fn error_in(msg: &str, en: bool) -> String {
                 .replace(
                     " — сверьте и задайте явно",
                     " — check it and set it explicitly",
-                );
+                )
+                .replace(": копия в ", ": a copy is in ")
+                .replace(
+                    ", остальное — по умолчанию",
+                    ", the rest is back to defaults",
+                )
+                .replace(", копию сделать не вышло: ", ", could not make a copy: ");
             return format!("{en}{rest}");
         }
     }
@@ -286,5 +294,12 @@ mod tests {
             "objects.githubusercontent.com: replied 502"
         );
         assert_eq!(error_in("обрезанный ответ", true), "a cut-off reply");
+        assert_eq!(
+            error_in(
+                "не разобрался файл ip-scanner.json: копия в ip-scanner.json.bak, остальное — по умолчанию",
+                true
+            ),
+            "could not read the file ip-scanner.json: a copy is in ip-scanner.json.bak, the rest is back to defaults"
+        );
     }
 }

@@ -133,4 +133,4 @@ SSH runs in the same terminal: the interface hands over the screen to `ssh` and 
 
 ## Settings
 
-`ip-scanner.json` next to the exe (portable). If it cannot be written there, the user's settings folder is used (`%APPDATA%\IP Scanner\config`). It stores the theme, view, SSH user, disabled networks, ranges behind a router, port mode, manual map wiring, and custom device names and types. Scan results are not saved.
+`ip-scanner.json` next to the exe (portable). If it cannot be written there, the user's settings folder is used (`%APPDATA%\IP Scanner\config`). It stores the theme, view, SSH user, disabled networks, ranges behind a router, port mode, manual map wiring, and custom device names and types. Scan results are not saved. Settings and history are written atomically (`settings.rs::write_atomic`: a `.tmp` file next to it, synced to disk, renamed over), so a crash mid-write leaves no half file. A file that cannot be parsed is copied to `ip-scanner.json.bak` (or `ip-scanner-history.json.bak`); the window takes the defaults and says so at startup.
