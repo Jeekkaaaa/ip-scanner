@@ -15,25 +15,25 @@ Tasks with checklists live in [GitLab issues](https://gitlab.jeekkaaaa.com/root/
 - Sidebar as a tree: networks, VLANs, gateway, ranges, Docker; "Found" by type filtering the table and the map.
 - `ipscan` in the terminal: `--cli`, `--json`, full-screen mode with a tree map, framed scheme.
 - English UI, update on a button with signature check, public release on GitLab and GitHub.
+- Cameras and recorders: ONVIF and RTSP, a wall of snapshots, recorder channels, a large frame, video in VLC; the password gets one attempt per address, Basic over HTTP only with consent.
+- Private LTE: core, stations, subscribers, a map branch; sources — Teltonika and MikroTik SNMP, Huawei and ZTE web, Open5GS, the computer's modem on Linux.
+- Router subnets over SNMP (routes, interfaces, ARP), shown grey in the sidebar with a scan button.
+- Zabbix: map overwrite warning, links coloured by triggers, proxy, Docker containers. "No traces" with passive listening. Keys in the OS store, Portainer in `ipscan`.
+- Reliability (Dec 8–9): a repeated scan keeps the table, a manual range is scanned in full, settings are written atomically with a `.bak` copy, the release version is in the signed checksum list, stale ARP entries do not count as live, hotkeys, the software renderer.
 
 ## Test on real hardware
 
+The code is there; it needs a check on real equipment, together with a person.
+
 - Windows: exe, antivirus software, exe replacement on update — #1.
 - SNMP on a real switch and router — #2.
+- Router subnets on MikroTik or pfSense — #7.
+- Private LTE on a real core and stations — #9.
 
-## Move from the demo into the program
+## Postponed
 
-Demo: `docs/demo/ip-scanner-demo.html`.
-
-- Subnets found on routers — #7.
-- Cameras — #8.
-- Private LTE — #9.
-
-## Finish what is started
-
-- Zabbix: map overwrite warning, links coloured by triggers, proxy, Docker containers — #11.
-- "No traces": passive listening — #12.
-- Keys in the OS password store, Portainer in `ipscan` — #13.
+- LTE modem in the computer itself on Windows (Mobile Broadband) — #9.
+- Advanced mode in a "hacker" style — #21.
 
 ## Later, no issues yet
 
@@ -42,6 +42,6 @@ Demo: `docs/demo/ip-scanner-demo.html`.
 - SNMP v3; Wi-Fi clients by access point.
 - MikroTik and UniFi API: VLANs, DHCP.
 - `ipscan` in English.
-- "About" window mentioning Slint, exe icon and version information.
+- exe icon and version information.
 
 Network scans are started only by a person: there will be no timers, background or periodic scans.
