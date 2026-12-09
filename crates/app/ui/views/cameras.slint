@@ -128,7 +128,6 @@ export component CamerasView inherits Rectangle {
         spacing: 12px;
         HorizontalLayout {
             spacing: 8px;
-            alignment: start;
             TextField {
                 width: 140px;
                 label: @tr("Пользователь камер");
@@ -148,10 +147,14 @@ export component CamerasView inherits Rectangle {
                 text: @tr("Показать кадры");
                 variant: "primary";
                 clicked => { Cams.login(); }
+                horizontal-stretch: 0;
             }
+            // Подсказка занимает остаток строки и переносится, а не уходит за край.
             VerticalLayout {
                 alignment: center;
+                horizontal-stretch: 1;
                 Text {
+                    wrap: word-wrap;
                     text: @tr("Один пароль для всех камер. В файл настроек не пишется; копия — в хранилище системы, если оно включено в «Настройки → Подключения».");
                     color: Theme.ink-3;
                     font-size: Theme.t-label;
