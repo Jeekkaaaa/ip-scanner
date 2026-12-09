@@ -273,6 +273,8 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     let w = Rc::downgrade(ctl);
     ui.on_add_range(move |text| w.upgrade().is_some_and(|c| c.add_range_typed(&text)));
     on!(on_range_edited, |c| c.range_edited());
+    on!(on_toast_folder, |c, p| c.show_folder(&p));
+    on!(on_toast_copy, |c, p| c.copy(&p));
     on!(on_fold_node, |c, id| c.fold_node(&id));
     on!(on_toggle_vlan_view, |c| c.toggle_vlan_view());
     on!(on_set_map_style, |c, s| c.set_map_style(&s));
@@ -312,6 +314,7 @@ impl Ctl {
             arg.to_string()
         };
         let arg = arg.as_str();
+        ui.set_toast_file("".into());
         ui.set_toast_key(key.into());
         ui.set_toast_arg(arg.into());
         ui.set_toast_error(error);

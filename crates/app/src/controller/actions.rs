@@ -58,6 +58,23 @@ impl Ctl {
         Some(Ipv4Addr::from(u32::from(n.network()) | mask))
     }
 
+    /// Файл сохранён: сообщение не уходит само, с кнопками «Показать в папке»
+    /// и «Копировать путь».
+    pub(super) fn toast_file(&self, key: &str, path: &std::path::Path) {
+        let p = path.display().to_string();
+        self.toast(key, &p, false);
+        self.toast_timer.stop();
+        if let Some(ui) = self.ui() {
+            ui.set_toast_file(p.into());
+        }
+    }
+
+    pub(super) fn show_folder(&self, path: &str) {
+        if let Err(e) = scanner_actions::folder(std::path::Path::new(path)) {
+            self.toast("error", &e.to_string(), true);
+        }
+    }
+
     pub(super) fn copy(&self, text: &str) {
         let mut slot = self.clipboard.borrow_mut();
         if slot.is_none() {
@@ -80,13 +97,16 @@ impl Ctl {
     }
 
     pub(super) fn export_csv(&self) {
-        let r = {
+        let (r, part) = {
             let st = self.st.borrow();
             let hosts: Vec<&Host> = st.view.iter().filter_map(|ip| st.hosts.get(ip)).collect();
-            crate::map_export::save_csv(&hosts, &st.nets)
+            // Фильтр или группа: в файл ушли только видимые строки — сказать об этом.
+            let part = hosts.len() < st.hosts.len();
+            (crate::map_export::save_csv(&hosts, &st.nets), part)
         };
+        let key = if part { "saved-csv-part" } else { "saved-csv" };
         match r {
-            Ok(path) => self.toast("saved-csv", &path.display().to_string(), false),
+            Ok(path) => self.toast_file(key, &path),
             Err(e) => self.toast("error", &e, true),
         }
     }
@@ -113,7 +133,7 @@ impl Ctl {
             )
         };
         match r {
-            Ok(path) => self.toast("saved-zabbix", &path.display().to_string(), false),
+            Ok(path) => self.toast_file("saved-zabbix", &path),
             Err(e) => self.toast("error", &e, true),
         }
     }
@@ -138,7 +158,7 @@ impl Ctl {
             dark,
         );
         match r {
-            Ok(path) => self.toast("saved", &path.display().to_string(), false),
+            Ok(path) => self.toast_file("saved", &path),
             Err(e) => self.toast("error", &e, true),
         }
     }

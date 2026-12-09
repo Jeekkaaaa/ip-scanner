@@ -1205,3 +1205,12 @@ msgstr "A subnet from /16 to /32, e.g. 10.10.0.0/24, or a single address"
 
 msgid "Убрать диапазон? Нажмите ещё раз"
 msgstr "Remove the range? Press again"
+
+msgid "Показать в папке"
+msgstr "Show in folder"
+
+msgid "Копировать путь"
+msgstr "Copy path"
+
+msgid "Сохранены только строки под фильтром: {}"
+msgstr "Only the rows under the filter were saved: {}"

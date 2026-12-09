@@ -114,6 +114,10 @@ export component AppWindow inherits Window {
     in-out property <string> toast-key;
     in property <string> toast-arg;
     in property <bool> toast-error;
+    // Сохранённый файл: кнопки «Показать в папке» и «Копировать путь».
+    in property <string> toast-file;
+    callback toast-folder(string);
+    callback toast-copy(string);
 
     callback toggle-network(int);
     callback start-scan();
@@ -414,7 +418,7 @@ export component AppWindow inherits Window {
         y: parent.height - self.height - 24px;
         // Длинная ошибка переносится на следующие строки, а не обрезается.
         height: max(40px, toast-row.preferred-height);
-        width: min(toast-row.preferred-width, min(640px, parent.width - 48px));
+        width: min(toast-row.preferred-width, min(root.toast-file != "" ? 820px : 640px, parent.width - 48px));
         border-radius: Theme.r-xl;
         background: Theme.elevated;
         border-width: 1px;
@@ -445,7 +449,25 @@ export component AppWindow inherits Window {
                 wrap: word-wrap;
                 horizontal-stretch: 1;
             }
-            if root.toast-error : VerticalLayout {
+            if root.toast-file != "" : VerticalLayout {
+                alignment: center;
+                Button {
+                    small: true;
+                    variant: "ghost";
+                    text: @tr("Показать в папке");
+                    clicked => { root.toast-folder(root.toast-file); }
+                }
+            }
+            if root.toast-file != "" : VerticalLayout {
+                alignment: center;
+                Button {
+                    small: true;
+                    variant: "ghost";
+                    text: @tr("Копировать путь");
+                    clicked => { root.toast-copy(root.toast-file); }
+                }
+            }
+            if root.toast-error || root.toast-file != "" : VerticalLayout {
                 alignment: center;
                 IconButton {
                     icon: @image-url("icons/x.svg");
