@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Letters no longer "swim": the window is drawn by the software renderer instead of OpenGL. On some Windows video cards OpenGL mixed up glyphs ("Ligh:" instead of "Light") and drew the settings window white with faint text. `SLINT_BACKEND=winit-femtovg` brings OpenGL back.
+- English interface: network and update errors are no longer in Russian ("api.github.com:443 did not answer in 18 s" and others).
 - A range added by hand is scanned in full: before, anything larger than /20 (for example 10.20.0.0/16) was silently cut to 4094 addresses. An own network larger than /20 is still cut around its own address.
 - "Stop" in stealth mode works at once: before, the scan waited for the pause between addresses and the end of listening.
 - A rescan no longer wipes the table: previous devices stay faded until the scan confirms them, and the selected device and its card stay in place. If the scan is stopped, everything stays as it was, and the caption says the history and connections (SNMP, Proxmox, Portainer) were not updated.

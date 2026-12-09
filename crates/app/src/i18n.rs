@@ -180,6 +180,20 @@ fn error_in(msg: &str, en: bool) -> String {
         ("слишком много перенаправлений", "too many redirects"),
         ("в списке сумм нет ", "the checksum list has no "),
         ("в выпуске ", "release "),
+        ("ответ GitHub: ", "GitHub reply: "),
+        ("непонятная версия выпуска: ", "unclear release version: "),
+        ("не HTTPS: ", "not HTTPS: "),
+        ("имя сервера: ", "server name: "),
+        ("порт: ", "port: "),
+        ("адрес: ", "address: "),
+        (
+            "отпечаток сертификата сменился: сейчас ",
+            "the certificate fingerprint changed: now ",
+        ),
+        (
+            "сертификат не подтверждён цепочкой (самоподписанный?); его отпечаток SHA-256 ",
+            "the certificate is not confirmed by a chain (self-signed?); its SHA-256 fingerprint ",
+        ),
     ];
     for (ru, en) in PREFIXES {
         if let Some(rest) = msg.strip_prefix(ru) {
@@ -190,14 +204,44 @@ fn error_in(msg: &str, en: bool) -> String {
                     ". Download the new version by hand: ",
                 )
                 .replace(" нет файла ", " has no file ")
-                .replace("(xfreerdp или remmina)", "(xfreerdp or remmina)");
+                .replace("(xfreerdp или remmina)", "(xfreerdp or remmina)")
+                .replace(
+                    " — сверьте и задайте явно",
+                    " — check it and set it explicitly",
+                );
             return format!("{en}{rest}");
         }
     }
-    match msg {
-        "пакет не отправлен" => "the packet was not sent".into(),
-        _ => t_dyn(msg, en),
+    // «узел:443 не ответил за 18 с», «узел: ответ 502».
+    if let Some((host, rest)) = msg.split_once(" не ответил за ")
+        && let Some(secs) = rest.strip_suffix(" с")
+    {
+        return format!("{host} did not answer in {secs} s");
     }
+    if let Some((host, code)) = msg.split_once(": ответ ") {
+        return format!("{host}: replied {code}");
+    }
+    let exact = match msg {
+        "пакет не отправлен" => "the packet was not sent",
+        "адрес должен начинаться с https://" => {
+            "the address must start with https://"
+        }
+        "адрес вида https://узел или http://10.0.0.5" => {
+            "an address like https://host or http://10.0.0.5"
+        }
+        "по HTTP — только адрес в своей сети; снаружи нужен https://" => {
+            "HTTP is only for an address in your own network; outside it needs https://"
+        }
+        "отпечаток SHA-256 — 64 шестнадцатеричных знака" => {
+            "a SHA-256 fingerprint is 64 hex digits"
+        }
+        "ответ слишком большой" => "the reply is too large",
+        "ответ без заголовков" => "a reply without headers",
+        "нет кода ответа" => "no reply code",
+        "обрезанный ответ" | "размер куска" => "a cut-off reply",
+        _ => return t_dyn(msg, en),
+    };
+    exact.into()
 }
 
 fn t_dyn(msg: &str, en: bool) -> String {
@@ -233,5 +277,14 @@ mod tests {
         assert_eq!(t_in("Новый коммутатор", true), "New switch");
         assert_eq!(error_in("карта пустая", true), "the map is empty");
         assert_eq!(error_in("не порт: http", false), "не порт: http");
+        assert_eq!(
+            error_in("api.github.com:443 не ответил за 18 с", true),
+            "api.github.com:443 did not answer in 18 s"
+        );
+        assert_eq!(
+            error_in("objects.githubusercontent.com: ответ 502", true),
+            "objects.githubusercontent.com: replied 502"
+        );
+        assert_eq!(error_in("обрезанный ответ", true), "a cut-off reply");
     }
 }

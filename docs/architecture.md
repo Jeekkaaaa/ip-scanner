@@ -17,7 +17,7 @@ An own network larger than /20 is cut down to a /20 around its own address (`Net
 
 A range behind a router (`NetworkInfo::range`, from /16 to a single address) is a network with `if_index = 0`: ARP and "this computer" are skipped for it, and devices are found only by ping. In the tree it hangs under the gateway of the default network.
 
-The window takes events with a timer every 100 ms and updates the Slint models in a batch: new devices rebuild the list, updates change rows in place.
+The window is drawn by Slint's software renderer (`main.rs::pick_renderer`): FemtoVG (OpenGL) mixed up glyphs in its cache on some Windows video cards. `SLINT_BACKEND=winit-femtovg` brings OpenGL back. The window takes events with a timer every 100 ms and updates the Slint models in a batch: new devices rebuild the list, updates change rows in place.
 
 ## Probes by OS
 
