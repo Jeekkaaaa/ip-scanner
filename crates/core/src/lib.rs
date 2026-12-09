@@ -32,5 +32,5 @@ pub mod zabbix;
 
 pub use mac::Mac;
 pub use model::{DeviceKind, Host, HttpInfo, NetworkInfo, PingReply};
-pub use probe::Probes;
+pub use probe::{Neighbor, Probes};
 pub use scan::{CancelToken, PortMode, ScanEvent, ScanOptions, scan};

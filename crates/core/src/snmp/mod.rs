@@ -267,7 +267,7 @@ mod tests {
     struct Agent;
 
     impl Probes for Agent {
-        async fn neighbors(&self) -> Vec<(Ipv4Addr, Mac)> {
+        async fn neighbors(&self) -> Vec<crate::probe::Neighbor> {
             vec![]
         }
         async fn ping(&self, _: Ipv4Addr) -> Option<crate::model::PingReply> {

@@ -16,11 +16,11 @@ use tokio::task::JoinSet;
 use crate::camera::{self, CamInfo};
 use crate::classify::classify;
 use crate::listen::{self, Heard};
-use crate::mac::Mac;
 use crate::model::{Host, NetworkInfo};
 use crate::oui;
 use crate::pace::{Pace, Rng};
 use crate::ports;
+use crate::probe::Neighbor;
 use crate::probe::Probes;
 
 mod options;
@@ -32,7 +32,7 @@ struct Ctx<P> {
     opts: ScanOptions,
     tx: mpsc::UnboundedSender<ScanEvent>,
     cancel: CancelToken,
-    neighbors: HashMap<Ipv4Addr, Mac>,
+    neighbors: HashMap<Ipv4Addr, Neighbor>,
     /// «Без следов»: кто сам объявился по mDNS и SSDP.
     heard: HashMap<Ipv4Addr, Heard>,
     gateways: HashSet<Ipv4Addr>,
@@ -74,7 +74,12 @@ pub async fn scan<P: Probes>(
     let total = targets.len();
     let _ = tx.send(ScanEvent::Started { total });
 
-    let neighbors: HashMap<_, _> = probes.neighbors().await.into_iter().collect();
+    let neighbors: HashMap<_, _> = probes
+        .neighbors()
+        .await
+        .into_iter()
+        .map(|n| (n.ip, n))
+        .collect();
     // «Без следов»: сначала слушаем, кто объявится сам, — только в своих сетях.
     // Слушание длится секунды — «Стоп» прерывает и его.
     let heard: HashMap<Ipv4Addr, Heard> = if opts.pace.is_some() {
@@ -179,7 +184,13 @@ impl Pacer {
 
 async fn probe_one<P: Probes>(ctx: Arc<Ctx<P>>, ip: Ipv4Addr, net: Arc<NetworkInfo>) {
     let stealth = ctx.opts.pace.is_some();
-    let known = ctx.neighbors.get(&ip).copied().filter(|_| !net.is_routed());
+    // Без запросов живым считаем только свежую запись: устаревшая (STALE)
+    // остаётся в таблице и после того, как устройство ушло.
+    let known = ctx
+        .neighbors
+        .get(&ip)
+        .filter(|n| n.fresh && !net.is_routed())
+        .map(|n| n.mac);
     if ctx.cancel.is_cancelled() {
         return;
     }
@@ -225,7 +236,7 @@ async fn probe_one<P: Probes>(ctx: Arc<Ctx<P>>, ip: Ipv4Addr, net: Arc<NetworkIn
     let Some((ping, mac)) = alive else { return };
 
     let mut host = Host::new(ip, net.id.clone());
-    host.mac = mac.or_else(|| ctx.neighbors.get(&ip).copied());
+    host.mac = mac.or_else(|| ctx.neighbors.get(&ip).map(|n| n.mac));
     host.rtt_ms = ping.map(|p| p.rtt_ms);
     host.ttl = ping.and_then(|p| p.ttl);
     host.is_gateway = ctx.gateways.contains(&ip);
@@ -349,12 +360,13 @@ fn send<P>(ctx: &Ctx<P>, host: &Host) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mac::Mac;
     use crate::model::{DeviceKind, HttpInfo, PingReply};
 
     struct Fake;
 
     impl Probes for Fake {
-        async fn neighbors(&self) -> Vec<(Ipv4Addr, Mac)> {
+        async fn neighbors(&self) -> Vec<Neighbor> {
             vec![]
         }
         async fn ping(&self, ip: Ipv4Addr) -> Option<PingReply> {
@@ -407,8 +419,20 @@ mod tests {
     }
 
     impl Probes for Recorder {
-        async fn neighbors(&self) -> Vec<(Ipv4Addr, Mac)> {
-            vec![(Ipv4Addr::new(10, 0, 0, 2), Mac([0, 0x11, 0x32, 0, 0, 2]))]
+        async fn neighbors(&self) -> Vec<Neighbor> {
+            vec![
+                Neighbor {
+                    ip: Ipv4Addr::new(10, 0, 0, 2),
+                    mac: Mac([0, 0x11, 0x32, 0, 0, 2]),
+                    fresh: true,
+                },
+                // Устаревшая запись: без запроса живым не считается.
+                Neighbor {
+                    ip: Ipv4Addr::new(10, 0, 0, 3),
+                    mac: Mac([0, 0x11, 0x32, 0, 0, 3]),
+                    fresh: false,
+                },
+            ]
         }
         async fn ping(&self, ip: Ipv4Addr) -> Option<PingReply> {
             self.log("ping", ip);
@@ -489,6 +513,11 @@ mod tests {
         assert!(
             !log.iter()
                 .any(|(_, ip, _)| *ip == Ipv4Addr::new(10, 0, 0, 2))
+        );
+        // .3 в таблице, но устаревшая (STALE): без запроса живым не считаем.
+        assert!(
+            log.iter()
+                .any(|(w, ip, _)| *w == "arp" && *ip == Ipv4Addr::new(10, 0, 0, 3))
         );
         let mut found = HashSet::new();
         let mut upnp = None;

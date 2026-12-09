@@ -15,7 +15,7 @@ mod other {
     use scanner_core::Mac;
     use std::net::Ipv4Addr;
 
-    pub async fn neighbors() -> Vec<(Ipv4Addr, Mac)> {
+    pub async fn neighbors() -> Vec<scanner_core::Neighbor> {
         vec![]
     }
 

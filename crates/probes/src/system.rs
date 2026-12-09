@@ -40,7 +40,7 @@ impl SystemProbes {
 }
 
 impl Probes for SystemProbes {
-    async fn neighbors(&self) -> Vec<(Ipv4Addr, Mac)> {
+    async fn neighbors(&self) -> Vec<scanner_core::Neighbor> {
         arp::neighbors().await
     }
 

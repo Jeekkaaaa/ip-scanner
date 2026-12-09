@@ -3,7 +3,7 @@
 
 use std::net::Ipv4Addr;
 
-use scanner_core::Mac;
+use scanner_core::{Mac, Neighbor};
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIpNetTable2, MIB_IPNET_ROW2, MIB_IPNET_TABLE2, ResolveIpNetEntry2,
@@ -31,7 +31,14 @@ fn row_mac(row: &MIB_IPNET_ROW2) -> Option<Mac> {
     Mac::from_slice(&row.PhysicalAddress[..6])
 }
 
-pub async fn neighbors() -> Vec<(Ipv4Addr, Mac)> {
+/// Подтверждена недавно: без запросов это признак, что устройство в сети.
+fn fresh(state: NL_NEIGHBOR_STATE) -> bool {
+    state == NlnsReachable || state == NlnsPermanent
+}
+
+/// ResolveIpNetEntry2 сам сбрасывает прежнюю запись и спрашивает заново,
+/// поэтому его ответ — свежий; здесь свежесть нужна только для таблицы.
+pub async fn neighbors() -> Vec<Neighbor> {
     tokio::task::spawn_blocking(|| unsafe {
         let mut table: *mut MIB_IPNET_TABLE2 = std::ptr::null_mut();
         if GetIpNetTable2(AF_INET, &mut table) != ERROR_SUCCESS || table.is_null() {
@@ -44,7 +51,11 @@ pub async fn neighbors() -> Vec<(Ipv4Addr, Mac)> {
             .filter(|r| usable(r.State))
             .filter_map(|r| {
                 let ip = Ipv4Addr::from(r.Address.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes());
-                Some((ip, row_mac(r)?))
+                Some(Neighbor {
+                    ip,
+                    mac: row_mac(r)?,
+                    fresh: fresh(r.State),
+                })
             })
             .collect();
         FreeMibTable(table as *const _);
