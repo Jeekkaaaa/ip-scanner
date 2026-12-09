@@ -7,7 +7,10 @@
 //! например, Program Files, — файл уходит в папку настроек пользователя.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use serde::de::DeserializeOwned;
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -84,11 +87,12 @@ fn sibling(name: &str) -> Option<PathBuf> {
 const HISTORY_FILE: &str = "ip-scanner-history.json";
 
 /// История сканов: только на этом компьютере, рядом с настройками.
-pub fn load_history() -> scanner_core::history::History {
-    sibling(HISTORY_FILE)
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+/// Второе — что сказать человеку, если файл не разобрался.
+pub fn load_history() -> (scanner_core::history::History, Option<String>) {
+    match sibling(HISTORY_FILE) {
+        Some(p) => load_json(&p),
+        None => Default::default(),
+    }
 }
 
 pub fn save_history(h: &scanner_core::history::History) {
@@ -96,8 +100,55 @@ pub fn save_history(h: &scanner_core::history::History) {
         return;
     };
     if let Ok(text) = serde_json::to_string(h) {
-        let _ = std::fs::write(p, text);
+        let _ = write_atomic(&p, text.as_bytes());
     }
+}
+
+/// Файл JSON или значение по умолчанию. Нет файла — молча по умолчанию.
+/// Не разобрался (обрезан, испорчен) — копия рядом с `.bak`, чтобы первое же
+/// сохранение не стёрло ручные связи, имена и диапазоны, и текст для человека.
+fn load_json<T: DeserializeOwned + Default>(p: &Path) -> (T, Option<String>) {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let text = match std::fs::read_to_string(p) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Default::default(),
+        Err(e) => {
+            return (
+                T::default(),
+                Some(format!("не прочитался файл {name}: {e}")),
+            );
+        }
+    };
+    match serde_json::from_str(&text) {
+        Ok(v) => (v, None),
+        Err(_) => {
+            let bak = p.with_file_name(format!("{name}.bak"));
+            let note = match std::fs::copy(p, &bak) {
+                Ok(_) => format!(
+                    "не разобрался файл {name}: копия в {name}.bak, остальное — по умолчанию"
+                ),
+                Err(e) => format!("не разобрался файл {name}, копию сделать не вышло: {e}"),
+            };
+            (T::default(), Some(note))
+        }
+    }
+}
+
+/// Запись без полузаписанного файла: во временный рядом, на диск, затем
+/// переименование поверх (на Windows `rename` заменяет существующий файл).
+fn write_atomic(p: &Path, data: &[u8]) -> std::io::Result<()> {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = p.with_file_name(format!("{name}.tmp"));
+    let written = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(data)?;
+        f.sync_all()
+    })();
+    let done = written.and_then(|()| std::fs::rename(&tmp, p));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done
 }
 
 pub fn forget_history() {
@@ -107,11 +158,12 @@ pub fn forget_history() {
 }
 
 impl Settings {
-    pub fn load() -> Self {
-        path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+    /// Настройки и, если файл не разобрался, что сказать человеку.
+    pub fn load() -> (Self, Option<String>) {
+        match path() {
+            Some(p) => load_json(&p),
+            None => Default::default(),
+        }
     }
 
     pub fn save(&self) {
@@ -120,7 +172,64 @@ impl Settings {
             let _ = std::fs::create_dir_all(dir);
         }
         if let Ok(text) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(p, text);
+            let _ = write_atomic(&p, text.as_bytes());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ipscan-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn missing_file_is_quiet_default() {
+        let d = dir("missing");
+        let (s, note): (Settings, _) = load_json(&d.join(FILE));
+        assert!(note.is_none() && s.ranges.is_empty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn broken_file_is_kept_as_bak() {
+        for (case, text) in [
+            ("cut", r#"{"ranges": ["10.10.0.0/24"], "lang"#),
+            ("junk", "\0\0 мусор"),
+        ] {
+            let d = dir(case);
+            let p = d.join(FILE);
+            std::fs::write(&p, text).unwrap();
+            let (s, note): (Settings, _) = load_json(&p);
+            assert!(s.ranges.is_empty());
+            assert!(note.unwrap().contains("ip-scanner.json.bak"));
+            assert_eq!(
+                std::fs::read_to_string(d.join("ip-scanner.json.bak")).unwrap(),
+                text
+            );
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    #[test]
+    fn atomic_write_replaces_and_leaves_no_tmp() {
+        let d = dir("atomic");
+        let p = d.join(FILE);
+        std::fs::write(&p, "old").unwrap();
+        let s = Settings {
+            ranges: vec!["10.10.0.0/24".into()],
+            ..Settings::default()
+        };
+        write_atomic(&p, serde_json::to_string(&s).unwrap().as_bytes()).unwrap();
+        let (back, note): (Settings, _) = load_json(&p);
+        assert!(note.is_none());
+        assert_eq!(back.ranges, s.ranges);
+        assert!(!d.join("ip-scanner.json.tmp").exists());
+        let _ = std::fs::remove_dir_all(d);
     }
 }
