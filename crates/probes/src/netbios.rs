@@ -57,23 +57,54 @@ fn parse(resp: &[u8]) -> Option<String> {
     None
 }
 
+/// Ответ на наш запрос: тот же номер и флаг ответа.
+fn answers(resp: &[u8], id: u16) -> bool {
+    resp.len() >= 12 && resp[..2] == id.to_be_bytes() && resp[2] & 0x80 != 0
+}
+
+/// Случайный номер запроса: чужой пакет с угаданным номером не подставить.
+fn random_id() -> u16 {
+    use ring::rand::{SecureRandom, SystemRandom};
+    let mut b = [0u8; 2];
+    if SystemRandom::new().fill(&mut b).is_err() {
+        b = (std::process::id() as u16).to_be_bytes();
+    }
+    u16::from_be_bytes(b)
+}
+
 pub async fn name(ip: Ipv4Addr) -> Option<String> {
     let sock = UdpSocket::bind("0.0.0.0:0").await.ok()?;
-    let id = (u32::from(ip) & 0xffff) as u16;
-    sock.send_to(&request(id), SocketAddrV4::new(ip, 137))
-        .await
-        .ok()?;
+    let id = random_id();
+    let to = SocketAddrV4::new(ip, 137);
+    sock.send_to(&request(id), to).await.ok()?;
     let mut buf = [0u8; 1024];
-    let (n, _) = tokio::time::timeout(TIMEOUT, sock.recv_from(&mut buf))
-        .await
-        .ok()?
-        .ok()?;
-    parse(&buf[..n])
+    let deadline = tokio::time::Instant::now() + TIMEOUT;
+    // Пакеты не от этого адреса и порта или с чужим номером пропускаем.
+    loop {
+        let (n, from) = tokio::time::timeout_at(deadline, sock.recv_from(&mut buf))
+            .await
+            .ok()?
+            .ok()?;
+        if from == std::net::SocketAddr::V4(to) && answers(&buf[..n], id) {
+            return parse(&buf[..n]);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_reply_id() {
+        let mut r = vec![0x12, 0x34, 0x84, 0];
+        r.extend_from_slice(&[0; 8]);
+        assert!(answers(&r, 0x1234));
+        assert!(!answers(&r, 0x1235));
+        r[2] = 0x04; // запрос, а не ответ
+        assert!(!answers(&r, 0x1234));
+        assert!(!answers(&r[..6], 0x1234));
+    }
 
     #[test]
     fn request_is_50_bytes() {
