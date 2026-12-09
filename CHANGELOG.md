@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Added
+
+- Every release has a `THIRD-PARTY-LICENSES.txt` file: the licenses of all libraries, fonts and icons built into the programs. It is part of the signed checksum list.
+
 ## v0.2.10 — 09.12.2026
 
 ### Fixed

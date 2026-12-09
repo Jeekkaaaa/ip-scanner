@@ -14,7 +14,8 @@
 #     (crates/probes/src/update.rs): без этого ключа выпущенные программы не
 #     смогут обновиться, его нельзя терять и нельзя заменить;
 #   - токен GitLab с правом api: GITLAB_TOKEN или ~/.gitlab-api-token;
-#   - токен GitHub с правом Contents на запись: GITHUB_TOKEN или ~/.github-token.
+#   - токен GitHub с правом Contents на запись: GITHUB_TOKEN или ~/.github-token;
+#   - cargo-about для THIRD-PARTY-LICENSES.txt — см. tools/licenses.sh.
 # Тег на GitHub приносит push-зеркало GitLab (Settings → Repository → Mirroring).
 set -euo pipefail
 V=${1:?версия, например v0.2.0}
@@ -24,7 +25,7 @@ GITLAB=${GITLAB_URL:-https://gitlab.jeekkaaaa.com}
 PROJECT=${GITLAB_PROJECT:-root%2Fip-scanner}
 GITHUB_REPO=${GITHUB_REPO:-Jeekkaaaa/ip-scanner}
 KEY=${IP_SCANNER_UPDATE_KEY:-$HOME/ip-scanner-keys/update-ed25519.pem}
-ASSETS=(ip-scanner.exe ipscan.exe ipscan-linux-x86_64 ip-scanner-codesign.cer trust-cert.ps1 SHA256SUMS SHA256SUMS.sig)
+ASSETS=(ip-scanner.exe ipscan.exe ipscan-linux-x86_64 ip-scanner-codesign.cer trust-cert.ps1 THIRD-PARTY-LICENSES.txt SHA256SUMS SHA256SUMS.sig)
 cd "$(dirname "$0")/.."
 
 [[ "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" == "${V#v}" ]] ||
@@ -42,12 +43,14 @@ tools/sign.sh
 # Linux: статический ipscan без системных библиотек.
 cargo build --release -p scanner-term --target x86_64-unknown-linux-musl
 cp target/x86_64-unknown-linux-musl/release/ipscan dist/ipscan-linux-x86_64
+# Лицензии библиотек, шрифтов и иконок, что вошли в программы.
+tools/licenses.sh dist/THIRD-PARTY-LICENSES.txt
 
 cd dist
 # Первая строка — версия выпуска: она под подписью, и программа сверяет её с
 # тегом, чтобы подписанный старый выпуск нельзя было выдать за новый.
 # Программы до v0.2.8 эту строку пропускают (не похожа на сумму).
-{ echo "# ip-scanner $V"; sha256sum "${ASSETS[@]:0:5}"; } > SHA256SUMS
+{ echo "# ip-scanner $V"; sha256sum "${ASSETS[@]:0:6}"; } > SHA256SUMS
 openssl pkeyutl -sign -inkey "$KEY" -rawin -in SHA256SUMS -out SHA256SUMS.sig
 openssl pkey -in "$KEY" -pubout > .pub.pem
 openssl pkeyutl -verify -pubin -inkey .pub.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig >/dev/null

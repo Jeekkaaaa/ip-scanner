@@ -55,6 +55,7 @@ Ready-made programs are in the GitHub releases: https://github.com/Jeekkaaaa/ip-
 - `ip-scanner.exe` — the window for Windows 10/11 x64;
 - `ipscan.exe` — the terminal version for Windows;
 - `ipscan-linux-x86_64` — the terminal version for any x86-64 Linux, statically linked;
+- `THIRD-PARTY-LICENSES.txt` — licenses of the libraries, fonts and icons built into the programs;
 - `SHA256SUMS` and `SHA256SUMS.sig` — file checksums and their signature with the project key. The first line of the list is the release version; `sha256sum -c SHA256SUMS` will say it is improperly formatted, which is expected.
 
 The exe files are signed with the project's own certificate rather than a purchased one, so SmartScreen warns on first launch: "More info → Run anyway". To stop the warning, trust the certificate once: put `ip-scanner-codesign.cer` and `trust-cert.ps1` from the release next to each other and run `powershell -ExecutionPolicy Bypass -File .\trust-cert.ps1` (the script checks the thumbprint `AC4AAA25…EE64`; `-Machine` trusts it for all users and needs administrator rights).
@@ -97,6 +98,7 @@ Code layout: [docs/architecture.md](docs/architecture.md); rules and the release
 - Lucide icons — ISC; some of them come from Feather under MIT (`crates/app/ui/icons/LICENSE-Lucide.txt`).
 - Vendor database — the public IEEE registry (MA-L/MA-M/MA-S), `data/oui.tsv`.
 - The interface is built with Slint under its royalty-free license.
+- Rust libraries — MIT, Apache-2.0 and other permissive licenses; the full list with texts is `THIRD-PARTY-LICENSES.txt` in each release.
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
 
