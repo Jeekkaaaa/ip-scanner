@@ -10,6 +10,9 @@
 - "Stop" in stealth mode works at once: before, the scan waited for the pause between addresses and the end of listening.
 - A rescan no longer wipes the table: previous devices stay faded until the scan confirms them, and the selected device and its card stay in place. If the scan is stopped, everything stays as it was, and the caption says the history and connections (SNMP, Proxmox, Portainer) were not updated.
 - If the scan task crashed, the window no longer gets stuck in "Scanning": the scan counts as stopped.
+- A wrong camera password costs one failed login per address. Before, a snapshot went through the brand's paths and ONVIF with the password on each; a recorder also got one attempt per channel, which could lock the account. A refusal is now remembered per address, and an address that has not yet given a frame gets one request at a time.
+- The password over Basic on plain HTTP (in clear text) goes only to cameras found over ONVIF or RTSP. Others show "The camera asks for the password in plain text" and a "Send anyway" button.
+- Digest: the cnonce is random, not the same for the whole run of the program.
 
 ## v0.2.7 — 08.12.2026
 

@@ -96,7 +96,7 @@ impl Ctl {
                 continue;
             }
             let info = self.cam_info(ip);
-            let creds = self.cams.creds.borrow().clone();
+            let creds = self.creds_for(ip, &info);
             let (tx, sem) = (self.cams.tx.clone(), self.cams.sem.clone());
             self.rt.spawn(async move {
                 let _permit = sem.acquire().await;
@@ -109,7 +109,12 @@ impl Ctl {
     pub(super) fn put_channels(&self, ip: Ipv4Addr, got: Result<Vec<Channel>, SnapError>) {
         let state = match got {
             Ok(list) => Chans::Got(list),
-            Err(_) => Chans::Failed,
+            Err(e) => {
+                if matches!(e, SnapError::Auth | SnapError::Plain) {
+                    self.cams.denied.borrow_mut().insert(ip, e);
+                }
+                Chans::Failed
+            }
         };
         self.cams.chans.borrow_mut().insert(ip, state);
         self.sync_cams();

@@ -26,19 +26,27 @@ async fn channels_on(
     creds: &Creds,
 ) -> Result<Vec<Channel>, SnapError> {
     let family = rec::family(info.brand.as_deref());
+    // С паролем первый отказ — конец: неверный пароль не повторяем на других путях.
+    let with_pass = creds.login().is_some();
     let mut auth = false;
+    let mut get = async |path: &str| match text(ip, http, path, creds).await {
+        Err(e @ (SnapError::Auth | SnapError::Plain)) if with_pass => Err(e),
+        Err(SnapError::Auth) => {
+            auth = true;
+            Ok(String::new())
+        }
+        r => Ok(r.unwrap_or_default()),
+    };
     let native = match family {
         Family::Hikvision => {
-            let a = text(ip, http, rec::HIK_ANALOG, creds).await;
-            let b = text(ip, http, rec::HIK_IP, creds).await;
-            auth = matches!(a, Err(SnapError::Auth)) || matches!(b, Err(SnapError::Auth));
-            rec::parse_hik(&a.unwrap_or_default(), &b.unwrap_or_default())
+            let a = get(rec::HIK_ANALOG).await?;
+            let b = get(rec::HIK_IP).await?;
+            rec::parse_hik(&a, &b)
         }
         Family::Dahua => {
-            let a = text(ip, http, rec::DAHUA_TITLES, creds).await;
-            let b = text(ip, http, rec::DAHUA_REMOTE, creds).await;
-            auth = matches!(a, Err(SnapError::Auth)) || matches!(b, Err(SnapError::Auth));
-            rec::parse_dahua(&a.unwrap_or_default(), &b.unwrap_or_default())
+            let a = get(rec::DAHUA_TITLES).await?;
+            let b = get(rec::DAHUA_REMOTE).await?;
+            rec::parse_dahua(&a, &b)
         }
         Family::Onvif => Vec::new(),
     };
@@ -50,6 +58,7 @@ async fn channels_on(
     {
         match soap(ip, port, &path, creds, get_profiles).await {
             Ok(xml) => return Ok(rec::parse_onvif(&xml)),
+            Err(e @ SnapError::Plain) => return Err(e),
             Err(SnapError::Auth) => auth = true,
             Err(_) => {}
         }
@@ -108,13 +117,12 @@ pub async fn stream(ip: Ipv4Addr, info: &CamInfo, ch: &Channel, creds: &Creds) -
 }
 
 async fn text(ip: Ipv4Addr, port: u16, path: &str, creds: &Creds) -> Result<String, SnapError> {
-    let pair = (!creds.user.is_empty()).then_some((creds.user.as_str(), creds.pass.as_str()));
-    let r = request(ip, port, "GET", path, pair, None)
+    let r = request(ip, port, "GET", path, creds.login(), None)
         .await
         .ok_or(SnapError::NoSnapshot)?;
     match r.status {
         200 => Ok(String::from_utf8_lossy(&r.body).into_owned()),
-        401 | 403 => Err(SnapError::Auth),
+        401 | 403 => Err(creds.refusal(&r)),
         _ => Err(SnapError::NoSnapshot),
     }
 }
@@ -150,10 +158,7 @@ mod tests {
             brand: Some("Dahua".into()),
             ..CamInfo::default()
         };
-        let creds = Creds {
-            user: String::new(),
-            pass: String::new(),
-        };
+        let creds = Creds::default();
         let c = channels_on(Ipv4Addr::LOCALHOST, port, &info, &creds)
             .await
             .unwrap();
@@ -165,5 +170,43 @@ mod tests {
             url.as_deref(),
             Some("rtsp://127.0.0.1:554/cam/realmonitor?channel=2&subtype=0")
         );
+    }
+
+    /// Регистратор с Digest на 127.0.0.1 и неверный пароль: ровно одна попытка входа,
+    /// а не по одной на каждый путь Hikvision и ONVIF.
+    #[tokio::test]
+    async fn wrong_password_is_one_login() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let logins = Arc::new(AtomicUsize::new(0));
+        let seen = logins.clone();
+        tokio::spawn(async move {
+            loop {
+                let (mut c, _) = l.accept().await.unwrap();
+                let mut b = vec![0u8; 8192];
+                let n = c.read(&mut b).await.unwrap();
+                if String::from_utf8_lossy(&b[..n]).contains("Authorization:") {
+                    seen.fetch_add(1, Ordering::SeqCst);
+                }
+                let _ = c
+                    .write_all(b"HTTP/1.0 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"r\", nonce=\"n\", qop=\"auth\"\r\n\r\n")
+                    .await;
+            }
+        });
+        let info = CamInfo {
+            brand: Some("Hikvision".into()),
+            onvif: Some(format!("http://127.0.0.1:{port}/onvif/device_service")),
+            ..CamInfo::default()
+        };
+        let creds = Creds {
+            user: "admin".into(),
+            pass: "wrong".into(),
+            basic: true,
+        };
+        let got = channels_on(Ipv4Addr::LOCALHOST, port, &info, &creds).await;
+        assert_eq!(got, Err(SnapError::Auth));
+        assert_eq!(logins.load(Ordering::SeqCst), 1);
     }
 }

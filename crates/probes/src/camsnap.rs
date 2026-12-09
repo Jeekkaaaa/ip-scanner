@@ -9,16 +9,33 @@ use ring::rand::{SecureRandom, SystemRandom};
 use scanner_core::camera::CamInfo;
 use scanner_core::camera::media::{self, Token, base64};
 
-use crate::http_auth::{Body, request};
+use crate::http_auth::{Body, Login, Resp, request, wants_basic};
 
+#[derive(Clone, Default)]
 pub struct Creds {
     pub user: String,
     pub pass: String,
+    /// Можно ли отправить пароль по Basic через обычный HTTP (открытым текстом):
+    /// камере, найденной по ONVIF или RTSP, или по согласию человека.
+    pub basic: bool,
 }
 
 impl Creds {
-    fn pair(&self) -> Option<(&str, &str)> {
-        (!self.user.is_empty()).then_some((self.user.as_str(), self.pass.as_str()))
+    pub(crate) fn login(&self) -> Option<Login<'_>> {
+        (!self.user.is_empty()).then_some(Login {
+            user: &self.user,
+            pass: &self.pass,
+            basic: self.basic,
+        })
+    }
+
+    /// Отказ на 401/403: камера просит Basic, а слать его нельзя, — или пароль не подошёл.
+    pub(crate) fn refusal(&self, r: &Resp) -> SnapError {
+        if !self.user.is_empty() && !self.basic && wants_basic(r) {
+            SnapError::Plain
+        } else {
+            SnapError::Auth
+        }
     }
 }
 
@@ -26,6 +43,8 @@ impl Creds {
 pub enum SnapError {
     /// Камера просит пароль, а его нет или он не подошёл.
     Auth,
+    /// Камера просит пароль открытым текстом (Basic по HTTP), а согласия нет.
+    Plain,
     /// Ни один способ не дал кадра.
     NoSnapshot,
 }
@@ -37,7 +56,8 @@ pub struct Where {
     pub path: String,
 }
 
-/// Кадр JPEG и где он взят.
+/// Кадр JPEG и где он взят. С паролем — первый отказ останавливает перебор:
+/// неверный пароль даёт одну неудачную попытку входа, а не по одной на путь.
 pub async fn snapshot(
     ip: Ipv4Addr,
     info: &CamInfo,
@@ -46,10 +66,11 @@ pub async fn snapshot(
 ) -> Result<(Vec<u8>, Where), SnapError> {
     let mut auth = false;
     let mut tried = Vec::new();
+    let with_pass = creds.login().is_some();
     if let Some(w) = known {
         match fetch(ip, w.port, &w.path, creds).await {
             Ok(jpeg) => return Ok((jpeg, w.clone())),
-            Err(SnapError::Auth) => return Err(SnapError::Auth),
+            Err(e @ (SnapError::Auth | SnapError::Plain)) => return Err(e),
             Err(_) => tried.push(w.clone()),
         }
     }
@@ -63,6 +84,7 @@ pub async fn snapshot(
         }
         match fetch(ip, 80, path, creds).await {
             Ok(jpeg) => return Ok((jpeg, w)),
+            Err(e @ (SnapError::Auth | SnapError::Plain)) if with_pass => return Err(e),
             Err(SnapError::Auth) => auth = true,
             Err(_) => {}
         }
@@ -116,12 +138,12 @@ pub(crate) async fn fetch(
     path: &str,
     creds: &Creds,
 ) -> Result<Vec<u8>, SnapError> {
-    let r = request(ip, port, "GET", path, creds.pair(), None)
+    let r = request(ip, port, "GET", path, creds.login(), None)
         .await
         .ok_or(SnapError::NoSnapshot)?;
     match r.status {
         200 if r.body.starts_with(&[0xff, 0xd8]) => Ok(r.body),
-        401 | 403 => Err(SnapError::Auth),
+        401 | 403 => Err(creds.refusal(&r)),
         _ => Err(SnapError::NoSnapshot),
     }
 }
@@ -173,12 +195,12 @@ pub(crate) async fn soap(
         content_type: "application/soap+xml; charset=utf-8",
         data: body.as_bytes(),
     };
-    let r = request(ip, port, "POST", path, creds.pair(), Some(&body))
+    let r = request(ip, port, "POST", path, creds.login(), Some(&body))
         .await
         .ok_or(SnapError::NoSnapshot)?;
     let text = String::from_utf8_lossy(&r.body).into_owned();
     if r.status == 401 || media::soap_denied(&text) {
-        return Err(SnapError::Auth);
+        return Err(creds.refusal(&r));
     }
     if r.status != 200 {
         return Err(SnapError::NoSnapshot);
@@ -212,6 +234,7 @@ mod tests {
         let ok = Creds {
             user: "admin".into(),
             pass: "x".into(),
+            basic: false,
         };
         let (d, n, c) = ws_token(&ok).unwrap();
         assert_eq!((d.len(), n.len()), (28, 24));
@@ -219,6 +242,7 @@ mod tests {
         let bad = Creds {
             user: "a\"b".into(),
             pass: "x".into(),
+            basic: false,
         };
         assert!(ws_token(&bad).is_none());
     }
@@ -264,11 +288,46 @@ mod tests {
         let creds = Creds {
             user: "admin".into(),
             pass: "x".into(),
+            basic: false,
         };
         let (jpeg, at) = snapshot(Ipv4Addr::LOCALHOST, &info, &creds, None)
             .await
             .unwrap();
         assert_eq!(jpeg, [0xff, 0xd8, 0xff, 0xd9]);
         assert_eq!(at.path, "/onvif/snap.jpg");
+    }
+
+    /// Камера просит Basic по обычному HTTP, согласия нет: пароль не уходит.
+    #[tokio::test]
+    async fn no_basic_without_consent() {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            loop {
+                let (mut c, _) = l.accept().await.unwrap();
+                let mut b = vec![0u8; 4096];
+                let n = c.read(&mut b).await.unwrap();
+                let _ = tx.send(String::from_utf8_lossy(&b[..n]).contains("Authorization:"));
+                let _ = c
+                    .write_all(b"HTTP/1.0 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"cam\"\r\n\r\n")
+                    .await;
+            }
+        });
+        let mut creds = Creds {
+            user: "admin".into(),
+            pass: "x".into(),
+            basic: false,
+        };
+        let got = fetch(Ipv4Addr::LOCALHOST, port, "/snap.jpg", &creds).await;
+        assert_eq!(got, Err(SnapError::Plain));
+        assert_eq!(rx.recv().await, Some(false));
+        assert!(rx.try_recv().is_err());
+        // С согласием — одна попытка с паролем.
+        creds.basic = true;
+        let got = fetch(Ipv4Addr::LOCALHOST, port, "/snap.jpg", &creds).await;
+        assert_eq!(got, Err(SnapError::Auth));
+        assert_eq!(rx.recv().await, Some(false));
+        assert_eq!(rx.recv().await, Some(true));
     }
 }
