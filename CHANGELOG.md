@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- Updates: the release version is written into the signed checksum list, and the program compares it with the tag. A signed old release can no longer be passed off as a new one. Lists without a version (before v0.2.9) are not accepted; v0.2.8 and older update to new releases as before.
 - Settings and scan history are written atomically: a crash or power-off mid-write no longer leaves a cut-off `ip-scanner.json`.
 - If `ip-scanner.json` or the history cannot be parsed, a copy stays in `.bak` and the window says so at startup. Before, the program silently started from scratch, and the first save wiped manual links, names, fingerprints and ranges.
 
