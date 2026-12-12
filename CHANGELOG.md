@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Fixed
+
+- The window no longer freezes at the end of a scan. Since v0.2.8 the program kept handling the same "done" event forever and stopped responding at "Refining names and ports".
+
 ## v0.2.11 — 09.12.2026
 
 ### Added
