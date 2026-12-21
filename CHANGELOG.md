@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Fixed
+
+- Korenix JetNet switches (MAC 00:12:77…, listed as Beijer Electronics in the vendor database) are detected as switches rather than servers and are polled over SNMP, so the map shows what sits behind each of their ports. Their open SSH used to make them look like servers.
+
 ## v0.2.12 — 12.12.2026
 
 ### Fixed
