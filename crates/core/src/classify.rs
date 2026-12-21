@@ -58,7 +58,13 @@ const SWITCH_WORDS: &[&str] = &[
     "prosafe",
     "catalyst",
     "procurve",
+    "jetnet",
+    "korenix",
 ];
+/// Блок OUI Korenix (коммутаторы JetNet). В базе OUI он записан на Beijer Electronics,
+/// купившую Korenix, но у Beijer есть и другой блок (00:50:6C, панели HMI), поэтому
+/// сверяем префикс MAC, а не строку производителя.
+const KORENIX_OUI: [u8; 3] = [0x00, 0x12, 0x77];
 const NAS_VENDORS: &[&str] = &[
     "synology",
     "qnap",
@@ -228,7 +234,8 @@ pub fn classify(h: &Host) -> DeviceKind {
     if has_any(&vendor, AP_VENDORS) && managed {
         return DeviceKind::AccessPoint;
     }
-    if has_any(&vendor, SWITCH_VENDORS) && managed {
+    let korenix = h.mac.is_some_and(|m| m.0[..3] == KORENIX_OUI);
+    if (has_any(&vendor, SWITCH_VENDORS) || korenix) && managed {
         return DeviceKind::Switch;
     }
     if has_any(&vendor, NAS_VENDORS) {
@@ -329,6 +336,33 @@ mod tests {
         h.is_gateway = true;
         h.hostname = Some("switch-core".into());
         assert_eq!(classify(&h), DeviceKind::Router);
+    }
+
+    #[test]
+    fn korenix_is_switch_despite_ssh() {
+        // По MAC из блока Korenix: SSH открыт, но это коммутатор.
+        let mut h = Host::new(Ipv4Addr::new(192, 0, 2, 10), "n");
+        h.ports = vec![22, 23, 80];
+        h.mac = Some(crate::mac::Mac([0x00, 0x12, 0x77, 0x01, 0x02, 0x03]));
+        h.vendor = Some("Beijer Electronics".into());
+        assert_eq!(classify(&h), DeviceKind::Switch);
+
+        // По имени модели в заголовке веб-страницы.
+        let mut h = Host::new(Ipv4Addr::new(192, 0, 2, 11), "n");
+        h.ports = vec![22];
+        h.http = vec![HttpInfo {
+            port: 80,
+            title: Some("JetNet5210GP-2C".into()),
+            server: None,
+        }];
+        assert_eq!(classify(&h), DeviceKind::Switch);
+
+        // Другой блок Beijer (панели HMI) коммутатором не считается.
+        let mut h = Host::new(Ipv4Addr::new(192, 0, 2, 12), "n");
+        h.ports = vec![22];
+        h.mac = Some(crate::mac::Mac([0x00, 0x50, 0x6C, 0x01, 0x02, 0x03]));
+        h.vendor = Some("Beijer Electronics Products".into());
+        assert_eq!(classify(&h), DeviceKind::Server);
     }
 
     #[test]
