@@ -1,13 +1,9 @@
 //! LTE по запросу человека (открыл карточку): веб-страница абонента без пароля
-//! (Huawei HiLink, ZTE), метрики ядра Open5GS, модем этого компьютера через
-//! ModemManager. Разбор ответов — в `scanner_core::lte`.
+//! (Huawei HiLink, ZTE), метрики ядра Open5GS. Модем этого компьютера —
+//! в `modem`. Разбор ответов — в `scanner_core::lte`.
 
 use std::net::Ipv4Addr;
-#[cfg(target_os = "linux")]
-use std::time::Duration;
 
-#[cfg(target_os = "linux")]
-use scanner_core::lte::modem;
 use scanner_core::lte::{Info, Origin, web};
 
 use crate::http_auth::{Resp, get_with};
@@ -85,51 +81,6 @@ pub async fn subscriber(ip: Ipv4Addr) -> Option<Info> {
 pub async fn core(ip: Ipv4Addr) -> Option<Info> {
     let r = get_with(ip, 9090, "/metrics", "").await?;
     (r.status == 200).then(|| web::open5gs_metrics(&body(&r)))?
-}
-
-/// Ответ `mmcli … -J`; нет ModemManager или долго — `None`.
-#[cfg(target_os = "linux")]
-async fn mmcli(args: &[&str]) -> Option<String> {
-    let run = tokio::process::Command::new("mmcli")
-        .args(args)
-        .arg("-J")
-        .kill_on_drop(true)
-        .output();
-    let out = tokio::time::timeout(Duration::from_secs(5), run)
-        .await
-        .ok()?
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// LTE-модем этого компьютера (Linux, ModemManager). Только чтение: опрос
-/// сигнала модему не включаем — RSRP будет, если его уже включили.
-#[cfg(target_os = "linux")]
-pub async fn local_modem() -> Option<Info> {
-    let (mut l, next) = modem::modem(&mmcli(&["-m", "any"]).await?)?;
-    if let Some(s) = mmcli(&["-m", "any", "--signal-get"]).await {
-        modem::signal(&s, &mut l);
-    }
-    if let Some(p) = &next.sim
-        && let Some(s) = mmcli(&["-i", p]).await
-    {
-        modem::sim(&s, &mut l);
-    }
-    if let Some(p) = &next.bearer
-        && let Some(s) = mmcli(&["-b", p]).await
-    {
-        modem::bearer(&s, &mut l);
-    }
-    Some(l)
-}
-
-/// На Windows и macOS модем пока не спрашиваем: вывод `netsh mbn` зависит от
-/// языка системы, разбор будет по образцу с настоящего модема.
-#[cfg(not(target_os = "linux"))]
-pub async fn local_modem() -> Option<Info> {
-    None
 }
 
 #[cfg(test)]

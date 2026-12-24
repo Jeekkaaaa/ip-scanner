@@ -16,7 +16,7 @@ Tasks with checklists live in [GitLab issues](https://gitlab.jeekkaaaa.com/root/
 - `ipscan` in the terminal: `--cli`, `--json`, full-screen mode with a tree map, framed scheme.
 - English UI, update on a button with signature check, public release on GitLab and GitHub.
 - Cameras and recorders: ONVIF and RTSP, a wall of snapshots, recorder channels, a large frame, video in VLC; the password gets one attempt per address, Basic over HTTP only with consent.
-- Private LTE: core, stations, subscribers, a map branch; sources — Teltonika and MikroTik SNMP, Huawei and ZTE web, Open5GS, the computer's modem on Linux.
+- Private LTE: core, stations, subscribers, a map branch; sources — Teltonika and MikroTik SNMP, Huawei and ZTE web, Open5GS, the computer's modem on Linux and Windows.
 - Router subnets over SNMP (routes, interfaces, ARP), shown grey in the sidebar with a scan button.
 - Zabbix: map overwrite warning, links coloured by triggers, proxy, Docker containers. "No traces" with passive listening. Keys in the OS store, Portainer in `ipscan`.
 - Reliability (Dec 8–9): a repeated scan keeps the table, a manual range is scanned in full, settings are written atomically with a `.bak` copy, the release version is in the signed checksum list, stale ARP entries do not count as live, hotkeys, the software renderer.
@@ -29,10 +29,10 @@ The code is there; it needs a check on real equipment, together with a person.
 - SNMP on a real switch and router — #2.
 - Router subnets on MikroTik or pfSense — #7.
 - Private LTE on a real core and stations — #9.
+- LTE modem in the computer on Windows: a laptop or USB modem that works through Mobile Broadband, with a SIM — #9.
 
 ## Postponed
 
-- LTE modem in the computer itself on Windows (Mobile Broadband) — #9.
 - Advanced mode in a "hacker" style — #21.
 
 ## Later, no issues yet

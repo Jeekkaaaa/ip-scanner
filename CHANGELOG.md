@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Added
+
+- The LTE modem in this computer on Windows: the "This computer" card shows the operator, PLMN, technology, IMSI (middle hidden) and APN via Windows Mobile Broadband, plus the cell and RSRP if Windows allows reading them. Read only, no administrator rights. USB modems that Windows sees as a network card are not covered: they are read through their web page.
+
 ## v0.2.13 — 21.12.2026
 
 ### Fixed
