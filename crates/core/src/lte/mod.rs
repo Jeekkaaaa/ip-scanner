@@ -5,6 +5,7 @@
 use std::net::Ipv4Addr;
 
 pub mod info;
+pub mod mbn;
 pub mod modem;
 pub mod snmp;
 pub mod web;

@@ -68,7 +68,7 @@ impl Ctl {
             let info = match ask {
                 Ask::Subscriber => scanner_probes::lte::subscriber(ip).await,
                 Ask::Core => scanner_probes::lte::core(ip).await,
-                Ask::Modem => scanner_probes::lte::local_modem().await,
+                Ask::Modem => scanner_probes::modem::local().await,
             };
             let _ = tx.send((ip, info));
         });

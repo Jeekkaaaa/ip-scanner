@@ -13,6 +13,7 @@ pub mod https;
 mod interfaces;
 mod listen;
 pub mod lte;
+pub mod modem;
 mod names;
 mod netbios;
 mod onvif;
