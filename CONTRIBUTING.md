@@ -74,6 +74,8 @@ In Russian, with a prefix: `feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`
 
 Window strings are written in Russian in `@tr("…")`. The English translation is `crates/app/lang/en/LC_MESSAGES/ip-scanner.po` (no component context: one string is translated the same everywhere). After editing texts in .slint, run `tools/check-i18n.py`: it shows strings without a translation, and with `--write` appends them to the end of the file. Strings assembled by Rust (list items, CSV, the scheme, errors) are translated by `crates/app/src/i18n.rs`. `ipscan` is only in Russian for now.
 
+The program icon is drawn in `crates/app/assets/icon.svg` and, for small sizes, `icon-small.svg`. After editing them run `tools/icon.sh` (needs librsvg2-bin and imagemagick): it rebuilds `icon-window.png` and `icon.ico`. `build.rs` puts the icon into the exe with windres from mingw-w64.
+
 ## Demo, tasks, wiki
 
 A new feature is first shown on the demo page `docs/demo/ip-scanner-demo.html` (a single file, no build) and moved into the program after edits. Each one gets a task in GitLab with a checklist and a label ("окно" (window), "ipscan", "ядро" (core), "демо" (demo), "проверка" (check — if real hardware is needed)). The wiki is kept together with the code: for a new feature or flag, update "Возможности" (Features), "Терминал ipscan" (The ipscan terminal) or "Карта и SNMP" (Map and SNMP); the details stay in `docs/`, and the wiki links to them. A document in `docs/` is edited in two files at once: the English one and the Russian `*.ru.md` next to it.

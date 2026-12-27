@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Added
+
+- The program has its own icon: a radar screen with the devices found. It is shown in Explorer, the taskbar, Alt+Tab and the title bar.
+
 ## v0.2.15 — 27.12.2026
 
 ### Changed

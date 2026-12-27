@@ -158,12 +158,10 @@ export component TitleBar inherits Rectangle {
             }
             VerticalLayout {
                 alignment: center;
-                Rectangle {
+                Image {
                     width: 20px;
                     height: 20px;
-                    border-radius: 6px;
-                    background: Theme.primary;
-                    Icon { source: @image-url("../icons/radar.svg"); tint: Theme.primary-fg; size: 14px; }
+                    source: @image-url("../../assets/icon-small.svg");
                 }
             }
             Text {

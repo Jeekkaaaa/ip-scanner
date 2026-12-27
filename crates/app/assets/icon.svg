@@ -1,0 +1,10 @@
+<!-- Иконка IP Scanner: экран радара с найденными устройствами. Крупные размеры icon.ico; собирает tools/icon.sh. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fa2ff"/><stop offset="1" stop-color="#2f62d9"/></linearGradient><linearGradient id="sw" gradientUnits="userSpaceOnUse" x1="104" y1="60" x2="196" y2="128"><stop offset="0" stop-color="#5b93ff" stop-opacity=".1"/><stop offset="1" stop-color="#5b93ff" stop-opacity=".85"/></linearGradient></defs>
+<rect width="256" height="256" rx="58" fill="url(#ig)"/>
+<circle cx="128" cy="128" r="94" fill="#0d1424"/>
+<path d="M128 128 L128 46 A82 82 0 0 1 199 87 Z" fill="url(#sw)"/>
+<g fill="none" stroke="#5b93ff" stroke-width="7"><circle cx="128" cy="128" r="74" stroke-opacity=".55"/><circle cx="128" cy="128" r="40" stroke-opacity=".55"/></g>
+<path d="M128 128 L199 87" stroke="#8fb6ff" stroke-width="9" stroke-linecap="round"/>
+<circle cx="128" cy="128" r="13" fill="#8fb6ff"/>
+<circle cx="154" cy="82" r="13" fill="#3ed39a"/><circle cx="82" cy="146" r="13" fill="#3ed39a"/><circle cx="160" cy="176" r="13" fill="#3ed39a"/>
+</svg>
