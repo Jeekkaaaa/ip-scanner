@@ -118,15 +118,20 @@ fn wire_window(ui: &AppWindow, ctl: &Rc<Ctl>) {
     let weak = ui.as_weak();
     let ctl = Rc::downgrade(ctl);
     let mut mods = ModifiersState::empty();
-    #[cfg(windows)]
-    let mut shadow = false;
+    let mut shown = false;
     ui.window().on_winit_window_event(move |w, ev| {
-        // Тень окна без рамки — на первом событии: до показа winit-окна ещё нет.
-        #[cfg(windows)]
-        if !shadow {
-            use winit::platform::windows::WindowExtWindows;
-            shadow = true;
-            w.with_winit_window(|w| w.set_undecorated_shadow(true));
+        // На первом событии: до показа winit-окна ещё нет.
+        if !shown {
+            shown = true;
+            w.with_winit_window(|w| {
+                // Тень окна без рамки.
+                #[cfg(windows)]
+                {
+                    use winit::platform::windows::WindowExtWindows;
+                    w.set_undecorated_shadow(true);
+                }
+                crate::window_place::keep_on_screen(w);
+            });
         }
         let Some(ui) = weak.upgrade() else {
             return EventResult::Propagate;
@@ -135,7 +140,11 @@ fn wire_window(ui: &AppWindow, ctl: &Rc<Ctl>) {
         match ev {
             WindowEvent::ModifiersChanged(m) => mods = m.state(),
             // Развернули двойным щелчком, Win+↑ или прилипанием к краю.
-            WindowEvent::Resized(_) => g.set_maximized(w.is_maximized()),
+            WindowEvent::Resized(_) => {
+                g.set_maximized(w.is_maximized());
+                crate::window_place::changed(&ui);
+            }
+            WindowEvent::Moved(_) => crate::window_place::changed(&ui),
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed && mods == ModifiersState::CONTROL =>
             {

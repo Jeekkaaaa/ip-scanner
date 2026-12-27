@@ -236,14 +236,14 @@ export component DataSection inherits VerticalLayout {
     Heading { text: @tr("Данные"); }
     VerticalLayout {
         spacing: 6px;
-        Label { text: @tr("История сканов"); }
-        Hint { text: @tr("По ней отмечаются новые и пропавшие устройства. Лежит рядом с настройками: только адреса, MAC и имена."); }
+        Label { text: @tr("История сканов и журнал"); }
+        Hint { text: @tr("По истории отмечаются новые и пропавшие устройства, журнал помнит изменения за 90 дней. Лежат рядом с настройками: только адреса, MAC, имена и производители."); }
         HorizontalLayout {
             alignment: start;
             // Стирает всё сразу и без возврата — второе нажатие в течение трёх секунд.
             ConfirmButton {
                 text: @tr("Забыть историю");
-                confirm-text: @tr("Стереть всю историю? Нажмите ещё раз");
+                confirm-text: @tr("Стереть историю и журнал? Нажмите ещё раз");
                 small: true;
                 enabled: root.has-history;
                 confirmed => { root.forget-history(); }

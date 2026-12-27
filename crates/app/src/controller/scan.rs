@@ -164,6 +164,7 @@ impl Ctl {
         }
         st.rebuild_view();
         drop(st);
+        self.add_events(report.events);
         self.refresh_hosts();
         self.refresh_progress();
         self.start_snmp();
@@ -174,6 +175,7 @@ impl Ctl {
     pub(super) fn forget_history(&self) {
         *self.history.borrow_mut() = History::default();
         crate::settings::forget_history();
+        self.forget_journal();
         {
             let mut st = self.st.borrow_mut();
             st.hosts.retain(|_, h| !h.offline);

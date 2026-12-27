@@ -38,6 +38,7 @@ The only request to the internet goes to GitHub, where the releases are:
 - the request carries only `User-Agent: ip-scanner`: no addresses, names or scan results. GitHub sees the computer's IP, as when opening any page;
 - HTTPS only, the certificate is checked against the roots (webpki-roots), redirects only to HTTPS (GitHub serves release files from its own storage);
 - a new version is installed only with the "Update and restart" button (window) or the command `ipscan --update`. The order: `SHA256SUMS` and its signature `SHA256SUMS.sig` → Ed25519 signature check with the public key built into the program (`crates/probes/src/update.rs`) → the version in the list's first line (`# ip-scanner vX.Y.Z`, it is under the signature) is compared with the release tag → file download → SHA-256 comparison with the list. If anything does not match, nothing is changed. So a foreign file cannot get in, even if the release on GitHub is replaced without the project key, and a signed old release cannot be passed off as a new one. A list without the version line (releases before v0.2.9) is not accepted;
+- "Install from file…" (window, Windows) makes no network requests: `SHA256SUMS` and `SHA256SUMS.sig` must lie next to the chosen file. The signature, the version from the signed list (only newer than the installed one) and SHA-256 are checked;
 - replacement: the new file is written next to the old one (`.ip-scanner.exe.new`); on Windows the old one is renamed to `ip-scanner.old.exe` (a running exe cannot be overwritten, but can be renamed) and deleted at the next start. If there are no rights to the folder (Program Files), the result is an error with a link to the release page, and the program stays as it was;
 - the private release signing key is kept outside the repository by whoever makes the release (`tools/release.sh`).
 
@@ -66,7 +67,9 @@ Keys and passwords (Proxmox and Zabbix tokens, the Portainer key, the SNMP commu
 
 ## History
 
-The window keeps the scan history in `ip-scanner-history.json` next to the settings: for each device the MAC, last IP, name, vendor, type, and when it was first and last on the network. The file is never sent anywhere, holds at most 5000 devices, and the "Forget history" button in the sidebar deletes it. `ipscan` keeps no history.
+The window keeps the scan history in `ip-scanner-history.json` next to the settings: for each device the MAC, last IP, name, vendor, type, and when it was first and last on the network. The file is never sent anywhere, holds at most 5000 devices, and the "Forget history" button in "Settings → Data" deletes it together with the journal. `ipscan` keeps no history.
+
+The journal, `ip-scanner-journal.json` in the same place, lists the changes the scans noticed: time, what happened, MAC, address and previous address, name, vendor, type. It holds 90 days, at most 5000 events, and is never sent anywhere either. `ip-scanner-window.json` holds only the position and size of the window.
 
 ## Data from devices
 

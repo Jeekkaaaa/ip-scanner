@@ -38,12 +38,15 @@ arboard = { version = "3", default-features = false }
 zune-jpeg = "0.5"
 zune-core = "0.5"
 keyring = "4"
+# Журнал: дни и время по часам компьютера.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
-# Перенос и растягивание окна без рамки (src/win_drag.rs).
+# Перенос и растягивание окна без рамки (src/win_drag.rs), выбор файла (src/win_open.rs).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
+  "Win32_UI_Controls_Dialogs",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }

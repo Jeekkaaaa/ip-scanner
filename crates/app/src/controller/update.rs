@@ -7,11 +7,12 @@ use super::*;
 use crate::Upd;
 use scanner_core::update::{self as up, Program, Release};
 use scanner_probes::update as net;
+use std::path::PathBuf;
 use tokio::sync::oneshot;
 
 type CheckResult = Result<Option<Release>, String>;
 pub(super) type CheckRx = oneshot::Receiver<CheckResult>;
-pub(super) type InstallRx = oneshot::Receiver<Result<Vec<u8>, String>>;
+pub(super) type InstallRx = oneshot::Receiver<Result<Option<Vec<u8>>, String>>;
 
 pub(super) fn wire(ui: &AppWindow, ctl: &Rc<Ctl>) {
     let u = ui.global::<Upd>();
@@ -27,6 +28,7 @@ pub(super) fn wire(ui: &AppWindow, ctl: &Rc<Ctl>) {
     }
     on!(on_check, |c| c.check_update(true));
     on!(on_install, |c| c.install_update());
+    on!(on_install_file, |c| c.install_from_file());
     on!(on_open_page, |c| c.open_release_page());
     on!(on_open_support, |c| c.open_support_page());
     on!(on_set_auto, |c, on| c.set_update_auto(on));
@@ -59,6 +61,7 @@ impl Ctl {
             let u = ui.global::<Upd>();
             u.set_current(env!("CARGO_PKG_VERSION").into());
             u.set_auto(!off);
+            u.set_can_file(net::asset_for(Program::Window).is_some());
             if at > 0 {
                 let hours = ((unix_now() - at) / 3600).max(0);
                 u.set_status_key("ago".into());
@@ -152,7 +155,7 @@ impl Ctl {
         }
         let (tx, rx) = oneshot::channel();
         self.rt.spawn(async move {
-            let _ = tx.send(net::fetch_verified(&release, name).await);
+            let _ = tx.send(net::fetch_verified(&release, name).await.map(Some));
         });
         *self.upd_install_rx.borrow_mut() = Some(rx);
         if let Some(ui) = self.ui() {
@@ -161,10 +164,34 @@ impl Ctl {
         self.set_status("", "", false);
     }
 
-    fn got_file(&self, r: Result<Vec<u8>, String>) {
+    /// Новая версия из скачанного файла, без интернета. Окно «Открыть» и чтение файла —
+    /// в своём потоке, чтобы это окно не замирало.
+    fn install_from_file(&self) {
+        let Some(name) = net::asset_for(Program::Window) else {
+            return;
+        };
+        if self.upd_install_rx.borrow().is_some() {
+            return;
+        }
+        let title = crate::i18n::t("Файл программы новой версии");
+        let (tx, rx) = oneshot::channel();
+        std::thread::spawn(move || {
+            let read = |p: PathBuf| net::from_file(&p, name, env!("CARGO_PKG_VERSION"));
+            let _ = tx.send(pick_exe(title).map(read).transpose());
+        });
+        *self.upd_install_rx.borrow_mut() = Some(rx);
+        if let Some(ui) = self.ui() {
+            ui.global::<Upd>().set_installing(true);
+        }
+        self.set_status("", "", false);
+    }
+
+    fn got_file(&self, r: Result<Option<Vec<u8>>, String>) {
         if let Some(ui) = self.ui() {
             ui.global::<Upd>().set_installing(false);
         }
+        // Файл не выбрали — всё остаётся как было.
+        let Some(r) = r.transpose() else { return };
         let started = r
             .and_then(|bytes| net::replace_self(&bytes))
             .and_then(|exe| {
@@ -178,7 +205,7 @@ impl Ctl {
                 let _ = slint::quit_event_loop();
             }
             Err(e) => {
-                self.set_status("error", &crate::i18n::error(&e), true);
+                self.set_status("install", &crate::i18n::error(&e), true);
                 self.toast("error", &e, true);
             }
         }
@@ -210,6 +237,17 @@ impl Ctl {
         s.updates_off = !on;
         s.save();
     }
+}
+
+#[cfg(windows)]
+fn pick_exe(title: &str) -> Option<PathBuf> {
+    crate::win_open::pick(title, "*.exe")
+}
+
+/// Готовое окно выпускается только для Windows: в других системах кнопки нет.
+#[cfg(not(windows))]
+fn pick_exe(_title: &str) -> Option<PathBuf> {
+    None
 }
 
 /// Заметки выпуска без заголовка `## v…` и без разметки списков: в окне это

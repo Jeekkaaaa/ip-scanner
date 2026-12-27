@@ -17,7 +17,7 @@ export global Upd {
     in property <bool> checking;
     in property <bool> installing;
     // Строка о проверке: "" — нет, "ago" — N часов назад (arg), "fresh" — только
-    // что, новее нет; "error" — текст ошибки в arg.
+    // что, новее нет; "error" — не проверилось, "install" — не поставилось (текст ошибки в arg).
     in property <string> status-key;
     in property <string> status-arg;
     in property <bool> failed;
@@ -25,6 +25,9 @@ export global Upd {
     in property <bool> auto;
     callback check();
     callback install();
+    // Поставить из скачанного файла, без интернета (только там, где есть готовая сборка).
+    in property <bool> can-file;
+    callback install-file();
     callback open-page();
     // Открыть страницу проекта на Ko-fi.
     callback open-support();
@@ -115,6 +118,7 @@ export component UpdatesSection inherits VerticalLayout {
         if Upd.status-key != "" : Text {
             text: Upd.status-key == "fresh" ? @tr("Только что проверили: это последняя версия.")
                 : Upd.status-key == "ago" ? (Upd.status-arg == "0" ? @tr("Последняя проверка меньше часа назад.") : @tr("Последняя проверка {} ч назад.", Upd.status-arg))
+                : Upd.status-key == "install" ? @tr("Не получилось поставить: {}", Upd.status-arg)
                 : @tr("Не получилось проверить: {}", Upd.status-arg);
             color: Upd.failed ? Theme.danger : Theme.ink-2;
             font-size: Theme.t-label;
@@ -122,6 +126,7 @@ export component UpdatesSection inherits VerticalLayout {
         }
         HorizontalLayout {
             alignment: start;
+            spacing: 8px;
             Button {
                 text: Upd.checking ? @tr("Проверяю…") : @tr("Проверить сейчас");
                 small: true;
@@ -130,6 +135,17 @@ export component UpdatesSection inherits VerticalLayout {
                 enabled: !Upd.checking && !Upd.installing;
                 clicked => { Upd.check(); }
             }
+            if Upd.can-file : Button {
+                text: @tr("Поставить из файла…");
+                small: true;
+                has-icon: true;
+                icon: @image-url("../icons/folder-open.svg");
+                enabled: !Upd.checking && !Upd.installing;
+                clicked => { Upd.install-file(); }
+            }
+        }
+        if Upd.can-file : Hint {
+            text: @tr("Без интернета: скачайте со страницы выпуска ip-scanner.exe, SHA256SUMS и SHA256SUMS.sig в одну папку и выберите ip-scanner.exe. Проверка подписи та же.");
         }
     }
 

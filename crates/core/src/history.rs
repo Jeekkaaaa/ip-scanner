@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 
+use crate::journal::{Event, What};
 use crate::mac::Mac;
 use crate::model::{DeviceKind, Host, NetworkInfo};
 
@@ -20,6 +21,24 @@ pub struct Seen {
     pub name: Option<String>,
     pub vendor: Option<String>,
     pub kind: DeviceKind,
+    /// Пропажа уже записана в журнал.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub away: bool,
+}
+
+impl Seen {
+    fn event(&self, key: &str, what: What, at: i64) -> Event {
+        Event {
+            at,
+            what,
+            key: key.to_string(),
+            ip: self.ip,
+            was: None,
+            name: self.name.clone(),
+            vendor: self.vendor.clone(),
+            kind: self.kind,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -35,6 +54,8 @@ pub struct Report {
     pub new: Vec<String>,
     /// Были в просканированных сетях, а сейчас не ответили.
     pub gone: Vec<Seen>,
+    /// Что изменилось с прошлого скана — в журнал.
+    pub events: Vec<Event>,
 }
 
 /// Устройств больше не помним: старые вытесняются.
@@ -50,8 +71,17 @@ impl History {
             .iter()
             .map(|n| (n.id.as_str(), n.wiring_key()))
             .collect();
-        let known_nets: std::collections::HashSet<String> =
-            self.devices.values().map(|s| s.network.clone()).collect();
+        // Когда каждую известную сеть сканировали в прошлый раз.
+        let mut last_scan: BTreeMap<String, i64> = BTreeMap::new();
+        for s in self.devices.values() {
+            let at = last_scan.entry(s.network.clone()).or_insert(s.last);
+            *at = s.last.max(*at);
+        }
+        // У одного MAC бывает несколько адресов: смена — только если прежний не ответил.
+        let mut addrs: BTreeMap<String, Vec<Ipv4Addr>> = BTreeMap::new();
+        for h in hosts {
+            addrs.entry(h.key()).or_default().push(h.ip);
+        }
 
         let mut report = Report::default();
         let mut present = std::collections::HashSet::new();
@@ -60,33 +90,47 @@ impl History {
                 continue;
             };
             let key = h.key();
-            present.insert(key.clone());
             match self.devices.get_mut(&key) {
+                // Второй адрес того же устройства: оно уже записано этим сканом.
+                Some(_) if !present.insert(key.clone()) => {}
                 Some(s) => {
+                    let back = s.away || last_scan.get(&s.network).is_some_and(|at| s.last < *at);
+                    let was = (!addrs[&key].contains(&s.ip)).then_some(s.ip);
                     s.last = now;
-                    s.ip = h.ip;
+                    s.away = false;
+                    if was.is_some() {
+                        s.ip = h.ip;
+                    }
                     s.network = net.clone();
                     s.name = h.display_name().map(str::to_owned).or(s.name.take());
                     s.vendor = h.vendor.clone().or(s.vendor.take());
                     s.kind = h.kind;
+                    if back || was.is_some() {
+                        let what = if back { What::Back } else { What::Moved };
+                        report.events.push(Event {
+                            was,
+                            ..s.event(&key, what, now)
+                        });
+                    }
                 }
                 None => {
-                    if known_nets.contains(net) {
+                    let seen = Seen {
+                        first: now,
+                        last: now,
+                        ip: h.ip,
+                        mac: h.mac,
+                        network: net.clone(),
+                        name: h.display_name().map(str::to_owned),
+                        vendor: h.vendor.clone(),
+                        kind: h.kind,
+                        away: false,
+                    };
+                    if last_scan.contains_key(net) {
                         report.new.push(key.clone());
+                        report.events.push(seen.event(&key, What::New, now));
                     }
-                    self.devices.insert(
-                        key,
-                        Seen {
-                            first: now,
-                            last: now,
-                            ip: h.ip,
-                            mac: h.mac,
-                            network: net.clone(),
-                            name: h.display_name().map(str::to_owned),
-                            vendor: h.vendor.clone(),
-                            kind: h.kind,
-                        },
-                    );
+                    present.insert(key.clone());
+                    self.devices.insert(key, seen);
                 }
             }
         }
@@ -97,8 +141,38 @@ impl History {
             .filter(|(k, s)| scanned_keys.contains(&s.network) && !present.contains(*k))
             .map(|(_, s)| s.clone())
             .collect();
+        for net in scanned_keys {
+            self.mark_gone(net, &present, last_scan.get(net), now, &mut report.events);
+        }
         self.trim();
         report
+    }
+
+    /// Пропавшие с прошлого скана сети — в журнал, каждое один раз. Не ответил никто
+    /// из нескольких устройств — пропала связь с сетью (VPN, кабель), а не устройства.
+    fn mark_gone(
+        &mut self,
+        net: &str,
+        present: &std::collections::HashSet<String>,
+        last_scan: Option<&i64>,
+        now: i64,
+        events: &mut Vec<Event>,
+    ) {
+        let mut here: Vec<(&String, &mut Seen)> = self
+            .devices
+            .iter_mut()
+            .filter(|(_, s)| s.network == net)
+            .collect();
+        if here.len() > 1 && !here.iter().any(|(k, _)| present.contains(*k)) {
+            return;
+        }
+        for (k, s) in here.iter_mut().filter(|(k, _)| !present.contains(*k)) {
+            // Пропавшие до появления журнала событием не считаются.
+            if !s.away && last_scan == Some(&s.last) {
+                events.push(s.event(k, What::Gone, now));
+            }
+            s.away = true;
+        }
     }
 
     fn trim(&mut self) {
@@ -182,6 +256,73 @@ mod tests {
         other.gateway_mac = Some(Mac([9, 9, 9, 9, 9, 9]));
         let r = hist.record(&[other], &[], 300);
         assert!(r.gone.is_empty());
+    }
+
+    fn log(r: &Report) -> Vec<(What, u8)> {
+        let e = r.events.iter();
+        e.map(|e| (e.what, e.ip.octets()[3])).collect()
+    }
+
+    #[test]
+    fn events_only_on_change() {
+        let mut hist = History::default();
+        let mut scan = |hosts: &[Host], now| hist.record(&[net()], hosts, now);
+        assert!(scan(&[host(2), host(3)], 100).events.is_empty());
+        let r = scan(&[host(2), host(4)], 200);
+        assert_eq!(log(&r), [(What::New, 4), (What::Gone, 3)]);
+        // Всё ещё нет: в «пропавших» остаётся, но второй раз не пишем.
+        let r = scan(&[host(2), host(4)], 300);
+        assert_eq!((r.gone.len(), r.events.len()), (1, 0));
+        // Вернулось с другим адресом — одно событие, с прежним адресом.
+        let mut moved = host(3);
+        moved.ip = Ipv4Addr::new(10, 0, 0, 33);
+        let r = scan(&[host(2), host(4), moved.clone()], 400);
+        assert_eq!(log(&r), [(What::Back, 33)]);
+        assert_eq!(r.events[0].was, Some(Ipv4Addr::new(10, 0, 0, 3)));
+        let r = scan(&[host(2), host(4), host(3)], 500);
+        assert_eq!(log(&r), [(What::Moved, 3)]);
+        assert_eq!(r.events[0].was, Some(moved.ip));
+    }
+
+    #[test]
+    fn two_addresses_of_one_mac_are_not_a_move() {
+        let mut hist = History::default();
+        let mut second = host(2);
+        second.ip = Ipv4Addr::new(10, 0, 0, 20);
+        for now in [100, 200, 300] {
+            let r = hist.record(&[net()], &[host(2), second.clone()], now);
+            assert!(r.events.is_empty() && r.gone.is_empty());
+        }
+        assert_eq!(hist.get(&host(2)).unwrap().ip, host(2).ip);
+    }
+
+    #[test]
+    fn silent_network_is_not_everyone_gone() {
+        let mut hist = History::default();
+        hist.record(&[net()], &[host(2), host(3)], 100);
+        let r = hist.record(&[net()], &[], 200);
+        assert_eq!((r.gone.len(), r.events.len()), (2, 0));
+        // Связь вернулась, а .3 — нет: вот теперь он пропал.
+        let r = hist.record(&[net()], &[host(2)], 300);
+        assert_eq!(log(&r), [(What::Gone, 3)]);
+    }
+
+    #[test]
+    fn history_before_journal() {
+        let mut hist = History::default();
+        hist.record(&[net()], &[host(2), host(3), host(4)], 100);
+        hist.record(&[net()], &[host(2), host(4)], 200);
+        // Файл прошлой версии: отметки «пропажа записана» в нём нет.
+        let old = serde_json::to_string(&hist)
+            .unwrap()
+            .replace(r#","away":true"#, "");
+        assert!(!old.contains("away"));
+        let mut hist: History = serde_json::from_str(&old).unwrap();
+        // Давно пропавший .3 молчит, свежая пропажа .4 — пишется.
+        let r = hist.record(&[net()], &[host(2)], 300);
+        assert_eq!(log(&r), [(What::Gone, 4)]);
+        let r = hist.record(&[net()], &[host(2), host(3)], 400);
+        assert_eq!(log(&r), [(What::Back, 3)]);
     }
 
     #[test]

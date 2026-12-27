@@ -25,10 +25,11 @@ import { Kinds } from "components/kinds.slint";
 import { FilterChip } from "views/group-chip.slint";
 import { Reach, ReachStep, ReachCmd } from "views/reach.slint";
 import { Cams, CamTile, CamerasView } from "views/cameras.slint";
+import { Journal, JournalRow, JournalView } from "views/journal.slint";
 import { Keys } from "views/keys.slint";
 import { Toast } from "views/toast.slint";
 
-export { Theme, Chrome, ConnState, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, Chrome, ConnState, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, Journal, JournalRow, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 export component AppWindow inherits Window {
     title: "IP Scanner";
@@ -105,7 +106,7 @@ export component AppWindow inherits Window {
     in property <int> map-focus-seq;
     in property <int> map-fit-seq;
 
-    // 0 — таблица, 1 — карта
+    // 0 — таблица, 1 — карта, 2 — камеры, 3 — журнал
     in-out property <int> view: 0;
     // Найдено камер и регистраторов: без них вкладки «Камеры» нет.
     in property <int> cam-count: 0;
@@ -123,7 +124,7 @@ export component AppWindow inherits Window {
     callback toast-folder(string);
     callback toast-copy(string);
 
-    property <string> page-title: root.view == 1 ? @tr("Карта") : root.view == 2 ? @tr("Камеры") : @tr("Устройства");
+    property <string> page-title: root.view == 1 ? @tr("Карта") : root.view == 2 ? @tr("Камеры") : root.view == 3 ? @tr("Журнал") : @tr("Устройства");
 
     callback toggle-network(int);
     callback start-scan();
@@ -275,17 +276,17 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                     }
                     // Выбранная слева группа: таблица и карта показывают только её.
-                    if root.group != "" : FilterChip {
+                    if root.group != "" && root.view != 3 : FilterChip {
                         text: Kinds.group-title(root.group);
                         clear => { root.set-group(""); }
                     }
-                    if Reach.open : FilterChip {
+                    if Reach.open && root.view != 3 : FilterChip {
                         text: @tr("Путь до {}", Reach.target);
                         path: true;
                         clear => { Reach.show(false); }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    ExportMenu {
+                    if root.view != 3 : ExportMenu {
                         csv => { root.export-csv(); }
                         map => { root.export-map(); }
                         zabbix-file(v) => { root.export-zabbix(v); }
@@ -311,6 +312,12 @@ export component AppWindow inherits Window {
                 }
 
                 if root.view == 2 : CamerasView {
+                    vertical-stretch: 1;
+                    min-width: 400px;
+                    clip: true;
+                }
+
+                if root.view == 3 : JournalView {
                     vertical-stretch: 1;
                     min-width: 400px;
                     clip: true;

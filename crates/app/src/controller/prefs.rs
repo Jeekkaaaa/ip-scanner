@@ -51,6 +51,7 @@ impl Ctl {
             s.view = view;
             s.save();
         }
+        self.refresh_journal();
         self.map_at.set(None);
         self.maybe_relayout();
     }

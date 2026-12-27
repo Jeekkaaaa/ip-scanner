@@ -16,6 +16,9 @@ mod side;
 mod state;
 #[cfg(windows)]
 mod win_drag;
+#[cfg(windows)]
+mod win_open;
+mod window_place;
 
 slint::include_modules!();
 
@@ -30,7 +33,9 @@ fn main() -> Result<(), slint::PlatformError> {
     pick_renderer()?;
     let ui = AppWindow::new()?;
     let _ctl = controller::install(&ui, rt.handle().clone(), demo::from_args());
+    window_place::restore(&ui);
     let result = ui.run();
+    window_place::flush();
     rt.shutdown_background();
     result
 }

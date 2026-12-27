@@ -93,6 +93,12 @@ export component Sidebar inherits Rectangle {
                 active: root.view == 2;
                 clicked => { root.set-view(2); }
             }
+            NavItem {
+                text: @tr("Журнал");
+                icon: @image-url("../icons/history.svg");
+                active: root.view == 3;
+                clicked => { root.set-view(3); }
+            }
         }
 
         VerticalLayout {

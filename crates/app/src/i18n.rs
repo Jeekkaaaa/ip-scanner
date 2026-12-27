@@ -46,6 +46,7 @@ fn t_in(ru: &'static str, en: bool) -> &'static str {
         return ru;
     }
     match ru {
+        "Файл программы новой версии" => "Program file of the new version",
         "Определять автоматически" => "Detect automatically",
         "Напрямую к подсети" => "Directly to the subnet",
         "Напрямую" => "Directly",
@@ -178,6 +179,23 @@ fn error_in(msg: &str, en: bool) -> String {
             "новая версия на месте, но не запустилась: ",
             "the new version is in place but did not start: ",
         ),
+        (
+            "рядом с выбранным файлом нет ",
+            "next to the chosen file there is no ",
+        ),
+        (
+            "выбранный файл не сходится с суммой выпуска — ставить не буду",
+            "the chosen file does not match the release checksum — not installing",
+        ),
+        (
+            "выбранный файл не читается: ",
+            "cannot read the chosen file: ",
+        ),
+        (
+            "выбранный файл слишком большой",
+            "the chosen file is too large",
+        ),
+        ("в файле версия ", "the file has version "),
         ("слишком много перенаправлений", "too many redirects"),
         ("в списке сумм нет ", "the checksum list has no "),
         ("в выпуске ", "release "),
@@ -223,6 +241,11 @@ fn error_in(msg: &str, en: bool) -> String {
                     " — сверьте и задайте явно",
                     " — check it and set it explicitly",
                 )
+                .replace(
+                    " — скачайте его со страницы выпуска в ту же папку",
+                    " — download it from the release page into the same folder",
+                )
+                .replace(", а установлена ", ", and the installed one is ")
                 .replace(", а выпуск ", ", but the release is ")
                 .replace(
                     " (нужна роль PVEAuditor на /)",

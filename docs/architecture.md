@@ -117,9 +117,11 @@ SSH and tunnels run in the system terminal (`actions`): on Windows, Windows Term
 
 `core/src/history.rs`: after a finished (not interrupted) scan, the window compares what it found with the history. A device is new if it was not on a network that already has history (the first scan of a network marks nothing as new). A gone device was on a scanned network and did not answer; it is added as a pale row if nobody has taken its last address.
 
+The same comparison yields events for the journal (`core/src/journal.rs`): appeared, gone, back, new address. An event is a change since the previous scan of that network, so a device that stays offline is written once (`Seen::away`). A MAC with several addresses has not moved while its previous address still answers. If none of several known devices of a network answered, the link to the network is down and nothing is written. The journal keeps 90 days and at most 5000 events; the window shows it in `controller/journal.rs` and `ui/views/journal.slint`, with days in the computer's local time.
+
 ## Updates
 
-`core/src/update.rs` has no network code: which version is newer, which release file this program needs on this system (`ip-scanner.exe`, `ipscan.exe`, `ipscan-linux-x86_64`; there are no window builds for Linux and macOS in the releases), and parsing of the GitHub reply and of the `SHA256SUMS` lines. `probes/src/update.rs` makes the `releases/latest` request, downloads with redirects (`https::get_file`, up to 96 MB), checks the Ed25519 signature (`ring`) and SHA-256, replaces the running file (`replace_self`) and cleans up `*.old` at startup. The window is `app/src/controller/update.rs` and `ui/views/updates.slint` (global `Upd`: the settings section and the "Available: vX" mark at the bottom of the sidebar); after the replacement the window starts the new copy and closes. The terminal is `term/src/update.rs`, `ipscan --update`. A release is built and signed by `tools/release.sh`. What goes over the network: [security.md](security.md#updates).
+`core/src/update.rs` has no network code: which version is newer, which release file this program needs on this system (`ip-scanner.exe`, `ipscan.exe`, `ipscan-linux-x86_64`; there are no window builds for Linux and macOS in the releases), and parsing of the GitHub reply and of the `SHA256SUMS` lines. `probes/src/update.rs` makes the `releases/latest` request, downloads with redirects (`https::get_file`, up to 96 MB), checks the Ed25519 signature (`ring`) and SHA-256, replaces the running file (`replace_self`) and cleans up `*.old` at startup. The window is `app/src/controller/update.rs` and `ui/views/updates.slint` (global `Upd`: the settings section and the version mark in the title bar); after the replacement the window starts the new copy and closes. The terminal is `term/src/update.rs`, `ipscan --update`. "Install from file…" (`from_file`) reads the chosen exe and the two files next to it and runs the same checks without the network; the file dialog is `app/src/win_open.rs`, in its own thread. A release is built and signed by `tools/release.sh`. What goes over the network: [security.md](security.md#updates).
 
 ## Terminal
 
@@ -130,6 +132,10 @@ The map in the terminal is the same tree without manual wiring (`ipscan` stores 
 The boxed scheme (`term/src/scheme/`) is drawn on a canvas of characters (`canvas.rs`): lines merge by direction bits (up, down, left, right), so joints and corners come out right on their own. It is also printed by `ipscan --scheme`. Every switch, access point and hypervisor gets its own frame with only its devices; nested equipment follows in a frame of its own marked "на sw-core Gi0/24" ("on" the parent, with the port from SNMP).
 
 SSH runs in the same terminal: the interface hands over the screen to `ssh` and comes back after it exits. External programs (browser, RDP, file manager) are started with input and output disabled, so their messages do not land on top of the interface. On Linux without `DISPLAY` and `WAYLAND_DISPLAY` they are not started at all: the web address is copied through OSC 52.
+
+## Window place
+
+`app/src/window_place.rs` stores position, size and "maximized" in `ip-scanner-window.json` 400 ms after the window stops moving, and on exit. The place is restored before the window is shown; on the first window event it is checked against the monitors, and a window whose title bar cannot be grabbed goes to the main one.
 
 ## Settings
 
