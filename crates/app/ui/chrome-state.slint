@@ -1,0 +1,26 @@
+// Своя полоса заголовка (окно без рамки системы) и левая колонка: что показывать и что
+// делать с окном. Обрабатывает controller/chrome.rs; полоса — views/title-bar.slint.
+
+export global Chrome {
+    // Окно развёрнуто: другая кнопка «развернуть», края не тянутся.
+    in property <bool> maximized;
+    // Этот компьютер: «OFFICE-PC · 192.168.0.10» и его адрес отдельно.
+    in property <string> this-pc;
+    in property <string> this-ip;
+    // Растёт по Ctrl+K и Ctrl+F: поставить курсор в поиск.
+    in-out property <int> focus-search;
+    // Левая колонка: свёрнута ли до значков и какой ширины (тянется за край).
+    in-out property <bool> side-hidden;
+    in-out property <length> side-width: 272px;
+    // Подсказка у значка свёрнутой колонки: рисуется поверх окна.
+    in-out property <string> rail-tip;
+    in-out property <length> rail-tip-y;
+    callback side-saved();
+    callback drag();
+    // Край окна: 0 — справа, 1 — сверху, 2 — справа сверху, 3 — слева сверху, 4 — снизу,
+    // 5 — справа снизу, 6 — слева снизу, 7 — слева (порядок EDGES в chrome.rs).
+    callback resize(int);
+    callback minimize();
+    callback toggle-max();
+    callback close();
+}

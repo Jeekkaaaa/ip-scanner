@@ -61,6 +61,14 @@ export global Kinds {
         return @tr("Неизвестные");
     }
 
+    public pure function group-icon(key: string) -> image {
+        if key == "new" { return @image-url("../icons/plus.svg"); }
+        if key == "gone" { return @image-url("../icons/power.svg"); }
+        return icon(key == "routers" ? "router" : key == "switches" ? "switch" : key == "access-points" ? "ap"
+            : key == "wifi" ? "phone" : key == "cameras" ? "camera" : key == "lte" ? "enb" : key == "servers" ? "server"
+            : key == "computers" ? "pc" : key == "printers" ? "printer" : key == "home" ? "iot" : "unknown");
+    }
+
     public pure function group-tint(key: string) -> color {
         if key == "new" { return Theme.success; }
         if key == "gone" { return Theme.ink-3; }

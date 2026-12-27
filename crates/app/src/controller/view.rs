@@ -100,6 +100,7 @@ impl Ctl {
     }
 
     pub(super) fn refresh_nets(&self) {
+        self.refresh_this_pc();
         let st = self.st.borrow();
         let rows: Vec<NetRow> = st
             .nets

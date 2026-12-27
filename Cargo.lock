@@ -2753,6 +2753,7 @@ dependencies = [
  "slint-build",
  "sys-locale",
  "tokio",
+ "windows-sys 0.61.2",
  "zune-core",
  "zune-jpeg",
 ]
@@ -5326,6 +5327,7 @@ dependencies = [
  "const-field-offset",
  "i-slint-backend-linuxkms",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",
@@ -5333,6 +5335,7 @@ dependencies = [
  "i-slint-renderer-software",
  "once_cell",
  "pin-weak",
+ "raw-window-handle",
  "slint-macros",
  "vtable",
 ]

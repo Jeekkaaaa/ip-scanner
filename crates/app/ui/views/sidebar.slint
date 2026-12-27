@@ -1,12 +1,15 @@
-// Левая панель: кнопка скана и ход наверху, ниже дерево сетей и найденное по типам;
-// внизу — настройки.
+// Левая колонка: разделы, кнопка скана и ход, дерево сетей и найденное по типам;
+// внизу — настройки. Ширину тянут за правый край; утянутая влево до конца (или Ctrl+B)
+// сворачивается в полосу значков (side-rail.slint).
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { NetRow, SideRow } from "../types.slint";
-import { Upd, UpdateBadge } from "updates.slint";
+import { Chrome } from "../chrome-state.slint";
+import { SideRail } from "side-rail.slint";
 import { SideTreeRow } from "side-tree.slint";
 import { Button, ProgressBar, TextField } from "../components/controls.slint";
+import { NavItem } from "../components/nav-item.slint";
 
 component SectionTitle inherits Text {
     font-size: Theme.t-label;
@@ -27,7 +30,8 @@ export component Sidebar inherits Rectangle {
     in property <bool> last-cancelled;
     in property <int> last-new;
     in property <int> last-gone;
-    in property <string> version;
+    in property <int> view;
+    in property <bool> cameras;
     in property <[SideRow]> side-nets;
     in property <[SideRow]> side-found;
     in property <string> selected-ip;
@@ -35,7 +39,7 @@ export component Sidebar inherits Rectangle {
     callback set-group(string);
     callback select-host(string);
     callback open-settings();
-    callback open-updates();
+    callback set-view(int);
     callback toggle-network(int);
     // Ошибка поля «диапазон»: пусто — подсказка с форматами.
     in property <string> range-error;
@@ -47,28 +51,47 @@ export component Sidebar inherits Rectangle {
     callback start-scan();
     callback stop-scan();
 
-    width: 272px;
+    width: Chrome.side-hidden ? 64px : Chrome.side-width;
     background: Theme.page;
 
-    VerticalLayout {
-        padding: 20px;
-        padding-top: 22px;
-        spacing: 16px;
+    if Chrome.side-hidden : SideRail {
+        groups: root.side-found;
+        view: root.view;
+        cameras: root.cameras;
+        scanning: root.scanning;
+        can-scan: root.networks.length > 0;
+        set-view(v) => { root.set-view(v); }
+        set-group(k) => { root.set-group(k); }
+        scan => { root.start-scan(); }
+        stop => { root.stop-scan(); }
+        open-settings => { root.open-settings(); }
+    }
+
+    if !Chrome.side-hidden : VerticalLayout {
+        padding: 18px;
+        padding-top: 14px;
+        padding-bottom: 12px;
+        spacing: 14px;
 
         VerticalLayout {
             spacing: 2px;
-            Text {
-                text: @tr("Обзор сети");
-                font-family: Theme.serif;
-                font-size: 22px;
-                letter-spacing: -0.4px;
-                color: Theme.ink;
+            NavItem {
+                text: @tr("Устройства");
+                icon: @image-url("../icons/list.svg");
+                active: root.view == 0;
+                clicked => { root.set-view(0); }
             }
-            Text {
-                text: @tr("Устройства и связи вокруг этого компьютера");
-                font-size: Theme.t-label;
-                color: Theme.ink-3;
-                wrap: word-wrap;
+            NavItem {
+                text: @tr("Карта");
+                icon: @image-url("../icons/git-fork.svg");
+                active: root.view == 1;
+                clicked => { root.set-view(1); }
+            }
+            if root.cameras : NavItem {
+                text: @tr("Камеры");
+                icon: @image-url("../icons/cctv.svg");
+                active: root.view == 2;
+                clicked => { root.set-view(2); }
             }
         }
 
@@ -182,28 +205,40 @@ export component Sidebar inherits Rectangle {
         }
 
         // Настройки закреплены внизу колонки, как принято в Windows 11.
-        Rectangle { height: 1px; background: Theme.border; }
-        HorizontalLayout {
-            spacing: 8px;
-            Button {
-                text: @tr("Настройки");
-                small: true;
-                variant: "plain";
-                has-icon: true;
-                icon: @image-url("../icons/settings.svg");
-                clicked => { root.open-settings(); }
-            }
-            Rectangle { horizontal-stretch: 1; }
-            if Upd.latest != "" : VerticalLayout {
-                alignment: center;
-                UpdateBadge { clicked => { root.open-updates(); } }
-            }
-            if Upd.latest == "" : Text {
-                text: root.version;
-                color: Theme.ink-3;
-                font-size: Theme.t-caption;
-                vertical-alignment: center;
+        NavItem {
+            text: @tr("Настройки");
+            icon: @image-url("../icons/settings.svg");
+            clicked => { root.open-settings(); }
+        }
+    }
+
+    // Край колонки. Ширина до начала перетаскивания: свёрнутая перетаскиванием
+    // колонка потом развернётся такой же.
+    property <length> start-w;
+    edge := TouchArea {
+        x: root.width - 6px;
+        width: 6px;
+        mouse-cursor: col-resize;
+        moved => {
+            if self.pressed {
+                let w = root.width + self.mouse-x - self.pressed-x;
+                if w >= 160px {
+                    Chrome.side-hidden = false;
+                    Chrome.side-width = clamp(w, 240px, 480px);
+                } else if !Chrome.side-hidden {
+                    Chrome.side-width = clamp(root.start-w, 240px, 480px);
+                    Chrome.side-hidden = true;
+                }
             }
         }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { root.start-w = root.width; }
+            if e.kind == PointerEventKind.up { Chrome.side-saved(); }
+        }
+    }
+    if edge.has-hover || edge.pressed : Rectangle {
+        x: root.width - 2px;
+        width: 2px;
+        background: Theme.primary;
     }
 }

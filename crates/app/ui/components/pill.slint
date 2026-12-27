@@ -1,0 +1,52 @@
+// Плашка полосы заголовка: счётчик, этот компьютер, версия.
+
+import { Theme } from "../theme.slint";
+import { Icon, KeyFocus } from "controls.slint";
+
+export component Pill inherits VerticalLayout {
+    in property <string> text;
+    in property <color> fg: Theme.ink-2;
+    in property <color> bg: Theme.hover;
+    in property <color> dot: transparent;
+    in property <image> icon;
+    in property <bool> has-icon;
+    callback clicked();
+    alignment: center;
+    Rectangle {
+        height: 22px;
+        border-radius: 11px;
+        background: root.bg;
+        border-width: kf.focused ? 2px : 0px;
+        border-color: Theme.focus;
+        accessible-role: button;
+        accessible-label: root.text;
+        accessible-action-default => { root.clicked(); }
+        // Наведение — слоем поверх: подложка бывает полупрозрачной.
+        Rectangle {
+            border-radius: 11px;
+            background: ta.has-hover ? Theme.hover : transparent;
+        }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+        kf := KeyFocus { activate => { root.clicked(); } }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+            if root.dot != transparent : VerticalLayout {
+                alignment: center;
+                Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: root.dot; }
+            }
+            if root.has-icon : VerticalLayout {
+                alignment: center;
+                Icon { source: root.icon; tint: root.fg; size: 12px; }
+            }
+            Text {
+                text: root.text;
+                font-size: Theme.t-label;
+                font-weight: 500;
+                color: root.fg;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

@@ -2,6 +2,17 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Changed
+
+- The window has its own title bar instead of the system one, as in Switch Dash: where you are ("Devices › gw-office"), search in the middle, and on the right how many devices are online, new and gone, scan progress, this computer and the version. Clicking a counter filters the table, clicking the version opens "Updates".
+- "Devices", "Map" and "Cameras" moved to the left column. Drag its edge to resize it; Ctrl+B or the title bar button collapses it to icons with the scan button and the groups found.
+
+### Added
+
+- Ctrl+K puts the cursor in the search, in any keyboard layout.
+
 ## v0.2.14 — 24.12.2026
 
 ### Added

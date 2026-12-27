@@ -6,6 +6,7 @@
 
 mod actions;
 pub(crate) mod cams;
+mod chrome;
 mod conn_status;
 mod edit;
 mod keys;
@@ -182,15 +183,10 @@ pub fn install(
     ui.set_side_found(ModelRc::from(ctl.side_found.clone()));
     ui.set_map_nodes(ModelRc::from(ctl.map_nodes.clone()));
     ui.set_map_edges(ModelRc::from(ctl.map_edges.clone()));
-    ui.set_version(SharedString::from(format!(
-        "v{}",
-        env!("CARGO_PKG_VERSION")
-    )));
     {
         let s = ctl.settings.borrow();
         ui.global::<Theme>().set_mode(s.theme);
         ui.set_view(s.view);
-        ui.set_sidebar_hidden(s.sidebar_hidden);
         ui.set_map_style(s.map_style.key().into());
         let lang = crate::i18n::choose(&s.language);
         crate::i18n::apply(lang);
@@ -294,7 +290,7 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_set_kind, |c, i| c.set_kind(i as usize));
     on!(on_side_toggle, |c, id| c.side_toggle(&id));
     on!(on_set_group, |c, key| c.set_group(&key));
-    on!(on_toggle_sidebar, |c| c.toggle_sidebar());
+    chrome::wire(ui, ctl);
     zabbix::wire(ui, ctl);
     reach::wire(ui, ctl);
     cams::wire(ui, ctl);

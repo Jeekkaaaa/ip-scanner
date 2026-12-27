@@ -1,4 +1,4 @@
-//! Боковая колонка: ветки дерева, фильтр по группе «Найдено», скрытие колонки.
+//! Боковая колонка: ветки дерева, фильтр по группе «Найдено».
 
 use super::*;
 use crate::side::{self, Open};
@@ -39,18 +39,6 @@ impl Ctl {
         self.map_dirty.set(true);
         self.map_at.set(None);
         self.maybe_relayout();
-    }
-
-    pub(super) fn toggle_sidebar(&self) {
-        let hidden = {
-            let mut s = self.settings.borrow_mut();
-            s.sidebar_hidden = !s.sidebar_hidden;
-            s.save();
-            s.sidebar_hidden
-        };
-        if let Some(ui) = self.ui() {
-            ui.set_sidebar_hidden(hidden);
-        }
     }
 }
 

@@ -22,7 +22,7 @@ crates/term     ipscan: таблица и JSON (print/), полноэкранн�
 
 | Модуль | Разделы |
 |---|---|
-| `app/src/controller/` | `scan`, `view`, `actions`, `prefs`, `snmp`, `map`, `edit`, `update` — по кнопкам окна |
+| `app/src/controller/` | `scan`, `view`, `actions`, `prefs`, `snmp`, `map`, `edit`, `update`, `chrome` (своя полоса заголовка, окно без рамки системы) — по кнопкам окна |
 | `core/src/zabbix/` | `version`, `templates`, `names`, `plan`, `map`, `yaml` |
 | `core/src/snmp/` | `read` — какие таблицы читать, `infer` — кто за каким портом |
 | `core/src/layouts/` | `left_right`, `groups`, `sun` — по виду карты |
