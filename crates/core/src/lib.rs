@@ -10,6 +10,7 @@ pub mod demo;
 pub mod docker;
 pub mod groups;
 pub mod history;
+pub mod journal;
 pub mod layout;
 pub mod layouts;
 pub mod listen;

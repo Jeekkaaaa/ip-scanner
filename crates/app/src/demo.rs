@@ -3,6 +3,44 @@
 
 pub use scanner_core::demo::{Demo, generate};
 
+use scanner_core::Host;
+use scanner_core::journal::{Event, Journal, What};
+
+/// Несколько дней журнала из демо-устройств: в демо сканов нет, а раздел показать надо.
+pub fn journal(hosts: &[Host], now: i64) -> Journal {
+    // Какое по счёту устройство, что с ним, сколько минут назад.
+    const LOG: &[(usize, What, i64)] = &[
+        (7, What::New, 6 * 1440 + 200),
+        (12, What::Gone, 6 * 1440 + 200),
+        (12, What::Back, 5 * 1440 + 35),
+        (21, What::Moved, 3 * 1440 + 310),
+        (16, What::New, 3 * 1440 + 310),
+        (30, What::Gone, 1440 + 90),
+        (10, What::Gone, 1440 + 90),
+        (25, What::Moved, 1440 + 15),
+        (10, What::Back, 14),
+        (34, What::New, 14),
+        (18, What::New, 14),
+    ];
+    let event = |&(i, what, ago): &(usize, What, i64)| {
+        let h = hosts.get(i)?;
+        let [a, b, c, d] = h.ip.octets();
+        Some(Event {
+            at: now - ago * 60,
+            what,
+            key: h.key(),
+            ip: h.ip,
+            was: (what == What::Moved).then(|| [a, b, c, d ^ 0x40].into()),
+            name: h.display_name().map(str::to_owned),
+            vendor: h.vendor.clone(),
+            kind: h.kind,
+        })
+    };
+    Journal {
+        events: LOG.iter().filter_map(event).collect(),
+    }
+}
+
 pub fn from_args() -> Option<Demo> {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {

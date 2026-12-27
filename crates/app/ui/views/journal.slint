@@ -1,0 +1,205 @@
+// Журнал: что появилось, пропало, вернулось и сменило адрес от скана к скану — по дням.
+// Данные — controller/journal.rs; ищет то же поле в полосе заголовка, что и таблица.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Kinds } from "../components/kinds.slint";
+import { Icon, KeyFocus, Segment } from "../components/controls.slint";
+
+export struct JournalRow {
+    // "day" — заголовок дня (текст в title), иначе "new", "gone", "back", "moved".
+    what: string,
+    time: string,
+    title: string,
+    // Тип устройства — для значка.
+    kind: string,
+    // «10.0.0.5» или «10.0.0.5 → 10.0.0.9».
+    address: string,
+    vendor: string,
+    key: string,
+    // Устройство есть в таблице: щелчок откроет карточку.
+    known: bool,
+}
+
+export global Journal {
+    in property <[JournalRow]> rows;
+    // В журнале есть хоть что-то; пустой список при этом — итог поиска.
+    in property <bool> any;
+    // "" — всё, иначе одно из what.
+    in property <string> only;
+    callback show-only(string);
+    callback pick(string);
+
+    public pure function what-text(what: string) -> string {
+        if what == "new" { return @tr("Появилось"); }
+        if what == "gone" { return @tr("Пропало"); }
+        if what == "back" { return @tr("Вернулось"); }
+        return @tr("Сменило адрес");
+    }
+    public pure function what-color(what: string) -> color {
+        if what == "new" { return Theme.success; }
+        if what == "gone" { return Theme.danger; }
+        if what == "back" { return Theme.info; }
+        return Theme.warning;
+    }
+}
+
+component FilterSegment inherits Segment {
+    in property <string> what;
+    active: Journal.only == self.what;
+    clicked => { Journal.show-only(self.what); }
+}
+
+component EventRow inherits Rectangle {
+    in property <JournalRow> e;
+    in property <bool> wide;
+    // Открыта карточка, места мало: событие и адрес — второй строкой.
+    in property <bool> narrow;
+    border-radius: Theme.r-sm;
+    background: e.known && ta.has-hover ? Theme.hover : transparent;
+    border-width: kf.focused ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: button;
+    accessible-label: e.time + " " + Journal.what-text(e.what) + " " + e.title + " " + e.address;
+    accessible-enabled: e.known;
+    accessible-action-default => { if e.known { Journal.pick(e.key); } }
+    ta := TouchArea {
+        enabled: root.e.known;
+        mouse-cursor: root.e.known ? pointer : default;
+        clicked => { Journal.pick(root.e.key); }
+    }
+    kf := KeyFocus { enabled: root.e.known; activate => { Journal.pick(root.e.key); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        // Место под полосу прокрутки.
+        padding-right: 20px;
+        spacing: 12px;
+        Text {
+            width: 40px;
+            text: root.e.time;
+            font-family: Theme.mono;
+            font-size: Theme.t-label;
+            color: Theme.ink-3;
+            vertical-alignment: center;
+        }
+        if !root.narrow : HorizontalLayout {
+            width: 124px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Journal.what-color(root.e.what); }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: Journal.what-text(root.e.what);
+                font-size: 13px;
+                color: Theme.ink-2;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Kinds.icon(root.e.kind); tint: Kinds.tint(root.e.kind); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                min-width: 60px;
+                text: root.e.title;
+                font-size: 13px;
+                font-weight: 500;
+                color: Theme.ink;
+                overflow: elide;
+            }
+            if root.narrow : Text {
+                min-width: 60px;
+                text: Journal.what-text(root.e.what) + " · " + root.e.address;
+                font-size: Theme.t-label;
+                color: Journal.what-color(root.e.what);
+                overflow: elide;
+            }
+        }
+        if !root.narrow : Text {
+            width: 250px;
+            text: root.e.address;
+            font-family: Theme.mono;
+            font-size: Theme.t-label;
+            color: Theme.ink-2;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.wide : Text {
+            width: 170px;
+            text: root.e.vendor;
+            font-size: Theme.t-label;
+            color: Theme.ink-3;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component JournalView inherits Rectangle {
+    VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-bottom: 16px;
+        spacing: 10px;
+        Rectangle {
+            height: 32px;
+            Rectangle {
+                x: 0;
+                width: min(620px, parent.width);
+                height: 32px;
+                border-radius: Theme.r-sm;
+                background: Theme.widget;
+                HorizontalLayout {
+                    padding: 3px;
+                    spacing: 2px;
+                    FilterSegment { what: ""; text: @tr("Все"); }
+                    FilterSegment { what: "new"; text: @tr("Появились"); }
+                    FilterSegment { what: "gone"; text: @tr("Пропали"); }
+                    FilterSegment { what: "back"; text: @tr("Вернулись"); }
+                    FilterSegment { what: "moved"; text: @tr("Сменили адрес"); }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: Theme.r-lg;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.card;
+            if Journal.rows.length == 0 : Text {
+                width: min(440px, parent.width - 48px);
+                text: Journal.any ? @tr("Ничего не найдено")
+                    : @tr("Пока пусто. Журнал заполняют сканы: со второго скана сети здесь видно, что появилось, пропало, вернулось или сменило адрес.");
+                color: Theme.ink-3;
+                font-size: 13px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+            if Journal.rows.length > 0 : ListView {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                for e in Journal.rows : Rectangle {
+                    height: e.what == "day" ? 38px : root.width < 660px ? 46px : 32px;
+                    if e.what == "day" : Text {
+                        x: 12px;
+                        y: parent.height - self.height - 6px;
+                        text: e.title;
+                        font-size: Theme.t-label;
+                        font-weight: 600;
+                        color: Theme.ink-3;
+                    }
+                    if e.what != "day" : EventRow { e: e; wide: root.width > 860px; narrow: root.width < 660px; }
+                }
+            }
+        }
+    }
+}

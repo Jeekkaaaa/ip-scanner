@@ -12,6 +12,9 @@
 ### Added
 
 - Ctrl+K puts the cursor in the search, in any keyboard layout.
+- "Journal" in the left column: which devices appeared, went missing, came back or changed their address, by day, for the last 90 days. It is filled by your scans, starting from the second scan of a network. Filter by event, the search in the title bar works here too, a click opens the device card. "Forget history" in the settings erases it as well.
+- The window opens where you left it, with the same size, maximized or not. If that monitor is gone, it returns to the main one.
+- "Install from file…" in "Settings → Updates" (Windows): a new version without internet on this computer. Put `ip-scanner.exe`, `SHA256SUMS` and `SHA256SUMS.sig` from the release page into one folder; the signature and checksum are verified as with an online update, and an older version is not installed.
 
 ## v0.2.14 — 24.12.2026
 

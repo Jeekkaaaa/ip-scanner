@@ -106,6 +106,45 @@ pub fn save_history(h: &scanner_core::history::History) {
     }
 }
 
+const JOURNAL_FILE: &str = "ip-scanner-journal.json";
+
+/// Журнал изменений в сети: там же и так же, как история.
+pub fn load_journal() -> (scanner_core::journal::Journal, Option<String>) {
+    match sibling(JOURNAL_FILE) {
+        Some(p) => load_json(&p),
+        None => Default::default(),
+    }
+}
+
+pub fn save_journal(j: &scanner_core::journal::Journal) {
+    if let (Some(p), Ok(text)) = (sibling(JOURNAL_FILE), serde_json::to_string(j)) {
+        let _ = write_atomic(&p, text.as_bytes());
+    }
+}
+
+pub fn forget_journal() {
+    if let Some(p) = sibling(JOURNAL_FILE) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+const WINDOW_FILE: &str = "ip-scanner-window.json";
+
+/// Место окна; испорченный файл — как будто его нет: терять в нём нечего.
+pub fn load_window<T: DeserializeOwned>() -> Option<T> {
+    serde_json::from_slice(&std::fs::read(sibling(WINDOW_FILE)?).ok()?).ok()
+}
+
+pub fn save_window<T: serde::Serialize>(place: &T) -> bool {
+    let (Some(p), Ok(text)) = (sibling(WINDOW_FILE), serde_json::to_vec(place)) else {
+        return false;
+    };
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    write_atomic(&p, &text).is_ok()
+}
+
 /// Файл JSON или значение по умолчанию. Нет файла — молча по умолчанию.
 /// Не разобрался (обрезан, испорчен) — копия рядом с `.bak`, чтобы первое же
 /// сохранение не стёрло ручные связи, имена и диапазоны, и текст для человека.

@@ -105,6 +105,12 @@ export component SideRail inherits Rectangle {
             active: root.view == 2;
             clicked => { root.set-view(2); }
         }
+        RailButton {
+            tip: @tr("Журнал");
+            icon: @image-url("../icons/history.svg");
+            active: root.view == 3;
+            clicked => { root.set-view(3); }
+        }
         HorizontalLayout {
             alignment: center;
             padding-top: 6px;

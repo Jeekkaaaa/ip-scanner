@@ -2741,6 +2741,7 @@ name = "ip-scanner"
 version = "0.2.14"
 dependencies = [
  "arboard",
+ "chrono",
  "directories",
  "keyring",
  "resvg",

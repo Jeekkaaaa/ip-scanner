@@ -9,6 +9,7 @@ pub(crate) mod cams;
 mod chrome;
 mod conn_status;
 mod edit;
+mod journal;
 mod keys;
 mod lte;
 mod map;
@@ -24,13 +25,14 @@ mod view;
 mod zabbix;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use scanner_core::history::{self, History};
+use scanner_core::journal::Journal;
 use scanner_core::{CancelToken, Host, NetworkInfo, PortMode, ScanEvent, ScanOptions};
 use scanner_probes::SystemProbes;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
@@ -78,6 +80,7 @@ pub struct Ctl {
     /// Карта «по VLAN» вместо «по коммутаторам».
     by_vlan: Cell<bool>,
     history: RefCell<History>,
+    journal: RefCell<Journal>,
     /// Community SNMP: только в памяти, на диск не пишется.
     snmp_community: RefCell<String>,
     snmp_rx: RefCell<Option<SnmpRx>>,
@@ -124,6 +127,14 @@ pub fn install(
         None => (all_networks(&settings), None, Vec::new()),
     };
 
+    let journal = match &demo_hosts {
+        Some(hosts) => crate::demo::journal(hosts, unix_now()),
+        None => {
+            let (j, note) = crate::settings::load_journal();
+            broken = broken.or(note);
+            j
+        }
+    };
     let ctl = Rc::new(Ctl {
         ui: ui.as_weak(),
         st: RefCell::new(State::new(nets, settings.disabled_networks.clone())),
@@ -174,6 +185,7 @@ pub fn install(
             broken = broken.or(note);
             h
         }),
+        journal: RefCell::new(journal),
     });
 
     ctl.st.borrow_mut().notes = ctl.settings.borrow().notes.clone();
@@ -291,6 +303,7 @@ fn wire(ctl: &Rc<Ctl>, ui: &AppWindow) {
     on!(on_side_toggle, |c, id| c.side_toggle(&id));
     on!(on_set_group, |c, key| c.set_group(&key));
     chrome::wire(ui, ctl);
+    journal::wire(ui, ctl);
     zabbix::wire(ui, ctl);
     reach::wire(ui, ctl);
     cams::wire(ui, ctl);

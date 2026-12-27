@@ -91,9 +91,42 @@ pub async fn fetch_verified(release: &Release, name: &str) -> Result<Vec<u8>, St
     up::check_sums_version(&sums, &release.version)?;
     let want = up::sum_for(&sums, name).ok_or_else(|| format!("в списке сумм нет {name}"))?;
     let bytes = download(&link(name)?, Duration::from_secs(600)).await?;
-    let got = ring::digest::digest(&ring::digest::SHA256, &bytes);
-    if got.as_ref() != want {
+    if !sum_matches(&bytes, want) {
         return Err("скачанный файл не сходится с суммой выпуска — ставить не буду".into());
+    }
+    Ok(bytes)
+}
+
+fn sum_matches(bytes: &[u8], want: [u8; 32]) -> bool {
+    ring::digest::digest(&ring::digest::SHA256, bytes).as_ref() == want
+}
+
+/// Программа из скачанного файла, без интернета: рядом с ним должны лежать
+/// `SHA256SUMS` и `SHA256SUMS.sig` того же выпуска. Проверки те же, что при
+/// скачивании; версия — из подписанного списка, ставится только новее `current`.
+/// `asset` — имя файла в выпуске: сам файл браузер мог назвать иначе.
+pub fn from_file(file: &Path, asset: &str, current: &str) -> Result<Vec<u8>, String> {
+    let near = |name: &str| {
+        std::fs::read(file.with_file_name(name)).map_err(|_| {
+            format!("рядом с выбранным файлом нет {name} — скачайте его со страницы выпуска в ту же папку")
+        })
+    };
+    let (sums, sig) = (near(up::SUMS)?, near(up::SUMS_SIG)?);
+    verify_sums(&sums, &sig)?;
+    let sums = String::from_utf8_lossy(&sums);
+    let version =
+        up::sums_version(&sums).ok_or("в списке сумм нет версии выпуска — ставить не буду")?;
+    if !up::is_newer(version, current) {
+        return Err(format!("в файле версия {version}, а установлена {current}"));
+    }
+    let want = up::sum_for(&sums, asset).ok_or_else(|| format!("в списке сумм нет {asset}"))?;
+    let unreadable = |e: std::io::Error| format!("выбранный файл не читается: {e}");
+    if std::fs::metadata(file).map_err(unreadable)?.len() > MAX_FILE as u64 {
+        return Err("выбранный файл слишком большой".into());
+    }
+    let bytes = std::fs::read(file).map_err(unreadable)?;
+    if !sum_matches(&bytes, want) {
+        return Err("выбранный файл не сходится с суммой выпуска — ставить не буду".into());
     }
     Ok(bytes)
 }
@@ -197,6 +230,21 @@ mod tests {
     fn foreign_signature_rejected() {
         assert!(verify_sums(b"x  y\n", &[0u8; 64]).is_err());
         assert!(verify_sums(b"x  y\n", b"short").is_err());
+    }
+
+    #[test]
+    fn file_needs_signed_sums_nearby() {
+        let d = std::env::temp_dir().join(format!("ipscan-upd-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("ip-scanner (1).exe");
+        std::fs::write(&exe, b"new").unwrap();
+        let err = || from_file(&exe, "ip-scanner.exe", "0.1.0").unwrap_err();
+        assert!(err().contains("SHA256SUMS "));
+        std::fs::write(d.join(up::SUMS), "# ip-scanner v9.0.0\n").unwrap();
+        assert!(err().contains("SHA256SUMS.sig"));
+        std::fs::write(d.join(up::SUMS_SIG), [0u8; 64]).unwrap();
+        assert!(err().contains("подпись"));
+        let _ = std::fs::remove_dir_all(d);
     }
 
     /// Подпись, сделанная закрытым ключом проекта: открытый ключ в коде — его пара.

@@ -16,9 +16,11 @@ One exe, no installation, no administrator rights. It goes to the internet only 
 
 ![Cameras tab: a wall of snapshots, recorder channels as their own tiles](docs/screenshots/03-cameras.png)
 
+![Journal: what appeared, went missing or changed its address, by day](docs/screenshots/05-journal.png)
+
 ![Settings](docs/screenshots/04-settings.png)
 
-The screenshots were taken in demo mode (`--demo 40`) in v0.2.9; all devices, addresses and frames in them are made up.
+The screenshots were taken in demo mode (`--demo 40`); all devices, addresses and frames in them are made up.
 
 ## What it does
 
@@ -34,7 +36,7 @@ The screenshots were taken in demo mode (`--demo 40`) in v0.2.9; all devices, ad
 - Searchable, sortable table (virtual, thousands of rows), device card, actions. "How to reach" in the card shows the path from this computer; with a jump host SSH goes through it and "Start the tunnel" forwards the web interface.
 - A repeated scan keeps the table: previous devices stay pale until the scan confirms them.
 - Map: internet → gateway → subnet → equipment → devices, in four layouts. VMs and containers are recognised by MAC and placed under their hypervisor; Proxmox and Portainer can name them through their APIs. Managed switches answer over SNMP and place devices on their ports; routers tell which other subnets they know, and those show up grey in the left column with a scan button. Export to SVG, PNG, CSV and Zabbix (import file or straight through the API after a preview).
-- Scan history: new and gone devices since the last scan.
+- Scan history: new and gone devices since the last scan. The "Journal" keeps 90 days of changes: what appeared, went missing, came back or changed its address.
 - Settings and history are written atomically; a damaged file is kept as `.bak` and the window says so.
 - Light and dark themes, full keyboard navigation.
 

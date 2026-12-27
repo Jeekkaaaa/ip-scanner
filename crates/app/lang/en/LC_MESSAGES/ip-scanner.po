@@ -584,12 +584,6 @@ msgstr "Same as the switch on the map toolbar."
 msgid "Данные"
 msgstr "Data"
 
-msgid "История сканов"
-msgstr "Scan history"
-
-msgid "По ней отмечаются новые и пропавшие устройства. Лежит рядом с настройками: только адреса, MAC и имена."
-msgstr "Used to mark new and missing devices. Stored next to the settings: only addresses, MACs and names."
-
 msgid "Свои названия, типы и разводка карты"
 msgstr "Your names, types and map wiring"
 
@@ -809,9 +803,6 @@ msgstr "Press again to remove the node"
 
 msgid "Удалить узел"
 msgstr "Remove node"
-
-msgid "Стереть всю историю? Нажмите ещё раз"
-msgstr "Erase all history? Press again"
 
 msgid "ещё не проверен в этом скане"
 msgstr "not yet checked in this scan"
@@ -1286,3 +1277,57 @@ msgstr "Restore"
 
 msgid "Развернуть"
 msgstr "Maximize"
+
+msgid "Журнал"
+msgstr "Journal"
+
+msgid "Появилось"
+msgstr "Appeared"
+
+msgid "Пропало"
+msgstr "Gone"
+
+msgid "Вернулось"
+msgstr "Back"
+
+msgid "Сменило адрес"
+msgstr "New address"
+
+msgid "Все"
+msgstr "All"
+
+msgid "Появились"
+msgstr "Appeared"
+
+msgid "Пропали"
+msgstr "Gone"
+
+msgid "Вернулись"
+msgstr "Back"
+
+msgid "Сменили адрес"
+msgstr "New address"
+
+msgid "Ничего не найдено"
+msgstr "Nothing found"
+
+msgid "Пока пусто. Журнал заполняют сканы: со второго скана сети здесь видно, что появилось, пропало, вернулось или сменило адрес."
+msgstr "Empty so far. Scans fill the journal: from the second scan of a network on, it shows what appeared, went missing, came back or changed its address."
+
+msgid "История сканов и журнал"
+msgstr "Scan history and journal"
+
+msgid "По истории отмечаются новые и пропавшие устройства, журнал помнит изменения за 90 дней. Лежат рядом с настройками: только адреса, MAC, имена и производители."
+msgstr "The history marks new and missing devices, the journal keeps changes for 90 days. Both are stored next to the settings: only addresses, MACs, names and vendors."
+
+msgid "Стереть историю и журнал? Нажмите ещё раз"
+msgstr "Erase the history and journal? Click again"
+
+msgid "Не получилось поставить: {}"
+msgstr "Could not install: {}"
+
+msgid "Поставить из файла…"
+msgstr "Install from file…"
+
+msgid "Без интернета: скачайте со страницы выпуска ip-scanner.exe, SHA256SUMS и SHA256SUMS.sig в одну папку и выберите ip-scanner.exe. Проверка подписи та же."
+msgstr "Without internet: download ip-scanner.exe, SHA256SUMS and SHA256SUMS.sig from the release page into one folder and choose ip-scanner.exe. The signature check is the same."

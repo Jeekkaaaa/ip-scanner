@@ -10,6 +10,7 @@ impl Ctl {
         drop(st);
         self.map_refit.set(true);
         self.refresh_hosts();
+        self.refresh_journal();
         self.map_dirty.set(true);
         self.map_at.set(None);
         self.maybe_relayout();
@@ -72,6 +73,7 @@ impl Ctl {
         self.refresh_hosts();
         self.refresh_progress();
         self.refresh_detail();
+        self.refresh_journal();
         self.map_dirty.set(true);
         self.map_at.set(None);
         self.maybe_relayout();
