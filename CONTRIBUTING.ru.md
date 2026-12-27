@@ -74,7 +74,7 @@ python3 tools/check-size.py
 
 Строки окна пишутся по-русски в `@tr("…")`. Английский перевод — `crates/app/lang/en/LC_MESSAGES/ip-scanner.po` (без контекста компонента: одна строка переводится одинаково везде). После правки текстов в .slint запустить `tools/check-i18n.py`: он покажет строки без перевода, с `--write` допишет их в конец файла. Строки, которые собирает Rust (пункты списков, CSV, схема, ошибки), переводит `crates/app/src/i18n.rs`. `ipscan` пока только по-русски.
 
-Иконка программы нарисована в `crates/app/assets/icon.svg`, для мелких размеров — в `icon-small.svg`. После правки запустить `tools/icon.sh` (нужны librsvg2-bin и imagemagick): он пересоберёт `icon-window.png` и `icon.ico`. В exe иконку кладёт `build.rs` через windres из mingw-w64.
+Иконка программы нарисована в `crates/app/assets/icon.svg`, для мелких размеров — в `icon-small.svg`. После правки запустить `tools/icon.sh` (нужны librsvg2-bin и imagemagick): он пересоберёт `icon-window.png` и `icon.ico`. В оба exe иконку кладут `build.rs` в `crates/app` и `crates/term` через windres из mingw-w64.
 
 ## Демо, задачи, вики
 
