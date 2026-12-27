@@ -74,7 +74,7 @@ In Russian, with a prefix: `feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`
 
 Window strings are written in Russian in `@tr("…")`. The English translation is `crates/app/lang/en/LC_MESSAGES/ip-scanner.po` (no component context: one string is translated the same everywhere). After editing texts in .slint, run `tools/check-i18n.py`: it shows strings without a translation, and with `--write` appends them to the end of the file. Strings assembled by Rust (list items, CSV, the scheme, errors) are translated by `crates/app/src/i18n.rs`. `ipscan` is only in Russian for now.
 
-The program icon is drawn in `crates/app/assets/icon.svg` and, for small sizes, `icon-small.svg`. After editing them run `tools/icon.sh` (needs librsvg2-bin and imagemagick): it rebuilds `icon-window.png` and `icon.ico`. `build.rs` puts the icon into the exe with windres from mingw-w64.
+The program icon is drawn in `crates/app/assets/icon.svg` and, for small sizes, `icon-small.svg`. After editing them run `tools/icon.sh` (needs librsvg2-bin and imagemagick): it rebuilds `icon-window.png` and `icon.ico`. `build.rs` in `crates/app` and `crates/term` puts the icon into both exe files with windres from mingw-w64.
 
 ## Demo, tasks, wiki
 

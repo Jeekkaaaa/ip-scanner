@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md) · **English**
 
+## Unreleased
+
+### Added
+
+- `ipscan.exe` has the same icon as the window.
+
 ## v0.2.16 — 27.12.2026
 
 ### Added
