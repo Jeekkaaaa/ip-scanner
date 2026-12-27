@@ -1247,3 +1247,42 @@ msgstr "The certificate is self-signed: check the fingerprint below."
 
 msgid "Ошибка: {}"
 msgstr "Error: {}"
+
+msgid "Очистить поиск"
+msgstr "Clear search"
+
+msgid "Развернуть левую колонку · Ctrl+B"
+msgstr "Expand the sidebar · Ctrl+B"
+
+msgid "Свернуть левую колонку до значков · Ctrl+B"
+msgstr "Collapse the sidebar to icons · Ctrl+B"
+
+msgid "скан {}% · найдено {}"
+msgstr "scan {}% · found {}"
+
+msgid "уточняю · найдено {}"
+msgstr "refining · found {}"
+
+msgid "в сети {}"
+msgstr "online {}"
+
+msgid "новых {}"
+msgstr "new {}"
+
+msgid "пропало {}"
+msgstr "gone {}"
+
+msgid "Скачиваю…"
+msgstr "Downloading…"
+
+msgid "Обновить до v{}"
+msgstr "Update to v{}"
+
+msgid "Свернуть"
+msgstr "Minimize"
+
+msgid "Восстановить"
+msgstr "Restore"
+
+msgid "Развернуть"
+msgstr "Maximize"

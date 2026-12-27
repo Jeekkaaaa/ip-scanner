@@ -14,6 +14,8 @@ mod secrets;
 mod settings;
 mod side;
 mod state;
+#[cfg(windows)]
+mod win_drag;
 
 slint::include_modules!();
 

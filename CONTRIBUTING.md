@@ -22,7 +22,7 @@ A file is at most 450 lines of code (tests at the end of a file do not count). T
 
 | Module | Sections |
 |---|---|
-| `app/src/controller/` | `scan`, `view`, `actions`, `prefs`, `snmp`, `map`, `edit`, `update` — by window buttons |
+| `app/src/controller/` | `scan`, `view`, `actions`, `prefs`, `snmp`, `map`, `edit`, `update`, `chrome` (own title bar, window without a system frame) — by window buttons |
 | `core/src/zabbix/` | `version`, `templates`, `names`, `plan`, `map`, `yaml` |
 | `core/src/snmp/` | `read` — which tables to read, `infer` — who sits behind which port |
 | `core/src/layouts/` | `left_right`, `groups`, `sun` — by map layout |

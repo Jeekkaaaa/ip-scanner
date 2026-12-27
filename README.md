@@ -43,7 +43,8 @@ The screenshots were taken in demo mode (`--demo 40`) in v0.2.9; all devices, ad
 | Keys | Action |
 |---|---|
 | F5, Ctrl+R | Scan |
-| Ctrl+F | Search |
+| Ctrl+K, Ctrl+F | Search |
+| Ctrl+B | Collapse the left column to icons |
 | Esc | Close the card or clear the filter |
 | Ctrl+, | Settings |
 | Ctrl+0, Ctrl++, Ctrl+− | Map: fit, zoom in, zoom out |
@@ -62,7 +63,7 @@ The exe files are signed with the project's own certificate rather than a purcha
 
 ## Updates
 
-At startup, at most once a day, the window asks GitHub whether there is a newer release. If there is, "Available: vX" appears at the bottom of the sidebar, and Settings → Updates shows what is new and an "Update and restart" button. Nothing is installed until you press it: the file is verified against the project signature, replaces the exe, and the window reopens. The startup check can be turned off on the same page.
+At startup, at most once a day, the window asks GitHub whether there is a newer release. If there is, "Update to vX" appears in the title bar, and Settings → Updates shows what is new and an "Update and restart" button. Nothing is installed until you press it: the file is verified against the project signature, replaces the exe, and the window reopens. The startup check can be turned off on the same page.
 
 `ipscan` never checks on its own; run `ipscan --update` to update it.
 

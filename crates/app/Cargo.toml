@@ -26,6 +26,9 @@ slint = { version = "1.19", default-features = false, features = [
   "renderer-femtovg",
   "renderer-software",
   "accessibility",
+  "raw-window-handle-06",
+  # Своя полоса заголовка: перенос окна, края и тень окна без рамки.
+  "unstable-winit-030",
 ] }
 directories = "6"
 sys-locale = "0.3"
@@ -35,6 +38,15 @@ arboard = { version = "3", default-features = false }
 zune-jpeg = "0.5"
 zune-core = "0.5"
 keyring = "4"
+
+# Перенос и растягивание окна без рамки (src/win_drag.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [build-dependencies]
 slint-build = "1.19"

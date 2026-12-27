@@ -1,5 +1,5 @@
 // Обновления: состояние живёт в глобальном Upd, его заполняет Rust
-// (controller/update.rs). Раздел окна настроек и пометка в боковой колонке.
+// (controller/update.rs). Раздел окна настроек; пометка о новой версии — в полосе заголовка.
 
 import { Theme } from "../theme.slint";
 import { Button, Checkbox, KeyFocus } from "../components/controls.slint";
@@ -176,32 +176,6 @@ export component UpdatesSection inherits VerticalLayout {
                 icon: @image-url("../icons/external-link.svg");
                 clicked => { Upd.open-support(); }
             }
-        }
-    }
-}
-
-// Пометка внизу боковой колонки вместо номера версии, когда есть новая.
-export component UpdateBadge inherits Rectangle {
-    callback clicked();
-    height: 22px;
-    width: row.preferred-width + 16px;
-    border-radius: 11px;
-    background: ta.has-hover ? Theme.primary : Theme.primary-subtle;
-    accessible-role: button;
-    accessible-label: @tr("Доступна v{}", Upd.latest);
-    accessible-action-default => { clicked(); }
-    border-width: kf.focused ? 2px : 0px;
-    border-color: Theme.focus;
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    kf := KeyFocus { activate => { root.clicked(); } }
-    row := HorizontalLayout {
-        padding-left: 8px;
-        Text {
-            text: @tr("Доступна v{}", Upd.latest);
-            color: ta.has-hover ? Theme.primary-fg : Theme.primary;
-            font-size: Theme.t-caption;
-            font-weight: 600;
-            vertical-alignment: center;
         }
     }
 }

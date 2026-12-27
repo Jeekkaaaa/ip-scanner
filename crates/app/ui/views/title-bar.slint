@@ -1,0 +1,238 @@
+// Полоса заголовка вместо системной: колонка, «где я», поиск (Ctrl+K), сводка скана,
+// этот компьютер, версия и кнопки окна. За неё же тянут окно.
+
+import { Theme } from "../theme.slint";
+import { Chrome } from "../chrome-state.slint";
+import { Upd } from "updates.slint";
+import { Pill } from "../components/pill.slint";
+import { Icon, IconButton } from "../components/controls.slint";
+import { DragArea, WinButtons } from "window-frame.slint";
+
+// Шаг пути: «Устройства › gw-office».
+component Crumb inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> mark;
+    in property <bool> link;
+    callback clicked();
+    spacing: 8px;
+    Text { text: root.mark; color: Theme.ink-3; vertical-alignment: center; }
+    Text {
+        text: root.text;
+        font-size: 13px;
+        font-weight: root.link ? 400 : 500;
+        color: !root.link ? Theme.ink : ta.has-hover ? Theme.primary : Theme.ink-2;
+        vertical-alignment: center;
+        overflow: elide;
+        ta := TouchArea {
+            enabled: root.link;
+            mouse-cursor: root.link ? pointer : default;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+component Search inherits VerticalLayout {
+    in-out property <string> text;
+    callback edited(string);
+    property <int> tick: Chrome.focus-search;
+    changed tick => {
+        input.focus();
+        input.select-all();
+    }
+    function clear() {
+        root.text = "";
+        root.edited("");
+    }
+    alignment: center;
+    Rectangle {
+        height: 26px;
+        border-radius: Theme.r-sm;
+        background: Theme.widget;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.focus : Theme.border-hover;
+        TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Icon { source: @image-url("../icons/search.svg"); tint: Theme.ink-3; size: 14px; }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                if root.text == "" : Text {
+                    x: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    text: @tr("Имя, IP, MAC, производитель, порт");
+                    font-size: 13px;
+                    color: Theme.ink-3;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                input := TextInput {
+                    text <=> root.text;
+                    color: Theme.ink;
+                    font-size: 13px;
+                    selection-background-color: Theme.primary-subtle;
+                    selection-foreground-color: Theme.ink;
+                    vertical-alignment: center;
+                    single-line: true;
+                    accessible-label: @tr("Имя, IP, MAC, производитель, порт");
+                    edited => { root.edited(self.text); }
+                    key-pressed(e) => {
+                        if e.text == Key.Escape && root.text != "" {
+                            root.clear();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+            if root.text == "" : Text {
+                text: "Ctrl+K";
+                font-family: Theme.mono;
+                font-size: Theme.t-caption;
+                color: Theme.ink-3;
+                vertical-alignment: center;
+            }
+            if root.text != "" : Rectangle {
+                width: 20px;
+                accessible-role: button;
+                accessible-label: @tr("Очистить поиск");
+                accessible-action-default => { root.clear(); }
+                Icon { source: @image-url("../icons/x.svg"); tint: Theme.ink-3; size: 14px; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.clear(); } }
+            }
+        }
+    }
+}
+
+export component TitleBar inherits Rectangle {
+    in-out property <string> query;
+    in property <string> page;
+    // Открытое устройство: имя или адрес; пусто — карточки нет.
+    in property <string> device;
+    in property <bool> scanning;
+    in property <float> progress;
+    in property <int> found;
+    in property <int> last-new;
+    in property <int> last-gone;
+    callback search-edited(string);
+    callback close-device();
+    callback show-all();
+    callback show-group(string);
+    callback show-this-pc();
+    callback open-updates();
+
+    height: 36px;
+    background: Theme.canvas;
+    DragArea { }
+    // Поиск — по центру окна, пока справа хватает места; дальше он сдвигается влево и
+    // уступает левый край, а кнопки окна остаются на месте.
+    property <length> search-w: clamp(root.width - 1000px, 240px, 400px);
+    property <length> search-x: min((root.width - root.search-w) / 2, root.width - right.preferred-width - root.search-w);
+    Rectangle {
+        x: 0;
+        width: max(0px, root.search-x);
+        clip: true;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 12px;
+            spacing: 8px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    height: 28px;
+                    icon: @image-url("../icons/panel-left.svg");
+                    tooltip: Chrome.side-hidden ? @tr("Развернуть левую колонку · Ctrl+B") : @tr("Свернуть левую колонку до значков · Ctrl+B");
+                    active: Chrome.side-hidden;
+                    clicked => {
+                        Chrome.side-hidden = !Chrome.side-hidden;
+                        Chrome.side-saved();
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 20px;
+                    height: 20px;
+                    border-radius: 6px;
+                    background: Theme.primary;
+                    Icon { source: @image-url("../icons/radar.svg"); tint: Theme.primary-fg; size: 14px; }
+                }
+            }
+            Text {
+                text: "IP Scanner";
+                font-size: Theme.t-body;
+                font-weight: 600;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
+            Crumb {
+                mark: "·";
+                text: root.page;
+                link: root.device != "";
+                clicked => { root.close-device(); }
+            }
+            if root.device != "" : Crumb { mark: "›"; text: root.device; }
+        }
+    }
+    Search {
+        x: root.search-x;
+        width: root.search-w;
+        height: root.height;
+        text <=> root.query;
+        edited(t) => { root.search-edited(t); }
+    }
+    right := HorizontalLayout {
+        x: root.width - self.width;
+        width: self.preferred-width;
+        height: root.height;
+        spacing: 6px;
+        padding-left: 12px;
+        if root.scanning : Pill {
+            text: root.progress < 1 ? @tr("скан {}% · найдено {}", floor(root.progress * 100), root.found) : @tr("уточняю · найдено {}", root.found);
+            fg: Theme.primary;
+            bg: Theme.primary-subtle;
+            clicked => { root.show-all(); }
+        }
+        if !root.scanning && root.found > 0 : Pill {
+            text: @tr("в сети {}", root.found);
+            dot: Theme.success;
+            clicked => { root.show-all(); }
+        }
+        if !root.scanning && root.last-new > 0 : Pill {
+            text: @tr("новых {}", root.last-new);
+            fg: Theme.success;
+            bg: Theme.success-subtle;
+            clicked => { root.show-group("new"); }
+        }
+        if !root.scanning && root.last-gone > 0 : Pill {
+            text: @tr("пропало {}", root.last-gone);
+            fg: Theme.danger;
+            bg: Theme.danger-subtle;
+            clicked => { root.show-group("gone"); }
+        }
+        // В узком окне место нужнее поиску и пути.
+        if Chrome.this-pc != "" && root.width >= 1240px : Pill {
+            text: Chrome.this-pc;
+            has-icon: true;
+            icon: @image-url("../icons/monitor.svg");
+            clicked => { root.show-this-pc(); }
+        }
+        Pill {
+            text: Upd.installing ? @tr("Скачиваю…") : Upd.latest != "" ? @tr("Обновить до v{}", Upd.latest) : "v" + Upd.current;
+            fg: Upd.latest != "" ? Theme.info : Theme.ink-2;
+            bg: Upd.latest != "" ? Theme.info-subtle : Theme.hover;
+            has-icon: Upd.latest != "";
+            icon: @image-url("../icons/download.svg");
+            clicked => { root.open-updates(); }
+        }
+        WinButtons { }
+    }
+}

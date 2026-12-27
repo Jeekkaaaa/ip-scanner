@@ -3,43 +3,12 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Icon, IconButton, KeyFocus } from "../components/controls.slint";
+import { IconButton } from "../components/controls.slint";
+import { NavItem } from "../components/nav-item.slint";
 import { ScanSection, AccessSection, ViewSection, DataSection } from "settings-sections.slint";
 import { ProxmoxCard, PortainerCard, ZabbixCard } from "connections.slint";
 import { KeysCard } from "keys.slint";
 import { UpdatesSection } from "updates.slint";
-
-component NavItem inherits Rectangle {
-    border-width: kf.focused ? 2px : 0px;
-    border-color: Theme.focus;
-    in property <string> text;
-    in property <image> icon;
-    in property <bool> active;
-    callback clicked();
-    height: 34px;
-    border-radius: Theme.r-sm;
-    background: active ? Theme.primary-subtle : ta.has-hover ? Theme.hover : transparent;
-    accessible-role: tab;
-    accessible-label: text;
-    accessible-action-default => { clicked(); }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    kf := KeyFocus { activate => { root.clicked(); } }
-    HorizontalLayout {
-        padding-left: 10px;
-        spacing: 8px;
-        VerticalLayout {
-            alignment: center;
-            Icon { source: root.icon; tint: root.active ? Theme.ink : Theme.ink-2; size: 16px; }
-        }
-        Text {
-            text: root.text;
-            color: root.active ? Theme.ink : Theme.ink-2;
-            font-size: 13px;
-            font-weight: 500;
-            vertical-alignment: center;
-        }
-    }
-}
 
 export component SettingsDialog inherits Rectangle {
     // 0 скан, 1 доступы, 2 подключения, 3 вид, 4 данные, 5 обновления.

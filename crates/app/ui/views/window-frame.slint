@@ -1,0 +1,102 @@
+// Окно без рамки системы: полосу тянут мышью, кнопки окна и края для растягивания.
+
+import { Theme } from "../theme.slint";
+import { Chrome } from "../chrome-state.slint";
+import { Icon } from "../components/controls.slint";
+
+component WinButton inherits Rectangle {
+    in property <bool> danger;
+    in property <string> label;
+    out property <bool> hover: ta.has-hover;
+    callback clicked();
+    width: 46px;
+    background: ta.has-hover ? (root.danger ? #e81123 : Theme.hover) : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    @children
+}
+
+// Тянуть окно — с порога в 3 px, чтобы двойной щелчок оставался двойным щелчком.
+// Один перенос на одно нажатие: дальше окно ведёт система.
+export component DragArea inherits TouchArea {
+    property <bool> dragging;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down { self.dragging = false; }
+    }
+    moved => {
+        if self.pressed && !self.dragging && (abs(self.mouse-x - self.pressed-x) > 3px || abs(self.mouse-y - self.pressed-y) > 3px) {
+            self.dragging = true;
+            Chrome.drag();
+        }
+    }
+    double-clicked => { Chrome.toggle-max(); }
+}
+
+component Square inherits Rectangle {
+    width: 9px;
+    height: 9px;
+    border-width: 1px;
+    border-color: Theme.ink-2;
+}
+
+export component WinButtons inherits HorizontalLayout {
+    padding-left: 6px;
+    WinButton {
+        label: @tr("Свернуть");
+        clicked => { Chrome.minimize(); }
+        Rectangle { width: 10px; height: 1px; background: Theme.ink-2; }
+    }
+    WinButton {
+        label: Chrome.maximized ? @tr("Восстановить") : @tr("Развернуть");
+        clicked => { Chrome.toggle-max(); }
+        if !Chrome.maximized : Square { width: 10px; height: 10px; }
+        if Chrome.maximized : Rectangle {
+            width: 11px;
+            height: 11px;
+            Square { x: 2px; y: 0; }
+            Square { x: 0; y: 2px; background: Theme.canvas; }
+        }
+    }
+    close := WinButton {
+        danger: true;
+        label: @tr("Закрыть");
+        clicked => { Chrome.close(); }
+        Icon {
+            source: @image-url("../icons/x.svg");
+            tint: close.hover ? #ffffff : Theme.ink-2;
+            size: 15px;
+        }
+    }
+}
+
+component Edge inherits TouchArea {
+    in property <int> dir;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down { Chrome.resize(root.dir); }
+    }
+}
+
+// Края окна: тянут размер. У развёрнутого окна их нет.
+export component ResizeEdges inherits Rectangle {
+    property <length> e: 5px;
+    property <length> w: root.width - 2 * root.e;
+    property <length> h: root.height - 2 * root.e;
+    if !Chrome.maximized : Rectangle {
+        width: root.width;
+        height: root.height;
+        Edge { dir: 1; x: root.e; y: 0; width: root.w; height: root.e; mouse-cursor: ns-resize; }
+        Edge { dir: 4; x: root.e; y: root.height - root.e; width: root.w; height: root.e; mouse-cursor: ns-resize; }
+        Edge { dir: 7; x: 0; y: root.e; width: root.e; height: root.h; mouse-cursor: ew-resize; }
+        Edge { dir: 0; x: root.width - root.e; y: root.e; width: root.e; height: root.h; mouse-cursor: ew-resize; }
+        for c in [{ d: 3, x: 0, y: 0 }, { d: 2, x: 1, y: 0 }, { d: 6, x: 0, y: 1 }, { d: 5, x: 1, y: 1 }] : Edge {
+            dir: c.d;
+            x: c.x * (root.width - root.e * 2);
+            y: c.y * (root.height - root.e * 2);
+            width: root.e * 2;
+            height: root.e * 2;
+            mouse-cursor: c.d == 3 || c.d == 5 ? nwse-resize : nesw-resize;
+        }
+    }
+}

@@ -9,7 +9,9 @@ import "./fonts/GeistMono.ttf";
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine } from "types.slint";
-import { SearchField, IconButton, Icon, Button, KeyFocus } from "components/controls.slint";
+import { Chrome } from "chrome-state.slint";
+import { TitleBar } from "views/title-bar.slint";
+import { ResizeEdges } from "views/window-frame.slint";
 import { Sidebar } from "views/sidebar.slint";
 import { HostsTable } from "views/hosts-table.slint";
 import { DetailsPanel } from "views/details-panel.slint";
@@ -24,13 +26,14 @@ import { FilterChip } from "views/group-chip.slint";
 import { Reach, ReachStep, ReachCmd } from "views/reach.slint";
 import { Cams, CamTile, CamerasView } from "views/cameras.slint";
 import { Keys } from "views/keys.slint";
-import { Tab } from "components/tab.slint";
 import { Toast } from "views/toast.slint";
 
-export { Theme, ConnState, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
+export { Theme, Chrome, ConnState, Zbx, ZbxNet, Upd, Reach, ReachStep, ReachCmd, Cams, CamTile, Keys, NetRow, SideRow, HostRow, HostDetail, MapNode, MapEdge, MapFrame, PortChip, InfoLine }
 
 export component AppWindow inherits Window {
-    title: @tr("Обзор сети");
+    title: "IP Scanner";
+    // Полоса заголовка своя: views/title-bar.slint.
+    no-frame: true;
 
     // Стандартные виджеты (список «Подключён к») — в той же теме, что программа.
     // «Как в системе» оставляет палитру системе: от неё Theme.dark и считается.
@@ -61,16 +64,15 @@ export component AppWindow inherits Window {
     in property <bool> has-history;
     in property <string> last-seconds;
     in property <bool> last-cancelled;
-    in property <string> version;
 
     // Боковая колонка: дерево сетей, группы «Найдено», выбранная группа.
     in property <[SideRow]> side-nets;
     in property <[SideRow]> side-found;
     in property <string> group;
-    in property <bool> sidebar-hidden;
     callback side-toggle(string);
     callback set-group(string);
-    callback toggle-sidebar();
+    // Щелчок по плашке «этот компьютер».
+    callback show-this-pc();
 
     // Таблица
     in property <[HostRow]> hosts;
@@ -120,6 +122,8 @@ export component AppWindow inherits Window {
     in property <string> toast-file;
     callback toast-folder(string);
     callback toast-copy(string);
+
+    property <string> page-title: root.view == 1 ? @tr("Карта") : root.view == 2 ? @tr("Камеры") : @tr("Устройства");
 
     callback toggle-network(int);
     callback start-scan();
@@ -180,7 +184,7 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "а" || e.text == "А") {
-                search.focus();
+                Chrome.focus-search += 1;
                 return accept;
             }
             if e.modifiers.control && (e.text == "," || e.text == "б" || e.text == "Б") {
@@ -202,8 +206,25 @@ export component AppWindow inherits Window {
             }
             return reject;
         }
+        VerticalLayout {
+        TitleBar {
+            query <=> root.filter;
+            page: root.page-title;
+            device: root.selected-ip == "" ? "" : root.detail.title;
+            scanning: root.scanning;
+            progress: root.progress;
+            found: root.found;
+            last-new: root.last-new;
+            last-gone: root.last-gone;
+            search-edited(t) => { root.filter-changed(t); }
+            close-device => { root.select-host(""); }
+            show-all => { if root.group != "" { root.set-group(""); } }
+            show-group(k) => { if root.group != k { root.set-group(k); } }
+            show-this-pc => { root.show-this-pc(); }
+            open-updates => { root.settings-section = 5; root.settings-open = true; }
+        }
         HorizontalLayout {
-            if !root.sidebar-hidden : Sidebar {
+            Sidebar {
                 networks: root.networks;
                 scanning: root.scanning;
                 progress: root.progress;
@@ -216,7 +237,9 @@ export component AppWindow inherits Window {
                 last-gone: root.last-gone;
                 last-seconds: root.last-seconds;
                 last-cancelled: root.last-cancelled;
-                version: root.version;
+                view: root.view;
+                cameras: root.cam-count > 0;
+                set-view(v) => { root.set-view(v); }
                 side-nets: root.side-nets;
                 side-found: root.side-found;
                 selected-ip: root.selected-ip;
@@ -224,7 +247,6 @@ export component AppWindow inherits Window {
                 set-group(k) => { root.set-group(k); }
                 select-host(ip) => { root.select-host(ip); }
                 open-settings => { root.settings-open = true; }
-                open-updates => { root.settings-section = 5; root.settings-open = true; }
                 toggle-network(i) => { root.toggle-network(i); }
                 range-error: root.range-error;
                 add-range(t) => { root.add-range(t) }
@@ -239,46 +261,18 @@ export component AppWindow inherits Window {
                 horizontal-stretch: 1;
                 min-width: 400px;
 
-                // Верхняя полоса: вид и поиск
+                // Название раздела, что его сужает, и экспорт. Поиск — в полосе заголовка.
                 HorizontalLayout {
-                    padding: 16px;
+                    padding: 14px;
                     padding-left: 24px;
                     padding-right: 24px;
-                    spacing: 16px;
-                    VerticalLayout {
-                        alignment: center;
-                        IconButton {
-                            icon: @image-url("icons/panel-left.svg");
-                            tooltip: root.sidebar-hidden ? @tr("Показать боковую колонку") : @tr("Скрыть боковую колонку");
-                            active: root.sidebar-hidden;
-                            clicked => { root.toggle-sidebar(); }
-                        }
-                    }
-                    Rectangle {
-                        border-radius: Theme.r-md;
-                        background: Theme.widget;
-                        HorizontalLayout {
-                            padding: 3px;
-                            spacing: 2px;
-                            Tab {
-                                text: @tr("Устройства");
-                                icon: @image-url("icons/list.svg");
-                                active: root.view == 0;
-                                clicked => { root.set-view(0); }
-                            }
-                            Tab {
-                                text: @tr("Карта");
-                                icon: @image-url("icons/git-fork.svg");
-                                active: root.view == 1;
-                                clicked => { root.set-view(1); }
-                            }
-                            if root.cam-count > 0 : Tab {
-                                text: @tr("Камеры");
-                                icon: @image-url("icons/cctv.svg");
-                                active: root.view == 2;
-                                clicked => { root.set-view(2); }
-                            }
-                        }
+                    spacing: 12px;
+                    Text {
+                        text: root.page-title;
+                        font-size: Theme.t-headline;
+                        font-weight: 600;
+                        color: Theme.ink;
+                        vertical-alignment: center;
                     }
                     // Выбранная слева группа: таблица и карта показывают только её.
                     if root.group != "" : FilterChip {
@@ -291,14 +285,6 @@ export component AppWindow inherits Window {
                         clear => { Reach.show(false); }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    search := SearchField {
-                        min-width: 200px;
-                        preferred-width: 300px;
-                        horizontal-stretch: 0;
-                        text <=> root.filter;
-                        placeholder: @tr("Имя, IP, MAC, производитель, порт");
-                        edited(t) => { root.filter-changed(t); }
-                    }
                     ExportMenu {
                         csv => { root.export-csv(); }
                         map => { root.export-map(); }
@@ -372,11 +358,14 @@ export component AppWindow inherits Window {
                 open-host(ip) => { root.select-host(ip); }
             }
         }
+        }
     }
 
+    // Окна поверх страницы — ниже полосы заголовка: окно можно тянуть и закрыть.
     if root.settings-open : SettingsDialog {
+        y: 36px;
         width: parent.width;
-        height: parent.height;
+        height: parent.height - 36px;
         section <=> root.settings-section;
         scanning: root.scanning;
         port-mode: root.port-mode;
@@ -412,7 +401,20 @@ export component AppWindow inherits Window {
         forget-history => { root.forget-history(); }
     }
 
-    if Zbx.dialog : ZabbixDialog { width: parent.width; height: parent.height; }
+    if Zbx.dialog : ZabbixDialog { y: 36px; width: parent.width; height: parent.height - 36px; }
+
+    // Подсказка у значка свёрнутой колонки.
+    if Chrome.rail-tip != "" && Chrome.side-hidden : Rectangle {
+        x: 68px;
+        y: Chrome.rail-tip-y;
+        width: rail-text.preferred-width + 20px;
+        height: 28px;
+        border-radius: Theme.r-sm;
+        background: Theme.elevated;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000055;
+        rail-text := Text { text: Chrome.rail-tip; font-size: Theme.t-label; color: Theme.ink; }
+    }
 
     // Сообщение
     if root.toast-key != "" : Toast {
@@ -427,4 +429,6 @@ export component AppWindow inherits Window {
         folder(p) => { root.toast-folder(p); }
         copy(p) => { root.toast-copy(p); }
     }
+
+    ResizeEdges { }
 }

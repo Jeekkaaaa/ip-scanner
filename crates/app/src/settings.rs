@@ -17,8 +17,10 @@ use serde::de::DeserializeOwned;
 pub struct Settings {
     pub theme: i32,
     pub view: i32,
-    /// Боковая колонка скрыта кнопкой слева вверху.
+    /// Левая колонка свёрнута до значков.
     pub sidebar_hidden: bool,
+    /// Ширина левой колонки; 0 — по умолчанию.
+    pub sidebar_width: u32,
     pub ssh_user: Option<String>,
     pub disabled_networks: HashSet<String>,
     pub port_mode: scanner_core::PortMode,
