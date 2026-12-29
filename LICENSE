@@ -1,33 +1,60 @@
-Copyright (c) 2026 Jeekkaaaa. Все права защищены.
+IP Scanner — условия использования
+Copyright (c) 2026 Jeekkaaaa
 
-Исходный код IP Scanner открыт только для ознакомления. Разрешается:
+Пользуйтесь на здоровье. Можно без спроса:
 
-  - читать исходный код;
-  - скачивать готовые программы из выпусков этого репозитория и пользоваться
-    ими для обзора своих сетей и сетей, которые вам разрешено проверять.
+  - скачивать готовые программы из выпусков и бесплатно пользоваться ими
+    в личных целях: в своих сетях и в сетях, которые вам разрешено проверять;
+  - читать исходный код: посмотреть, как всё устроено, и убедиться, что программа
+    делает только то, что обещает;
+  - рассказывать о программе и делиться ссылкой на этот репозиторий.
 
-Без письменного разрешения правообладателя запрещается копировать исходный код
-или его части, изменять его, создавать производные работы, распространять,
-публиковать, продавать, сдавать в аренду или предоставлять программу как услугу.
+Сначала напишите автору, если хотите:
 
-Программа предоставляется «как есть», без каких-либо гарантий. Правообладатель
-не отвечает за ущерб, возникший при её использовании, в том числе за последствия
+  - пользоваться программой в коммерческих целях: в работе компании или
+    предпринимателя, при оказании платных услуг;
+  - взять код или его часть в свой проект, изменить его или сделать на его
+    основе своё;
+  - выложить программу или код в другом месте;
+  - продавать программу, сдавать её в аренду или предоставлять как услугу.
+
+На это нужно письменное разрешение. Написать можно здесь:
+https://github.com/Jeekkaaaa/ip-scanner/issues
+
+Остальные права сохраняются за автором.
+
+Программа предоставляется «как есть», без каких-либо гарантий. Автор не отвечает
+за ущерб, возникший при её использовании, в том числе за последствия
 сканирования сетей и устройств, которые вам не принадлежат.
 
 ---
 
-Copyright (c) 2026 Jeekkaaaa. All rights reserved.
+IP Scanner — terms of use
+Copyright (c) 2026 Jeekkaaaa
 
-The IP Scanner source code is published for reference only. You may:
+Enjoy the software. No need to ask before you:
 
-  - read the source code;
-  - download the ready-made programs from this repository's releases and use them
-    to survey your own networks and networks you are permitted to scan.
+  - download the ready-made programs from the releases and use them free of
+    charge for personal purposes: on your own networks and on networks you are
+    permitted to scan;
+  - read the source code to see how it works and to check that the program does
+    only what it promises;
+  - tell others about it and share a link to this repository.
 
-Without the copyright holder's written permission you may not copy the source code
-or any part of it, modify it, create derivative works, distribute, publish, sell,
-rent it out or offer the program as a service.
+Please write to the author first if you want to:
 
-The software is provided "as is", without warranty of any kind. The copyright holder
-is not liable for any damage arising from its use, including the consequences of
+  - use the program commercially: in the work of a company or a sole trader,
+    or when providing paid services;
+  - use the code or any part of it in your own project, modify it or build
+    something of your own on it;
+  - publish the program or the code elsewhere;
+  - sell the program, rent it out or offer it as a service.
+
+These need written permission. You can write here:
+https://github.com/Jeekkaaaa/ip-scanner/issues
+
+All other rights are reserved by the author.
+
+The software is provided "as is", without warranty of any kind. The author is not
+liable for any damage arising from its use, including the consequences of
 scanning networks and devices that do not belong to you.

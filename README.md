@@ -111,4 +111,4 @@ Code layout: [docs/architecture.md](docs/architecture.md); rules and the release
 
 ## License
 
-All rights reserved: the source code is published for reference, and the ready-made programs from the releases may be downloaded and used; copying, modifying and redistributing the code is not permitted. See [LICENSE](LICENSE).
+In short: use the ready-made programs from the releases free of charge for personal purposes, on your own networks and on those you are permitted to scan. The code is open so that you can see how it works. Use in a company, paid services and sale, as well as using the code in your own project, modifying it or publishing it elsewhere, need permission: [write to the author](https://github.com/Jeekkaaaa/ip-scanner/issues). Full text: [LICENSE](LICENSE).
